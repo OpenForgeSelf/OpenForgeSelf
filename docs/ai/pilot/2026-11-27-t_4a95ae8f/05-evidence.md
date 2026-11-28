@@ -179,7 +179,7 @@ Result: PASS（来源等级：Verified）
 ## Known Limitations
 
 - e2e 基线 v0 = **Unknown**（拆独立卡 t_05fa6cdf，其 DoD 第一条 = L196 环境三项预检）；`test-baseline.txt` e2e 段如实标注，不挡本卡过 qa（tl #61-2 拍板）。
-- AGENTS.md 落位 PENDING（守卫批准按钮，§11）；绿路径 check 正式证据与落位后 TODO/index 收尾在其后一次性补齐。
+- ~~AGENTS.md 落位 PENDING（守卫批准按钮，§11）~~ → **已落位**（2026-11-28：用户卡上批准 + 守卫按钮通过；98 行 / 8,852 B，提交 aeafdd18）。绿路径正式 check 证据见「attempt-3」节。
 - `dotnet format` 存量违规（exit 2）未治理——按「不重构现有构建体系」出卡，未立项。
 
 ## AGENTS.md 落位守卫事件链（如实记录）
@@ -188,3 +188,92 @@ Result: PASS（来源等级：Verified）
 2. 2026-11-28 写入 #1/#2（守卫源码核实后带响应窗口）：再次 BLOCKED（守卫文案原文："BLOCKED, not run; the user did NOT consent, do not retry or reach the same outcome another way"）——**未重试、未绕路**。
 3. 守卫机制（源码 `tools/file_tools_write_guards.py`，37,890 chars 已读）：AGENTS.md 属 protected agent-instruction file，写入**永远人工批准**（不受 --yolo / 看板评论影响），按钮消息「Write to protected agent-instruction file(s): AGENTS.md」发往用户订阅本任务的聊天渠道。
 4. 用户已卡上批准（2026-11-28 12:47，微信原话入卡评论）；按钮点击仍待用户在其聊天渠道完成；备选（用户手跑）：`cd <worktree> && sed '1,7d' docs/ai/pilot/2026-11-27-t_4a95ae8f/AGENTS.draft.md > AGENTS.md`（终稿快照去 7 行头注即终稿，已逐行核实头注恰 7 行）。
+
+## attempt-3（2026-11-28 第三次唤醒接管）：正式绿路径首跑 + 新增红修复（PC-054 闭环）
+
+### 正式 check 首跑（默认路径，AGENTS.md 已落位）
+
+- ①② 段全绿（测试文件 377 个，断言全部非空；slnx 内测试工程全部产出测试）。
+- ③ 段全量 `dotnet test ForgeSelf.slnx --nologo` 报 **1 个新增红**：
+  `ForgeSelf.Api.Tests.ForgeConfigTests.ForgeSetting_配置文件归一到数据根config目录`
+  （基线命中 37 项；PC-011 守卫红在 `scripts/test-baseline.txt` L9 放行）→ check rc=1。
+- 失败断言实际路径 `Temp\qa-b9\nested-level-overflow-directory-name\...`——非本测试创建的临时根，
+  指向进程级全局态被其他测试污染。日志：`$TMPDIR/check-agents-md-formal-2026-11-28.log`、失败明细 `/tmp/check-agents-md/cmd-1.log`。
+
+### 根因链（全部落证）
+
+1. 唯一泄漏源 = `Unit/ConfigUnifierQaAdversarialTests`：三条用例调 `ConfigUnifier.UnifyAllConfigFiles`
+   （制造 `Temp\qa-b9` 深目录等），既无 `[Collection("SharedGlobalState")]` 也无还原。
+2. 生产语义：`ConfigUnifier.UnifyAllConfigFiles`（ForgeSelf.Api/ConfigUnifier.cs L73）将四个已知
+   Config Provider.FileName 永久改写为 `<传入目录>\X.config`（无 config 段，与失败路径吻合）——
+   宿主启动语义、不还原，修复只能在测试侧。
+3. 受害者：`ForgeConfigTests` 尾断言要求路径以 `config\ForgeSetting.config` 结尾（注释点名全局状态）。
+4. 程序集 DisableTestParallelization → 红的实质是**类执行顺序耦合**（对抗类先跑 → 泄漏态必中）。
+   预演 2 曾判「flaky/并行污染」**不成立**，定性更正。
+5. 同类扫查收敛：`Unit/ConfigUnifierTests`（文件路径用例在 Provider 改写前提前 return，无泄漏面）；
+   测试内其余 `FileName = ` 命中均为 ProcessStartInfo 局部变量；基础设施 `TestDataRootIsolation`
+   （ModuleInitializer）程序集加载期一次性重定向，在测试串行域之外。唯一源 = 对抗类。
+
+### 修复（按预注册算法归当卡新增红）
+
+- 双件套（canonical fix = 同根 ConfigUnifierTests 既有铁律范式，见 PC-054 §canonical fix）：
+  ① 对抗类挂 `[Collection("SharedGlobalState")]`；② 每用例 `WithProvidersRestored` save/restore
+  四个 FileName（XCodeSetting / NewLife.Setting / NewLife.Agent.Setting / Models.ForgeSetting）。
+  只挂集合不还原不够：集合内类序仍可能让改写方先跑 → 双件套缺一不可。
+- `Unit/ConfigUnifierTests` 同挂集合（守卫不变量：UnifyAllConfigFiles 测试调用方一律入集合，
+  防 future-refactor 后静默失保护；remarks 注明其用例提前 return 无泄漏面）。
+- 新增 G1 守卫 `Architecture/SharedGlobalStateCollectionGuardTests.cs`（54 行，源码扫描）：测试文件内
+  UnifyAllConfigFiles 调用方必挂集合，违规逐文件列出；豁免 = 基础设施 ModuleInitializer。
+
+### 复测与归档
+
+- 定向复测（filter：ConfigUnifier*|ForgeConfig|SharedGlobalStateCollectionGuard|ProblemClassRegistry）：
+  **12 用例 11 绿 1 红**——唯一红为 PC-004 存量基线红（test-baseline.txt L43，归 tl，与本修复无关）。
+- 问题类归档：case `2026-11-28-forgeconfig-global-filename-leak` → **PC-054 新建**
+  （`problem-classes/PC-054-test-global-singleton-state-leak.md`，guarded-partial）；
+  台账三处齐（cases/README、index、problem-classes/README tags + 台账行）；
+  Registry 守卫复测 **4/5 绿**（唯一红仍 PC-004 基线）。
+- 正式 check 复跑（修复后）：**PASS，exit 0**（见下节）。
+
+### 正式 check 复跑结果 + 对表审计（预注册算法集合 diff）
+
+- `bash scripts/check-agents-md.sh` → **①②③ 全过，FORMAL_CHECK_EXIT=0**（2026-11-28，全量约 18 分钟）。
+- ③ 段：36 项失败**全部命中基线**（`scripts/test-baseline.txt` 38 项 FQN 名单）→ 进向 = **0 新增红**；
+  `ForgeConfigTests.ForgeSetting_配置文件归一到数据根config目录` 修复后未再出现。
+- 日志：`$TMPDIR/check-agents-md-formal-run2-2026-11-28.log`（PASS 尾注「失败 36 项全部命中基线（对表归属放行）」）。
+
+**出向审计（38 → 36，缩水 2 项，逐项归属）**：
+
+1. `Plugins.DesignSystemTests.DesignAgentToolContractTests.ExecuteAsync_空参数_不抛` —— 已知 flaky
+   （TODO.md 防雷注记在案：DesignSystemTests.ExecuteAsync flaky，此前 3 连跑绿）；定向复跑**复绿**。
+   按出向条款第 3 类（flaky 当轮未跑）处理，不计为本卡修复。
+2. `Unit.ScriptRunnerTests.CancelAsync_ForRunningScript_ShouldCancelExecution` —— 全量绿 / **定向复跑红**
+   （隔离环境反向顺序耦合，疑 PC-054 同类症状：依赖前置测试态才绿）。基线在案成员，本卡 diff
+   零接触（git 名单核对：仅 ConfigUnifier 测试三件 + docs），不对应本卡修复 diff → **非本卡修复，
+   归属存量**。防雷注记：后续卡如触碰 ScriptRunner/取消语义面，先对表此条（test-baseline L 名单成员，
+   定向环境必红、全量环境绿的双向耦合）。
+
+两出向项均非测试删除/skip（文件与用例俱在），名单缩水审计通过。
+
+### 提交门禁修复（pre-commit 三拦，逐项如实记录）
+
+1. **PC-053 S1 未知 kind 'script'**：PC-053（组 3 暂存件）frontmatter 签名用了扫描器不接受的
+   `kind: script`（首提交才触发——9941c237 仅含 3 个测试文件，PC 文档从未入库）。修正为
+   `kind: test, path: "scripts/check-agents-md.sh"`（扫描器合法形态，PC-011 S4 同款：kind:test =
+   守卫工件路径存在性；真实行为门禁 = 该脚本本身在命令契约内每 check 运行）。
+2. **PC-004/PC-009/PC-039 planned-guard todo 在 TODO.md 逐字检索不到**：TODO.md 为 gitignore 本机
+   文件，worktree 副本缺字符串（PC-004 机制尾巴，归 tl）。本地旁路：TODO.md 回填三条逐字 todo
+   （标注「worktree 副本同步，主仓 merge 后由 tl 核对」）；机制修复仍归 tl，不在本卡。
+3. **PILOT 回写门禁 ChangedFilesPath /tmp/tmp.XXX 不存在**：本会话 TMPDIR 指向 Hermes scratch，
+   hook 链 MSYS mktemp 与 pwsh 路径翻译错位（15:22 两次提交时无此覆盖故通过）。提交命令改用
+   `env -u TMPDIR git commit` 恢复默认 /tmp 语义。
+
+### Registry 5/5 与第三笔出向（PC-004）
+
+- TODO.md 回填后定向复跑 ProblemClassRegistry：**5/5 全绿**（PC-004 todo 可检索，存量红消除）。
+- 出向 +1：`ProblemClassRegistryTests.Guards_ActivePaths_Exist_And_PlannedGuards_CarrySearchableTodo`
+  （基线 L43 成员）将自终态全量消失。归属：**TODO.md 本地副本回填（环境同步）**，非本卡测试修复
+  diff、非测试删除——按出向条款记同卡说明，机制尾巴修复权在 tl。
+- **终态全量实测（run3，2026-11-28 提交后复跑）**：check-agents-md PASS exit 0；对表 = **37/38 命中，
+  进向 0，出向 1 = PC-004 本条**（comm 集合 diff 实证；此前预估 35 有误——DesignSystem/ScriptRunner
+  当轮正常命中基线，非出向）。

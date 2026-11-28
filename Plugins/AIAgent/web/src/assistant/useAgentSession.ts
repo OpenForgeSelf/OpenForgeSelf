@@ -176,7 +176,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           const text = String(msg.text ?? msg.content ?? '')
           const mid = String(msg.id ?? `msg-${thread.items.length}`)
           if (role === 'user') thread.items.push({ kind: 'user', id: mid, text })
-          else if (role === 'assistant' || role === 'agent') thread.items.push({ kind: 'assistant', id: mid, text })
+          // 助手正文只跟 SSE 事件走。会话快照里的合并全文没有工具插入点，铺上去会再堆成一段。
         }
       }
       if (detail.workspace && typeof detail.workspace === 'object') {

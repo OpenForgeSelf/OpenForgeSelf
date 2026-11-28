@@ -220,15 +220,39 @@ function str(v: unknown, fallback = ''): string {
   return typeof v === 'string' ? v : fallback
 }
 
-function upsertAssistantDelta(items: AgentThreadItem[], id: string, chunk: string): AgentThreadItem[] {
-  const next = items.slice()
-  const idx = next.findIndex((it) => it.kind === 'assistant' && it.id === id)
-  if (idx >= 0 && next[idx].kind === 'assistant') {
-    const cur = next[idx]
-    next[idx] = { ...cur, text: cur.text + chunk, streaming: true }
-  } else {
-    next.push({ kind: 'assistant', id, text: chunk, streaming: true })
+function sealOpenText(items: AgentThreadItem[]) {
+  const last = items[items.length - 1]
+  if (last?.kind === 'assistant' && last.streaming !== false) {
+    items[items.length - 1] = { ...last, streaming: false }
   }
+}
+
+/** 文字只接在末尾还开着的那段上。工具或别的条目已经插进来之后，下一段文字另起一条。 */
+function appendTextDelta(items: AgentThreadItem[], chunk: string, seq: number, messageId: string): AgentThreadItem[] {
+  if (!chunk) return items
+  const next = items.slice()
+  const last = next[next.length - 1]
+  if (last?.kind === 'assistant' && last.streaming !== false) {
+    next[next.length - 1] = { ...last, text: last.text + chunk, streaming: true }
+    return next
+  }
+  const used = next.some((it) => it.kind === 'assistant' && it.id === messageId)
+  const id = messageId && !used ? messageId : `${messageId || 'asst'}#${seq}`
+  next.push({ kind: 'assistant', id, text: chunk, streaming: true })
+  return next
+}
+
+/** 收束末尾还开着的那段。已有正文时，完成事件里的整段全文不再盖回去。没有增量时，完成文本单独成段。 */
+function finishText(items: AgentThreadItem[], text: string, seq: number, messageId: string): AgentThreadItem[] {
+  const next = items.slice()
+  const last = next[next.length - 1]
+  if (last?.kind === 'assistant' && last.streaming !== false) {
+    next[next.length - 1] = { ...last, streaming: false }
+    return next
+  }
+  if (next.some((it) => it.kind === 'assistant')) return next
+  if (!text) return next
+  next.push({ kind: 'assistant', id: messageId || `asst-${seq}`, text, streaming: false })
   return next
 }
 
@@ -251,20 +275,13 @@ export function applyEvent(state: ThreadState, ev: AgentEventEnvelope): ThreadSt
     }
     case 'message.delta': {
       const id = str(p.messageId, str(p.id, `asst-${ev.seq}`))
-      s.items = upsertAssistantDelta(s.items, id, str(p.text, str(p.delta)))
+      s.items = appendTextDelta(s.items, str(p.text, str(p.delta)), ev.seq, id)
       if (s.status === 'idle') s.status = 'running'
       break
     }
     case 'message.completed': {
       const id = str(p.messageId, str(p.id, `asst-${ev.seq}`))
-      const text = str(p.text)
-      const idx = s.items.findIndex((it) => it.kind === 'assistant' && it.id === id)
-      if (idx >= 0 && s.items[idx].kind === 'assistant') {
-        const cur = s.items[idx]
-        s.items[idx] = { ...cur, text: text || cur.text, streaming: false }
-      } else if (text) {
-        s.items.push({ kind: 'assistant', id, text, streaming: false })
-      }
+      s.items = finishText(s.items, str(p.text), ev.seq, id)
       break
     }
     case 'tool.started':
@@ -283,7 +300,10 @@ export function applyEvent(state: ThreadState, ev: AgentEventEnvelope): ThreadSt
       }
       const item: AgentThreadItem = { kind: 'tool', id, tool }
       if (idx >= 0) s.items[idx] = item
-      else s.items.push(item)
+      else {
+        sealOpenText(s.items)
+        s.items.push(item)
+      }
       break
     }
     case 'plan.proposed':
@@ -329,6 +349,7 @@ export function applyEvent(state: ThreadState, ev: AgentEventEnvelope): ThreadSt
       }
       s.approval = approval
       s.status = 'awaiting_approval'
+      sealOpenText(s.items)
       s.items.push({ kind: 'approval', id: approval.id, approval })
       break
     }
@@ -358,6 +379,7 @@ export function applyEvent(state: ThreadState, ev: AgentEventEnvelope): ThreadSt
       }
       s.stuck = stuck
       s.status = 'stuck'
+      sealOpenText(s.items)
       s.items.push({ kind: 'stuck', id: `stuck-${ev.seq}`, stuck })
       s.autoOpenPanel = 'records'
       break

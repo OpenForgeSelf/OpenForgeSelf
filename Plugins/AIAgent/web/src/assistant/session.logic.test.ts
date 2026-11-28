@@ -73,6 +73,103 @@ describe('applyEvent', () => {
     expect(s.items).toEqual([{ kind: 'assistant', id: 'm1', text: '你好', streaming: false }])
   })
 
+  it('keeps text, tool, text in event order even when messageId stays the same', () => {
+    let s = emptyThreadState()
+    s = applyEvent(s, {
+      type: 'message.delta',
+      sessionId: 's1',
+      seq: 1,
+      ts: '',
+      payload: { messageId: 'asst-run', text: '先看目录' },
+    })
+    s = applyEvent(s, {
+      type: 'tool.completed',
+      sessionId: 's1',
+      seq: 2,
+      ts: '',
+      payload: { toolCallId: 't1', name: 'list_files', summary: '已完成', result: { root: '/tmp' } },
+    })
+    s = applyEvent(s, {
+      type: 'message.delta',
+      sessionId: 's1',
+      seq: 3,
+      ts: '',
+      payload: { messageId: 'asst-run', text: '目录是空的' },
+    })
+    s = applyEvent(s, {
+      type: 'tool.started',
+      sessionId: 's1',
+      seq: 4,
+      ts: '',
+      payload: { toolCallId: 't1', name: 'list_files', summary: '进行中' },
+    })
+    s = applyEvent(s, {
+      type: 'message.completed',
+      sessionId: 's1',
+      seq: 5,
+      ts: '',
+      payload: { messageId: 'asst-run', text: '先看目录目录是空的' },
+    })
+    expect(s.items.map((it) => it.kind)).toEqual(['assistant', 'tool', 'assistant'])
+    expect(s.items[0]).toMatchObject({ kind: 'assistant', text: '先看目录', streaming: false })
+    expect(s.items[1]).toMatchObject({ kind: 'tool', id: 't1', tool: { status: 'running', summary: '进行中' } })
+    expect(s.items[2]).toMatchObject({ kind: 'assistant', text: '目录是空的', streaming: false })
+  })
+
+  it('shows a completed message when no delta arrived', () => {
+    let s = emptyThreadState()
+    s = applyEvent(s, {
+      type: 'message.completed',
+      sessionId: 's1',
+      seq: 1,
+      ts: '',
+      payload: { messageId: 'm9', text: '只有完成事件' },
+    })
+    expect(s.items).toEqual([{ kind: 'assistant', id: 'm9', text: '只有完成事件', streaming: false }])
+  })
+
+  it('does not append the rollup text after a tool', () => {
+    let s = emptyThreadState()
+    s = applyEvent(s, {
+      type: 'message.delta',
+      sessionId: 's1',
+      seq: 1,
+      ts: '',
+      payload: { messageId: 'asst-run', text: '先看' },
+    })
+    s = applyEvent(s, {
+      type: 'tool.completed',
+      sessionId: 's1',
+      seq: 2,
+      ts: '',
+      payload: { toolCallId: 't1', name: 'list_files', summary: '已完成' },
+    })
+    s = applyEvent(s, {
+      type: 'message.completed',
+      sessionId: 's1',
+      seq: 3,
+      ts: '',
+      payload: { messageId: 'asst-run', text: '先看以及后面全部正文' },
+    })
+    expect(s.items.map((it) => (it.kind === 'assistant' ? it.text : it.kind))).toEqual(['先看', 'tool'])
+  })
+
+  it('starts a new segment after a closed assistant row', () => {
+    let s = emptyThreadState()
+    s = {
+      ...s,
+      items: [{ kind: 'assistant', id: 'old', text: '整段旧正文', streaming: false }],
+    }
+    s = applyEvent(s, {
+      type: 'message.delta',
+      sessionId: 's1',
+      seq: 1,
+      ts: '',
+      payload: { messageId: 'old', text: '新的一句' },
+    })
+    expect(s.items.map((it) => (it.kind === 'assistant' ? it.text : it.kind))).toEqual(['整段旧正文', '新的一句'])
+  })
+
   it('opens the plan panel when a plan is proposed', () => {
     let s = emptyThreadState('running')
     s = applyEvent(s, {

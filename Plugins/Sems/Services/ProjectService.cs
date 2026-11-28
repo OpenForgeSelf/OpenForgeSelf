@@ -15,7 +15,12 @@ public enum SemsOpStatus
     /// <summary>状态冲突（如项目仍有存活运行会话）。</summary>
     Conflict,
     /// <summary>宿主项目注册表接缝不可用（提供方缺席）。</summary>
-    Unavailable
+    Unavailable,
+    /// <summary>
+    /// Git 状态栏的设计内不可用（非 git 仓库 / 未装 git / 超时 / git 报错）——不是调用方错误，
+    /// HTTP 仍 200 + success=false + 可读原因（需求 03-git-panel G-AC1.2）。
+    /// </summary>
+    GitUnavailable
 }
 
 /// <summary>
@@ -44,6 +49,7 @@ public class SemsResult<T>
         SemsOpStatus.NotFound => 404,
         SemsOpStatus.Conflict => 409,
         SemsOpStatus.Unavailable => 503,
+        SemsOpStatus.GitUnavailable => 200,
         _ => 400
     };
 

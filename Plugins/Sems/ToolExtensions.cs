@@ -544,3 +544,39 @@ public class SemsStopRunToolFunction : SemsToolFunctionBase
         return Fail($"停止进程失败（进程仍在运行或无权限）：{pid}（{result.Reason}）");
     }
 }
+
+/// <summary>
+/// sems_git_status（第 23 个，只读，需求 03-git-panel）：查看已登记项目的 Git 工作区状态。
+/// 入参 root 必须命中已登记档案（与 sems_register_project 同名）；输出 data 与 HTTP 端点逐字段一致（G-AC1b.1）。
+/// </summary>
+public class SemsGitStatusToolFunction : SemsToolFunctionBase
+{
+    public SemsGitStatusToolFunction(string pluginId, IServiceProvider? services)
+        : base(pluginId, "sems_git_status",
+            "只读查看 sems 已登记项目的 Git 工作区状态（需求 03-git-panel）。" +
+            "入参 root：项目根目录绝对路径，必须已用 sems_register_project 登记（与 register 同名参数）。" +
+            "返回 {success,data:{isGitRepo,branch,head,groups:[{key,label,count,tree}],truncated}}，" +
+            "恰含 unstaged(更改)/staged(暂存的更改) 两组；未跟踪(?)与冲突(U)归 unstaged 组，" +
+            "目录节点带 count，重命名带 oldPath，超 500 条截断标注。" +
+            "非 Git 仓库/未装 git 返回 success=false 与中文原因，不报错不猜测路径。只读，不执行任何写操作。" +
+            "全部 sems 工具可用 universal_tool{\"tool\":\"list_tools\"} 枚举。",
+            @"{
+  ""type"": ""object"",
+  ""properties"": {
+    ""root"": { ""type"": ""string"", ""description"": ""项目根目录绝对路径，必须已登记为 sems 项目"" }
+  },
+  ""required"": [""root""]
+}", services) { }
+
+    protected override string Handle(IServiceProvider services, JsonElement args)
+    {
+        var git = services.GetService<IGitStatusService>();
+        if (git == null) return ServiceMissing(nameof(IGitStatusService));
+
+        var root = GetStr(args, "root");
+        if (string.IsNullOrWhiteSpace(root))
+            return Fail("参数 root（项目根目录绝对路径）必填，请先 sems_list_projects 取得已登记项目的 root；" +
+                        "全部 sems 工具可用 universal_tool{\"tool\":\"list_tools\"} 枚举");
+        return From(git.GetStatusByRoot(root));
+    }
+}

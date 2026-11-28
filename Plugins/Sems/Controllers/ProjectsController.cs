@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace ForgeSelf.Api.Plugins.Sems.Controllers;
 
 /// <summary>
-/// sems 项目控制器：项目列表 / 计数 / 档案编辑 / **插件内部登记** / **移除** / 目录浏览。
+/// sems 项目控制器：项目列表 / 计数 / 档案编辑 / **插件内部登记** / **移除** / 目录浏览 / **Git 状态（只读）**。
 /// 数据源为宿主级 <see cref="IProjectRegistry"/> 接缝（L1 契约），但本控制器**不直连接缝**——
 /// 一律经 <see cref="IProjectService"/>（sems 业务唯一落点），与对外 MCP 工具共用同一实现。
 /// 全部管理端点挂 ApiKeyPolicy 鉴权（count 公开供首页统计）。
@@ -17,10 +17,12 @@ namespace ForgeSelf.Api.Plugins.Sems.Controllers;
 public class ProjectsController : ControllerBase
 {
     private readonly IProjectService _projects;
+    private readonly IGitStatusService _git;
 
-    public ProjectsController(IProjectService projects)
+    public ProjectsController(IProjectService projects, IGitStatusService git)
     {
         _projects = projects;
+        _git = git;
     }
 
     /// <summary>项目列表（按最近活动倒序，含每项目命令概要）。</summary>
@@ -100,6 +102,20 @@ public class ProjectsController : ControllerBase
             parent = listing.Parent,
             directories = listing.Directories
         });
+    }
+
+    /// <summary>
+    /// 项目 Git 工作区状态（只读，需求 03-git-panel）：恰两组（更改/暂存的更改）+ 各自目录树，上限 500 条。
+    /// 非 git 仓库 / 未装 git / 超时是设计内结果：HTTP 200 + success=false + 可读原因（G-AC1.2 / G-AC9.x）。
+    /// </summary>
+    [HttpGet("{id:int}/git/status")]
+    public ActionResult<object> GetGitStatus(int id)
+    {
+        var result = _git.GetStatus(id);
+        if (!result.Success)
+            return StatusCode(result.StatusCode, new { success = false, message = result.Error });
+
+        return Ok(new { success = true, data = result.Data });
     }
 }
 

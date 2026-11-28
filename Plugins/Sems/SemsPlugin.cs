@@ -24,6 +24,8 @@ public class SemsPlugin : IPlugin
         services?.AddScoped<ISpecService, SpecService>();
         // 工程插件只读查询（F19）：扫描项目根 package.json，不改 22 个 sems_* 工具注册
         services?.AddScoped<IEngineeringPluginService, EngineeringPluginService>();
+        // Git 状态只读服务（需求 03-git-panel）：经 git CLI 取工作区状态，零写操作
+        services?.AddScoped<IGitStatusService, GitStatusService>();
 
         RegisterMenuExtensions(pluginId);
         RegisterToolExtensions(pluginId, ctx);
@@ -32,7 +34,7 @@ public class SemsPlugin : IPlugin
     }
 
     /// <summary>
-    /// 注册 sems 对外能力工具（22 个 <c>sems_*</c>）：宿主 ExtensionPointManager 反射收集本列表 →
+    /// 注册 sems 对外能力工具（23 个 <c>sems_*</c>）：宿主 ExtensionPointManager 反射收集本列表 →
     /// 写入宿主 IToolRegistry → 经 mcp-center 的 list_tools 枚举、universal_tool 转发调用。
     /// 工具一律委托插件服务层（IProjectService / IRunnerService），与自带界面的 HTTP 端点共用同一实现。
     /// </summary>
@@ -60,6 +62,8 @@ public class SemsPlugin : IPlugin
         ToolExtensions.Add(new SemsFindSpecByRefToolFunction(pluginId, services));
         ToolExtensions.Add(new SemsLinkSpecCaseToolFunction(pluginId, services));
         ToolExtensions.Add(new SemsGetSpecCoverageToolFunction(pluginId, services));
+        // Git 状态（需求 03-git-panel，第 23 个）：只读，root 必填，委托 IGitStatusService
+        ToolExtensions.Add(new SemsGitStatusToolFunction(pluginId, services));
 
         XTrace.Log.Debug("[SemsPlugin] 已注册 {0} 个对外工具（sems_*）", ToolExtensions.Count);
     }

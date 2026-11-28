@@ -10,7 +10,7 @@
 5. **预检③ 缺件**：SQLite 双 DLL + 15/15 插件 dist（`pnpm install && pnpm build` 逐插件）+ deps 盘点（done）
 6. **深档全量**：playwright 默认 config，workers=4 retries=0 list reporter，日志重定向 `.temp/e2e-full-20261128-1.log`（done：254/144/93/5/12，8.9m）
 7. **提取与裁决**：编号错误区 93 块解析 → 结构化 JSON；93 份 error-context 快照 1:1 主证据；逐红归 A-G 七类（done）
-8. **基线追加**：e2e 段 v0→v1（生成器产出 → 人工审查 → 文件手术 46→161 行，后端段逐字节未动）；双向机械对账 MATCH=93（done）
+8. **基线追加**：e2e 段 v0→v1（生成器产出 → 人工审查 → 文件手术 46→162 行，后端段逐字节未动）；双向机械对账 MATCH=93（done）
 9. **pilot 00-07 + 提交**：工件链补齐规范索引 → commit（Pilot trailer）→ request-review（本步）
 
 ## 闸门

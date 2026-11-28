@@ -12,7 +12,7 @@ t_05fa6cdf：e2e 全量基线实测（环境预检先行）+ e2e 段 v1 落基�
 
 ## 3. Changed Files
 
-- `scripts/test-baseline.txt` — 46→161 行：e2e 段 v0 Unknown 行 → v1 段 116 行（头注 22 + 分组 7 + 93 红 FQN 行）；后端段逐字节未动
+- `scripts/test-baseline.txt` — 46→162 行：e2e 段 v0 Unknown 行 → v1 段 117 行（头注 17 + 分组 7 + 93 红 FQN 行，含重锚裁决注记）；后端段逐字节未动
 - `docs/ai/pilot/2026-11-28-t_05fa6cdf/00-07` — 本工件链八件
 
 ## 4. Validation

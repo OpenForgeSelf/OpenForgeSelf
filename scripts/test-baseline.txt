@@ -45,6 +45,7 @@ ForgeSelf.Api.Tests.RepositoryScriptTests.RootDevCommand_MustUseFullStackLaunche
 ForgeSelf.Api.Tests.Unit.ScriptRunnerTests.CancelAsync_ForRunningScript_ShouldCancelExecution
 # [e2e] v1 = 2026-11-28 深档全量实测 93 红（254 用例/144 通过/5 skipped/12 did-not-run，8.9m，workers=4，retries=0，channel=chrome）
 # as-of commit: 4a16726d（worktree t_05fa6cdf HEAD；基 ba386cc3 == main，并入 0号卡 t_4a95ae8f 分支后零代码改动即起跑）
+# 重锚裁决: 4a16726d 为本卡 worktree 分支锚点；落 main（含 17:46-18:02 后移 6 提交）后是否需重锚 → 留 qa/合并时判定
 # 生成命令: cd ForgeSelf.Web && env -u CI NO_PROXY='localhost,127.0.0.1,::1' no_proxy='localhost,127.0.0.1,::1' TEMP='<worktree>/.temp/tmp' TMP='<同左>' pnpm exec playwright test --config=playwright.config.ts --reporter=list --workers=4 --retries=0 --output=../.temp/e2e-empty-output
 # 判据: 重定向日志正文逐条核对（L199 铁律，exit code 仅辅助）；完整证据链 = docs/ai/pilot/2026-11-28-t_05fa6cdf/05-evidence.md（93 行归属表 + 93 份 error-context 快照索引）
 # 行格式: e2e/<spec>.ts:行:列 › 套件 › 用例（= 日志 recap 逐字，行:列 = 测试声明位置；qa 以 file:line:col 前缀对账）；归属按文件族映射（下图例），逐红明细在 05-evidence.md

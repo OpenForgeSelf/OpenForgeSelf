@@ -39,5 +39,5 @@ rollback: git revert 本分支提交序列（单分支原子回滚）；基线�
 | T5 | 预检③ 缺件 | done（15/15 插件 dist） |
 | T6 | 深档全量 e2e | done（254/144/93/5/12，8.9m） |
 | T7 | 红名单提取 + 逐红归属（A-G 七类） | done（93/93，快照实证） |
-| T8 | 基线 e2e 段 v1 追加 + 证据头 + 82 裁决 | done（161 行；MATCH=93） |
+| T8 | 基线 e2e 段 v1 追加 + 证据头 + 82 裁决 | done（162 行；MATCH=93） |
 | T9 | pilot 00-07 + commit + request-review | done（本提交） |

@@ -5,6 +5,7 @@
     { "path": "docs/**", "reason": "文档修改不要求 Pilot 代码工件" },
     { "path": "README*", "reason": "仓库说明文档" },
     { "path": "*.md", "reason": "仓库根 Markdown 文档" },
+    { "path": "Plugins/*/docs/**", "reason": "插件文档目录，与根 docs/** 同理：纯文档不要求 Pilot 代码工件（如 Sems 需求文档自述不走工件链；实现另走各自 pilot）" },
     { "path": "scripts/pilot-exemption-allowlist.json", "reason": "豁免配置自身可直接维护" }
   ]
 }

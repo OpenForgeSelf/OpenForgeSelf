@@ -22,5 +22,15 @@
 - **Allowed**：`ForgeSelf.Abstractions/LlmProxyContracts.cs`、`ForgeSelf.Api/Services/AI/Proxy/*`、`AppBuilder.cs`、对应单测、本目录工件
 - **Forbidden**：改发布脚本、AIAgent 前端、停/启宿主、OAuth 冒充
 
+expected_files:
+  - ForgeSelf.Abstractions/LlmProxyContracts.cs
+  - ForgeSelf.Api.Tests/Unit/LlmUpstreamAffinityTests.cs
+  - ForgeSelf.Api/AppBuilder.cs
+  - ForgeSelf.Api/Services/AI/Proxy/LlmProxyHttp.cs
+  - ForgeSelf.Api/Services/AI/Proxy/LlmProxyPipeline.cs
+  - ForgeSelf.Api/Services/AI/Proxy/LlmUpstreamAffinity.cs
+  - ForgeSelf.Api/Services/AI/Proxy/OpenAIRawForwarder.cs
+  - ForgeSelf.Api/Services/AI/Proxy/XaiGrokAffinity.cs
+
 ## Interaction Design
 无界面交互（纯 API 代理出站头/体）。

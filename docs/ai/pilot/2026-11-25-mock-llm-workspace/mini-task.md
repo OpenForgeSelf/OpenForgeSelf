@@ -39,3 +39,30 @@ feature: 001
 
 Allowed：上述文件与对应测试、功能文档。
 Forbidden：不改 :51888 实例，不提交密钥，不把本地绝对路径写进规则文件。
+
+expected_files:
+  - ForgeSelf.Abstractions/Agents.cs
+  - ForgeSelf.Abstractions/MockLlmBindings.cs
+  - ForgeSelf.Api.Tests/AIProviderFeatureTests.cs
+  - ForgeSelf.Api.Tests/Unit/LlmProxyPipelineTests.cs
+  - ForgeSelf.Api.Tests/Unit/MockLlmTests.cs
+  - ForgeSelf.Api/AppBuilder.cs
+  - ForgeSelf.Api/Services/AI/Providers/MockLlmProvider.cs
+  - ForgeSelf.Api/Services/AI/Proxy/LlmProxyPipeline.cs
+  - ForgeSelf.Api/Services/AIProviderService.cs
+  - ForgeSelf.Api/appsettings.json
+  - Plugins/AIAgent.Tests/AgentFacadeTests.cs
+  - Plugins/AIAgent/AIAgentPlugin.cs
+  - Plugins/AIAgent/MafLoop/MafTaskLoopAgent.cs
+  - Plugins/AIAgent/Services/AgentFacadeService.cs
+  - Plugins/AIAgent/Services/RunOrchestratorService.cs
+  - Plugins/AIAgent/docs/chat-page-redesign/01-requirements.md
+  - Plugins/AIAgent/docs/chat-page-redesign/02-test-plan.md
+  - Plugins/AIAgent/docs/chat-page-redesign/03-frontend-component-scheme.md
+  - Plugins/AIAgent/docs/chat-page-redesign/prototype.html
+  - Plugins/AIAgent/web/src/assistant/AgentAssistant.vue
+  - Plugins/AIAgent/web/src/assistant/AgentWorkspace.vue
+  - Plugins/AIAgent/web/src/assistant/assistant.css
+  - Plugins/AIAgent/web/src/assistant/assistant.layout.test.ts
+  - Plugins/AIAgent/web/src/assistant/useAgentSession.ts
+  - config/mock-llm.sample.json

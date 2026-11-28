@@ -22,6 +22,7 @@
 | 设置页 AI 提供方编辑表单受容器裁切 / 编辑未以视口级弹窗显示 | PC-012 |
 | AIAgent 执行入口 / 模型解析 / Run 恢复 / IChatCompletion（IM 网关）/ 上游空响应 | PC-013 |
 | XCode 测试夹具 / 测试 ctor 连接串 / 全量联跑缺表吞行 | PC-014 |
+| 测试改进程级全局单例 / Config Provider.FileName / 顺序耦合假 flaky / save-restore | PC-054 |
 | 流式工具调用分片消费 / UnifiedStreamChunk.DeltaToolCall / 会话历史空名调用 | PC-015 |
 | 出站 `/v1/responses` 流式事件 / `response.output_text.delta` / item_id / `text part … not found` | PC-016 |
 | 工具 ParametersJsonSchema / 工具注册契约 / 万能工具网关按名调用 | PC-017 |
@@ -110,6 +111,8 @@
 | PC-050 | 更新代理 exe 轨先删 staged（=自身 DOTNET_ROOT）再重启，BCL 加载失败宿主未拉起 | guarded | G2 active（ProblemClassEnumerationTests 断言 restart 早于 cleanup）+ G3 签名 | 0 | [PC-050](PC-050-update-agent-cleanup-staged-before-restart.md) |
 | PC-051 | 跟随系统被建模成独立主题值与第三主题选项 | guarded | G1 active（theme/store/settings/appearance 三处守卫） | 0 | [PC-051](PC-051-theme-follow-system-as-third-mode.md) |
 | PC-052 | 运行实况或来源页读到的列表，不是接口注释和页面所声称的那一份 | guarded | G1 active（信封、阻塞计数、扫描留在当前列表） | 0 | [PC-052](PC-052-runtime-board-list-not-the-list-shown.md) |
+| PC-053 | 测试含「不抛即过」隐式断言，机械守卫判为空断言 | guarded | G1 active（check-agents-md.sh ② 段全仓空断言扫描） | 0 | [PC-053](PC-053-implicit-assertion-test.md) |
+| PC-054 | 测试改写进程级全局单例（Config Provider.FileName）不还原不隔离，跨用例泄漏成顺序耦合假 flaky | guarded-partial | G1 active（SharedGlobalStateCollectionGuardTests：UnifyAllConfigFiles 测试调用方必挂集合；基础设施 ModuleInitializer 豁免） | 0 | [PC-054](PC-054-test-global-singleton-state-leak.md) |
 
 ## 悬空检查（每次新增/更新 PC 后核对；Registry 测试自动兜底）
 

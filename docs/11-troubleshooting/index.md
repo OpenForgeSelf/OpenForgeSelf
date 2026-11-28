@@ -38,6 +38,8 @@
 | `text part msg_… not found` / Open Responses 流已有 item_id 仍失败 | case [2026-10-30 text part 未登记](cases/2026-10-30-responses-text-part-not-registered.md) → [PC-016](problem-classes/PC-016-responses-outbound-delta-item-id.md) |
 | 工具调用报 `Expected depth to be zero at the end of the JSON payload` / `INVALID_PARAMETERS 参数JSON解析失败`（单个工具全挂、同批其他工具正常、构建却全绿） | case [2026-10-30 工具 schema 重复键](cases/2026-10-30-tool-schema-json-duplicate-key.md) → [PC-017](problem-classes/PC-017-tool-schema-json-duplicate-key.md) |
 | 插件恒 424「宿主对话模块不可用 / 宿主凭据加密模块不可用」（ai-agent/smart-terminal 均 enabled 仍 424；插件 DI 服务拿 IServiceProvider = 子容器） | case [2026-11-14 智能终端 424](cases/2026-11-14-plugin-di-service-host-contract-miss.md) → [PC-034](problem-classes/PC-034-plugin-di-service-host-contract-miss.md) |
+| check-agents-md.sh ② 段列出「空断言测试文件」/ 测试含「不抛即过」隐式断言 | case [2026-11-28 ConfigUnifier 隐式断言](cases/2026-11-28-configunifier-implicit-assertion.md) → [PC-053](problem-classes/PC-053-implicit-assertion-test.md) |
+| 全量偶红偶绿、失败断言路径来自别的测试的临时根（如 `Temp\qa-b9\...`）；单跑恒绿被判 flaky | case [2026-11-28 全局 FileName 泄漏](cases/2026-11-28-forgeconfig-global-filename-leak.md) → [PC-054](problem-classes/PC-054-test-global-singleton-state-leak.md) |
 | Mock 配置 400 无感 / resume 被默认模型接管 | case [2026-11-20](cases/2026-11-20-mock-provider-silent-divert.md) → [PC-039](problem-classes/PC-039-mock-provider-silent-divert.md) |
 | planned 模式恒回退且无解释 | case [2026-11-21](cases/2026-11-21-composition-root-arg-omission.md) → [PC-040](problem-classes/PC-040-composition-root-arg-omission.md) |
 

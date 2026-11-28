@@ -32,8 +32,10 @@ else
 fi
 
 if [ -n "$PS" ]; then
-  EXEMPT_LIST=$(mktemp)
-  UNEXEMPT_LIST=$(mktemp)
+  # 临时清单放 $ROOT/.git/ 下：Windows PowerShell 与 MSYS bash 都按同一绝对路径读写。
+  # mktemp 默认落在 MSYS /tmp，原生 PowerShell 解析不了该路径（曾致豁免判定恒 FAIL）。
+  EXEMPT_LIST=$(mktemp "$ROOT/.git/pilot-exempt.XXXXXX")
+  UNEXEMPT_LIST=$(mktemp "$ROOT/.git/pilot-unexempt.XXXXXX")
   printf '%s\n' "$CODE" > "$EXEMPT_LIST"
   "$PS" -NoProfile -ExecutionPolicy Bypass \
     -File "scripts/check-pilot-exemption.ps1" \

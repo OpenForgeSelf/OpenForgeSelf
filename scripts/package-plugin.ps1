@@ -59,7 +59,12 @@ function Test-HostSharedPackageFile([string] $pathOrName) {
     if ([string]::IsNullOrWhiteSpace($name)) { return $false }
     $ext = [System.IO.Path]::GetExtension($name)
     if ($ext -ne '.dll' -and $ext -ne '.pdb') { return $false }
-    if ($name -like 'ForgeSelf.*' -or $name -like 'NewLife.*' -or $name -like 'Microsoft.Extensions.*') { return $true }
+    if ($name -like 'ForgeSelf.*' -or $name -like 'NewLife.*') { return $true }
+    # Microsoft.Extensions.* 默认按宿主共享剥除，但 AI 抽象包不在任何共享框架、宿主不提供
+    # （MCP C# SDK 依赖 Microsoft.Extensions.AI.Abstractions；宿主缺它会导致插件加载失败、网关降级，
+    #  2026-11-28 :51888 实测踩坑），故 AI 系列必须随插件打包。
+    if ($name -like 'Microsoft.Extensions.AI*') { return $false }
+    if ($name -like 'Microsoft.Extensions.*') { return $true }
     if ($name -eq 'XCode.dll' -or $name -eq 'XCode.pdb' -or $name -eq 'MX.dll' -or $name -eq 'MX.pdb') { return $true }
     return $false
 }

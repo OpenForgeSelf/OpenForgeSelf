@@ -18,8 +18,10 @@ public class ConfigUnifierTests
         {
             File.WriteAllText(filePath, "i am a file, not a directory");
 
-            // Act + Assert：不抛
-            ConfigUnifier.UnifyAllConfigFiles(filePath);
+            // Act + Assert：不抛（显式化——xUnit 官方 Record.Exception 模式；
+            // check-agents-md.sh ② 段要求断言 token 非空，隐式「不抛」机械不可判定）
+            var exception = Record.Exception(() => ConfigUnifier.UnifyAllConfigFiles(filePath));
+            Assert.Null(exception);
         }
         finally
         {

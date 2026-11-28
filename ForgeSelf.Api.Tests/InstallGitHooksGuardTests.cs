@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using FluentAssertions;
+using ForgeSelf.Core;
 
 namespace ForgeSelf.Api.Tests;
 
@@ -35,12 +36,17 @@ public class InstallGitHooksGuardTests
         };
         using var process = Process.Start(psi);
         process.Should().NotBeNull("pwsh 必须可用");
-        var stdout = process!.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
+        // PC-011 真源解码：读 BaseStream 原始字节交 ProcessOutputText 裁决，禁止固定码页解码
+        // （脚本按 [Console]::OutputEncoding=UTF8 写出，解码端任何固定假设都必坏一侧——
+        //  默认宿主码页解 UTF-8 输出曾致 Contain 断言确定性红，2026-11-28，PC-011 新实例）。
+        var stdoutTask = Task.Run(() => ProcessOutputText.Capture(process!.StandardOutput.BaseStream));
+        var stderrTask = Task.Run(() => ProcessOutputText.Capture(process.StandardError.BaseStream));
         process.WaitForExit(60_000).Should().BeTrue("安装脚本应在 1 分钟内结束");
-        stdout.Wait(5_000);
-        stderr.Wait(5_000);
-        return new RunResult(process.ExitCode, stdout.Result + stderr.Result);
+        stdoutTask.Wait(5_000).Should().BeTrue("stdout 捕获应快速结束");
+        stderrTask.Wait(5_000).Should().BeTrue("stderr 捕获应快速结束");
+        return new RunResult(
+            process.ExitCode,
+            ProcessOutputText.Decode(stdoutTask.Result).Text + ProcessOutputText.Decode(stderrTask.Result).Text);
     }
 
     [Fact]

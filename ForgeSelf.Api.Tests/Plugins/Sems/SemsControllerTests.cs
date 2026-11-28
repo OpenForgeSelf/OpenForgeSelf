@@ -54,7 +54,7 @@ public class SemsControllerTests
         _runner.Setup(r => r.Current()).Returns(new List<RunSession>());
 
         var service = new ProjectService(ctx.Object, _runner.Object);
-        _projects = new ProjectsController(service);
+        _projects = new ProjectsController(service, new Mock<IGitStatusService>().Object);
         _commands = new ProjectCommandsController(service, _runner.Object);
         _runs = new RunsController(_runner.Object);
     }
@@ -373,7 +373,7 @@ public class SemsControllerTests
     {
         var emptyCtx = new Mock<IContext>();
         var service = new ProjectService(emptyCtx.Object, _runner.Object);
-        var controller = new ProjectsController(service);
+        var controller = new ProjectsController(service, new Mock<IGitStatusService>().Object);
         var commandController = new ProjectCommandsController(service, _runner.Object);
 
         Decode(controller.Register(new ProjectRegisterRequest { Root = CreateProjectDir("deg") }).Result!)

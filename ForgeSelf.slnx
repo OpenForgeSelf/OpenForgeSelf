@@ -27,6 +27,7 @@
   <Project Path="ForgeSelf.Api.Tests/ForgeSelf.Api.Tests.csproj" />
   <Project Path="Plugins/SmartTerminal.Tests/SmartTerminal.Tests.csproj" />
   <Project Path="Plugins/DbAdminTests/DbAdminTests.csproj" />
+  <Project Path="Plugins/Sems.Tests/Sems.Tests.csproj" />
   <Project Path="ForgeSelf.Api/ForgeSelf.Api.csproj" />
   <Project Path="ForgeSelf.UpdateAgent/ForgeSelf.UpdateAgent.csproj" />
   <Project Path="ForgeSelf.Host/ForgeSelf.Host.csproj" />

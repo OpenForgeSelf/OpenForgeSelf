@@ -52,7 +52,7 @@ onMounted(async () => {
 <style scoped>
 .browser-line {
   margin: 0 0 8px;
-  color: var(--fg-primary);
+  color: var(--el-text-color-primary);
   font-weight: 600;
 }
 

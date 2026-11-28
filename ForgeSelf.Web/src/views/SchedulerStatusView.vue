@@ -135,7 +135,7 @@ onMounted(async () => {
 <style scoped>
 .sched-name {
   margin: 0 0 8px;
-  color: var(--fg-primary);
+  color: var(--el-text-color-primary);
   font-weight: 600;
 }
 
@@ -148,7 +148,7 @@ onMounted(async () => {
 .sched-list {
   margin: 0;
   padding-left: 18px;
-  color: var(--fg-primary);
+  color: var(--el-text-color-primary);
   font-size: 13px;
 }
 </style>

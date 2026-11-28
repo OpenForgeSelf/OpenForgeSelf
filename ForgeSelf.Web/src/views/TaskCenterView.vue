@@ -225,7 +225,7 @@ function confirmDestructive(): void {
   list-style: none;
   border: 1px solid var(--border-subtle);
   border-radius: var(--el-border-radius-base);
-  color: var(--fg-secondary);
+  color: var(--el-text-color-secondary);
   font-size: 13px;
 }
 
@@ -236,11 +236,11 @@ function confirmDestructive(): void {
 .rs-band h2 {
   margin: 0 0 8px;
   font-size: 14px;
-  color: var(--fg-primary);
+  color: var(--el-text-color-primary);
 }
 
 .rs-band h2 span {
-  color: var(--gold-500);
+  color: var(--gold-400);
 }
 
 .rs-scroll {
@@ -270,7 +270,7 @@ function confirmDestructive(): void {
   width: 100%;
   border: none;
   background: transparent;
-  color: var(--fg-primary);
+  color: var(--el-text-color-primary);
   text-align: left;
   cursor: pointer;
   font-size: 13px;
@@ -307,7 +307,7 @@ function confirmDestructive(): void {
 .rs-result {
   margin: 4px 0 0;
   font-size: 12px;
-  color: var(--fg-secondary);
+  color: var(--el-text-color-secondary);
 }
 
 .rs-actions {
@@ -321,7 +321,7 @@ function confirmDestructive(): void {
   border: 1px solid var(--border-default);
   border-radius: var(--el-border-radius-base);
   background: var(--el-bg-color);
-  color: var(--fg-primary);
+  color: var(--el-text-color-primary);
   font-size: 13px;
   padding: 4px 12px;
   cursor: pointer;
@@ -358,7 +358,7 @@ function confirmDestructive(): void {
 .rs-mask {
   position: fixed;
   inset: 0;
-  background: color-mix(in srgb, var(--fg-primary) 28%, transparent);
+  background: var(--el-overlay-color-lighter);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -370,7 +370,7 @@ function confirmDestructive(): void {
   background: var(--el-bg-color);
   border: 1px solid var(--border-subtle);
   border-radius: var(--el-border-radius-base);
-  color: var(--fg-primary);
+  color: var(--el-text-color-primary);
 }
 
 .rs-dialog h3 {

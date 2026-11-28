@@ -43,4 +43,119 @@ ForgeSelf.Api.Tests.ProblemClassEnumerationTests.Pc034_DiConstructedPluginServic
 ForgeSelf.Api.Tests.ProblemClassRegistryTests.Guards_ActivePaths_Exist_And_PlannedGuards_CarrySearchableTodo
 ForgeSelf.Api.Tests.RepositoryScriptTests.RootDevCommand_MustUseFullStackLauncher
 ForgeSelf.Api.Tests.Unit.ScriptRunnerTests.CancelAsync_ForRunningScript_ShouldCancelExecution
-# [e2e] v0 = Unknown（e2e 基线拆独立卡 t_05fa6cdf 落地；其 DoD 第一条 = L196 环境三项预检）
+# [e2e] v1 = 2026-11-28 深档全量实测 93 红（254 用例/144 通过/5 skipped/12 did-not-run，8.9m，workers=4，retries=0，channel=chrome）
+# as-of commit: 4a16726d（worktree t_05fa6cdf HEAD；基 ba386cc3 == main，并入 0号卡 t_4a95ae8f 分支后零代码改动即起跑）
+# 生成命令: cd ForgeSelf.Web && env -u CI NO_PROXY='localhost,127.0.0.1,::1' no_proxy='localhost,127.0.0.1,::1' TEMP='<worktree>/.temp/tmp' TMP='<同左>' pnpm exec playwright test --config=playwright.config.ts --reporter=list --workers=4 --retries=0 --output=../.temp/e2e-empty-output
+# 判据: 重定向日志正文逐条核对（L199 铁律，exit code 仅辅助）；完整证据链 = docs/ai/pilot/2026-11-28-t_05fa6cdf/05-evidence.md（93 行归属表 + 93 份 error-context 快照索引）
+# 行格式: e2e/<spec>.ts:行:列 › 套件 › 用例（= 日志 recap 逐字，行:列 = 测试声明位置；qa 以 file:line:col 前缀对账）；归属按文件族映射（下图例），逐红明细在 05-evidence.md
+# 归属A = 62 红 —— 陈旧断言/选择器漂移（error-context 快照实证：页面健康渲染或路由已迁移，断言仍指向旧 DOM/旧路由）
+# 归属B = 5 红 —— live 变体误入默认配置（quick-links.spec 自述对接 51888 宿主、属 playwright.live.config.ts，却被默认配置捞起；且 /quicklinks 路由已迁移，menu-route 门禁④断言全表清零）
+# 归属C = 5 红 —— 插件清单拉取失败→插件路由未注册（页面级 fallback「没有对应的页面」；同跑内 sems/ai-agent 插件页正常渲染，非全局缺件，属密钥时序竞态）
+# 归属D = 9 红 —— 真实 LLM 链路必败（e2e 宿主仅 mock provider：toolCalls=[]/traces=[]/stopReason=null；LM Studio 1234 在跑但未配置为宿主 provider）
+# 归属E = 5 红 —— 真实行为差异/时序敏感断言（api-gateway 缺参与未知 provider 期望 400 实收 200、github-binding 无 ClientId 期望 400 实收 200、file-tools 取消→部分结果状态机瞬态 3 vs 4）
+# 归属F = 2 红 —— SSE 流被当 JSON 解析（design-system 端点回 SSE 流，spec 按响应 JSON 解析→SyntaxError：design-system-agent list_tools + design-system-guidelines G7 universal_tool）
+# 归属G = 5 红 —— e2e 夹具/种子与后端校验不匹配（宿主无 default provider 卡；夹具建 provider 未带 ApiKey 被存量校验 400 拒，校验串来源 fa8b6681 存量）
+# 文件族映射: A: ai-agent.spec.ts/app.spec.ts/chat-records.spec.ts/chat.spec.ts/db-admin.spec.ts/plugin-remote-view.spec.ts/plugin-store.spec.ts/prompts-skills.spec.ts/sems.spec.ts/session-management.spec.ts/todo.spec.ts/token-init.spec.ts/update-panel.spec.ts；B: quick-links.spec.ts；C: agent-hub.spec.ts/home.spec.ts/im-gateway.spec.ts；D: agent-execute.spec.ts/agent-loop-autonomous.spec.ts/tool-gateway-031.spec.ts；E: api-gateway.spec.ts/file-tools.spec.ts/github-binding.spec.ts；F: design-system-agent.spec.ts/design-system-guidelines.spec.ts；G: ai-provider-chat.spec.ts/ai-providers.spec.ts
+# 未执行 17 不属红: skipped 5（api-gateway mock-upstream 条件跳过 3 + update-live-apply 破坏性守卫 1 + design-system-agent serial 链跳过 1）+ did-not-run 12（serial 文件首测失败中止：sems 4 + im-gateway 5 + design-system-agent 3）
+# 与 TODO/AGENTS 旧数字「e2e 82 failed」差异裁决: 旧数字 2026-09 计（~102 passed/82 failed，套件规模 ~184），v0=Unknown 无旧名单可集合 diff；现套件 254 用例（+70），93 红全量重立为 v1 起点。差异主因 = 套件增长 + UI 重构后断言未同步（chat/app/todo/update-panel 页面健康快照实证）；93 中 B 5 红（配置性）+ G 5 红（夹具缺口）非产品缺陷。旧数字不再作判责依据。
+# 环境红裁定: L196 三项预检全过（NO_PROXY 规则值/TEMP 重定向/SQLite+15 插件 dist），本轮无环境红剔除项；LM Studio(1234)/用户实例(51888) 存活仅影响 D 的归属措辞，不构成剔除。
+# --- A (62) ---
+e2e\ai-agent.spec.ts:36:3 › AI Agent 聊天（/ai-agent） › 页面加载：聊天主区与输入框可见
+e2e\ai-agent.spec.ts:44:3 › AI Agent 聊天（/ai-agent） › 输入消息后发送按钮可用
+e2e\ai-agent.spec.ts:54:3 › AI Agent 聊天（/ai-agent） › 发送消息：真实 POST /chat/message 请求发出
+e2e\app.spec.ts:25:3 › 首页 /（真实后端） › Hero 区显示问候语与快速提问条
+e2e\app.spec.ts:30:3 › 首页 /（真实后端） › 推荐动作点击后跳转到对应路由
+e2e\app.spec.ts:35:3 › 首页 /（真实后端） › 常用功能网格渲染核心入口
+e2e\app.spec.ts:44:3 › 首页 /（真实后端） › 核心看板渲染各 Widget
+e2e\app.spec.ts:51:3 › 首页 /（真实后端） › 右侧待办面板渲染
+e2e\app.spec.ts:56:3 › 首页 /（真实后端） › 首页加载无 JS 运行时错误
+e2e\chat-records.spec.ts:34:3 › 聊天记录列表页 › 记录表格渲染（有数据时含行，无数据时含空态）
+e2e\chat-records.spec.ts:54:3 › 聊天记录详情面板 › 点击「查看详情」打开详情并渲染响应区
+e2e\chat-records.spec.ts:81:3 › 聊天记录详情面板 › 关闭按钮可收起详情面板
+e2e\chat.spec.ts:107:3 › Chat Application › should clear input after clicking send button
+e2e\chat.spec.ts:117:3 › Chat Application › should show user message after sending
+e2e\chat.spec.ts:134:3 › Chat Application › should show loading indicator after sending
+e2e\chat.spec.ts:145:3 › Chat Application › should show hint text when input is enabled
+e2e\chat.spec.ts:149:3 › Chat Application › should send message with Enter key
+e2e\chat.spec.ts:163:3 › Chat Application › should not send message with Shift+Enter
+e2e\chat.spec.ts:177:3 › Chat Application › should display user avatar correctly
+e2e\chat.spec.ts:18:3 › Chat Application › should display connection status
+e2e\chat.spec.ts:191:3 › Chat Application › should display role label correctly
+e2e\chat.spec.ts:204:3 › Chat Application › should display timestamp on message
+e2e\chat.spec.ts:221:3 › Chat Application › should handle multiple messages
+e2e\chat.spec.ts:241:3 › Chat Application › should show assistant response placeholder
+e2e\chat.spec.ts:255:3 › Chat Application › should disable input while loading
+e2e\chat.spec.ts:267:3 › Chat Application › should handle whitespace-only input
+e2e\chat.spec.ts:27:3 › Chat Application › should display empty state when no messages
+e2e\chat.spec.ts:284:3 › Chat Application › should trim whitespace from input
+e2e\chat.spec.ts:300:3 › Chat Application › should have proper accessibility structure
+e2e\chat.spec.ts:311:3 › Chat Application › should maintain input focus behavior
+e2e\chat.spec.ts:35:3 › Chat Application › should have message input visible
+e2e\chat.spec.ts:42:3 › Chat Application › should have menu button for sidebar
+e2e\chat.spec.ts:47:3 › Chat Application › should toggle sidebar when clicking menu button
+e2e\chat.spec.ts:61:3 › Chat Application › should close sidebar when clicking overlay
+e2e\chat.spec.ts:71:3 › Chat Application › should have new chat button in sidebar
+e2e\chat.spec.ts:80:3 › Chat Application › should display empty conversations message
+e2e\chat.spec.ts:89:3 › Chat Application › should have correct placeholder in textarea
+e2e\chat.spec.ts:8:3 › Chat Application › should load the chat page
+e2e\chat.spec.ts:94:3 › Chat Application › should have disabled send button when input is empty
+e2e\chat.spec.ts:99:3 › Chat Application › should enable send button when input has content
+e2e\plugin-remote-view.spec.ts:108:3 › spec 010 US1：插件界面远程加载（真实后端，零 mock） › 远程插件界面渲染 + 资源 200 + 版本徽标 + 响应式可用
+e2e\plugin-store.spec.ts:114:3 › 插件管理页走查（带真实 token） › 插件卡片提供「打开页面」入口（直达插件自身页面）
+e2e\plugins\ai-agent\ai-agent.spec.ts:144:3 › 统一 e2e（插件层）：ai-agent 界面远程加载（真实后端，零 mock） › 远程插件界面渲染 + 入口 JS 200 + 三栏 + 版本徽标 + 左上角诊断
+e2e\plugins\ai-agent\ai-agent.spec.ts:260:3 › 统一 e2e（插件层）：ai-agent 界面远程加载（真实后端，零 mock） › 流式聊天端点返回结构化 SSE（前端已接通插件自带后端 /api/ai-agent/chat/stream）
+e2e\plugins\ai-agent\ai-agent.spec.ts:321:3 › 统一 e2e（插件层）：ai-agent 界面远程加载（真实后端，零 mock） › 聊天主链路冒烟（v1.8.0 agent-core 组件）：输入 → 发送 → 用户气泡 + 回复态 + 无致命报错
+e2e\plugins\ai-agent\ai-agent.spec.ts:367:3 › 统一 e2e（插件层）：ai-agent 界面远程加载（真实后端，零 mock） › Agent 增删改闭环（建 → 编辑 → 删除，持久化 + 列表刷新回归）
+e2e\plugins\ai-agent\ai-agent.spec.ts:431:3 › 统一 e2e（插件层）：ai-agent 界面远程加载（真实后端，零 mock） › 执行模式开关（029）：创建 PlanDriven Agent → executionMode 持久化 plan（GET /api/agents）→ 清理
+e2e\plugins\ai-agent\ai-agent.spec.ts:476:3 › 统一 e2e（插件层）：ai-agent 界面远程加载（真实后端，零 mock） › 计划驱动执行（029）：PlanDriven Agent 发送 → runs SSE + 步骤进度卡 + 执行记录面板
+e2e\plugins\ai-agent\ai-agent.spec.ts:613:3 › 统一 e2e（插件层）：ai-agent 界面远程加载（真实后端，零 mock） › Agent 关联工作流区块渲染（编辑弹窗「关联工作流」多选 + 空态降级 + 无 5xx）
+e2e\plugins\ai-agent\session-management.spec.ts:68:3 › AIAgent 会话管理（收起/切换/归档）实跑宿主 e2e › 默认收起 → 展开 → 悬浮显归档图标 → 切换加载历史 → 归档后从列表消失且消息仍在
+e2e\plugins\db-admin\db-admin.spec.ts:57:3 › DbAdmin · 冒烟主链路 › 建连→建表（批准）→schema→SELECT→INSERT（拒绝）
+e2e\plugins\sems\sems.spec.ts:150:3 › 统一 e2e（插件层）：sems 界面远程加载（真实后端，零 mock） › 远程插件界面渲染 + 入口 JS 200 + 标题 + 版本徽标 + 自洽入口 + 无致命报错
+e2e\prompts-skills.spec.ts:47:3 › Prompt 提示词页面（/prompts） › 切换提示词：点击列表项后编辑器标题随之更新
+e2e\todo.spec.ts:113:3 › 首页 / 待办面板（真实后端） › H1: 首页展示最近待处理待办，不展示已完成项
+e2e\todo.spec.ts:136:3 › 首页 / 待办面板（真实后端） › H2: 点击「新建待办」打开快捷添加对话框并创建
+e2e\todo.spec.ts:170:3 › 首页 / 待办面板（真实后端） › H3: 点击「查看全部」跳转到 /todo
+e2e\todo.spec.ts:181:3 › 首页 / 待办面板（真实后端） › H4: 勾选首页待办 → 调用 complete 接口并消失
+e2e\todo.spec.ts:206:3 › 首页 / 待办面板（真实后端） › H5: 首页截图与控制台无报错
+e2e\token-init.spec.ts:64:3 › Token 首次初始化（真实后端） › 注入真实 token 后 status 返回 200，页面正常展示 API 服务地址
+e2e\update-panel.spec.ts:31:3 › 设置 - 版本更新（spec 036） › 面板渲染：当前版本与检查按钮可见
+e2e\update-panel.spec.ts:40:3 › 设置 - 版本更新（spec 036） › status 接口回填当前版本号
+e2e\update-panel.spec.ts:48:3 › 设置 - 版本更新（spec 036） › 点击检查更新：出现结果提示且页面不崩溃
+# --- B (5) ---
+e2e\plugins\quick-links\quick-links.spec.ts:101:3 › 快捷链接插件（真实运行宿主 51888） › 搜索无描述链接不崩溃（回归 #1）
+e2e\plugins\quick-links\quick-links.spec.ts:121:3 › 快捷链接插件（真实运行宿主 51888） › 添加 / 编辑 / 删除 CRUD 走查 + 截图读图
+e2e\plugins\quick-links\quick-links.spec.ts:187:3 › 快捷链接插件（真实运行宿主 51888） › 新增链接时可在弹窗内动态新增分类（回归 #3）
+e2e\plugins\quick-links\quick-links.spec.ts:238:3 › 快捷链接插件（真实运行宿主 51888） › 删除分类确认框级联提示其下链接数量（回归 #4）
+e2e\plugins\quick-links\quick-links.spec.ts:68:3 › 快捷链接插件（真实运行宿主 51888） › 桌面端侧栏与分类筛选可用（回归 #2）
+# --- C (5) ---
+e2e\plugins\agent-hub\agent-hub.spec.ts:124:3 › 统一 e2e（插件层）：Agent 中枢（AgentHub）界面（真实后端，零 mock） › 远程插件界面渲染 + 入口 JS 200 + 核心接口可用
+e2e\plugins\agent-hub\agent-hub.spec.ts:245:3 › 统一 e2e（插件层）：Agent 中枢（AgentHub）界面（真实后端，零 mock） › Session 页签主链路冒烟（会话独立页签 + API + 空态）
+e2e\plugins\agent-hub\agent-hub.spec.ts:350:3 › 统一 e2e（插件层）：Agent 中枢（AgentHub）界面（真实后端，零 mock） › Runtime 一键探测：点击后发起 probe，刷新不发起 probe（#78）
+e2e\plugins\home\home.spec.ts:19:3 › 首页插件（Home）冒烟 › 重定向 /home，设计稿四区块渲染 + 导航桥 /todo + 截图无溢出
+e2e\plugins\im-gateway\im-gateway.spec.ts:120:3 › 统一 e2e（插件层）：im-gateway 配置页（真实后端，零 mock） › 远程插件界面渲染 + 入口 JS 200 + 配置/状态接口可用 + 表单可交互
+# --- D (9) ---
+e2e\plugins\ai-agent\agent-execute.spec.ts:114:3 › AIAgent 端到端执行：真实 LLM 驱动 write_file/read_file 落盘与回读 › 设定项目目录 → 建贪吃蛇任务 → agent 调 write_file → index.html 真实落盘且为可玩贪吃蛇
+e2e\plugins\ai-agent\agent-execute.spec.ts:261:3 › AIAgent 端到端执行：真实 LLM 驱动 write_file/read_file 落盘与回读 › 方案A（031）：聊天落库后 history 含工具轨迹，刷新可复盘
+e2e\plugins\ai-agent\agent-loop-autonomous.spec.ts:172:3 › AIAgent 自治循环：finish 出口与 maxTurns 上限（根因修复回归） › maxTurns=1 → 传统单次问答：stopReason=completed，不自动续跑
+e2e\plugins\ai-agent\agent-loop-autonomous.spec.ts:204:3 › AIAgent 自治循环：finish 出口与 maxTurns 上限（根因修复回归） › maxTurns=3 且首答只给文本 → 不熔断，自动续跑至 finish 或 max_turns
+e2e\plugins\ai-agent\agent-loop-autonomous.spec.ts:268:3 › AIAgent 自治循环：finish 出口与 maxTurns 上限（根因修复回归） › maxTurns=2 简单任务 → finish 主动收口，轮次不超过上限
+e2e\plugins\ai-agent\agent-loop-autonomous.spec.ts:312:3 › AIAgent 自治循环：finish 出口与 maxTurns 上限（根因修复回归） › maxTurns=2 且任务明确无法完成 → 跑满上限，stopReason=max_turns 且如实回报轮次
+e2e\plugins\ai-agent\tool-gateway-031.spec.ts:159:3 › 031 万能工具网关 + 命令工具：US4 场景 e2e（真实 LLM，零 mock） › 场景2：universal_tool 透传 calculate 算 1+2*3 → 结果含 7
+e2e\plugins\ai-agent\tool-gateway-031.spec.ts:186:3 › 031 万能工具网关 + 命令工具：US4 场景 e2e（真实 LLM，零 mock） › 场景3：universal_tool 透传 list_files 列项目目录
+e2e\plugins\ai-agent\tool-gateway-031.spec.ts:214:3 › 031 万能工具网关 + 命令工具：US4 场景 e2e（真实 LLM，零 mock） › 场景4：run_terminal_command 执行 git status → 白名单放行 + 真实输出
+# --- E (5) ---
+e2e\api-gateway.spec.ts:110:3 › API 网关冒烟测试 › 未知 provider 前缀返回错误响应（provider 路由失败）
+e2e\api-gateway.spec.ts:86:3 › API 网关冒烟测试 › POST /v1/chat/completions 缺 messages 返回 400
+e2e\api-gateway.spec.ts:99:3 › API 网关冒烟测试 › POST /v1/chat/completions 空 messages 数组返回 400
+e2e\github-binding.spec.ts:45:3 › GitHub 账号绑定（设置页 + API 契约） › 绑定入口点击：设备码申请因未配置 ClientId 而失败，错误文案透传给用户
+e2e\plugins\file-tools\file-tools.spec.ts:236:3 › 文件工具 · 目录大小排行 › 二次确认两条路：取消 ⇒ 不发 cancel 请求；确认 ⇒ 任务转 Cancelled
+# --- F (2) ---
+e2e\plugins\design-system\design-system-agent.spec.ts:102:3 › 设计系统 Agent 工具层（M1 v2.8.0）：网关枚举 + 同源 + 写开关（真实后端，零 mock） › MCP 网关 list_tools 枚举 8 个 design_* 工具
+e2e\plugins\design-system\design-system-guidelines.spec.ts:551:1 › G7 外部 MCP 客户端这条链走得通：universal_tool 枚举到全部 design_*，并真调到 design_guide
+# --- G (5) ---
+e2e\ai-provider-chat.spec.ts:120:3 › AI 提供者 → 模型列表 → 聊天请求（真实后端 + LM Studio） › 通过 API 服务展示的接口：用新加模型的 chatModelId 真实请求聊天并得到回复
+e2e\ai-provider-chat.spec.ts:90:3 › AI 提供者 → 模型列表 → 聊天请求（真实后端 + LM Studio） › 添加 AI 提供者：模型列表能看到提供者提供的模型（fetch-models 真实拉取）
+e2e\ai-providers.spec.ts:114:3 › AI 提供方管理（真实后端） › 真实后端列表加载：默认 provider 卡片可见
+e2e\ai-providers.spec.ts:122:3 › AI 提供方管理（真实后端） › T019: Provider 卡片展开/折叠展示模型列表
+e2e\ai-providers.spec.ts:136:3 › AI 提供方管理（真实后端） › T021: 编辑 Provider 回填真实信息

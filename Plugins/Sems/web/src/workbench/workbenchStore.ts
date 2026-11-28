@@ -30,7 +30,7 @@ import { sameProjectRoot } from '../registerOps'
 export type WbRoute =
   | '/projects' | '/create' | '/import' | '/create/wizard'
   | '/dashboard' | '/plugins' | '/runs' | '/specs' | '/settings'
-  | '/dependencies' | '/configuration' | '/tasks'
+  | '/dependencies' | '/configuration' | '/tasks' | '/git'
 
 /** 旧路径别名，进入时归并到五栏导航。 */
 const ROUTE_ALIASES: Record<string, WbRoute> = {
@@ -411,7 +411,7 @@ export function toast(text: string) {
 
 export function isProjectRoute(r: WbRoute = store.route): boolean {
   const path = canonicalRoute(r)
-  return ['/dashboard', '/plugins', '/runs', '/specs', '/settings'].includes(path)
+  return ['/dashboard', '/plugins', '/runs', '/specs', '/settings', '/git'].includes(path)
 }
 
 /* ------------------------------------------------------------------ *

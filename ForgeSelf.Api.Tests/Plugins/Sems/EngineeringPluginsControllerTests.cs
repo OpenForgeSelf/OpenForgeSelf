@@ -342,7 +342,7 @@ public class EngineeringPluginsControllerTests
         var plugin = new SemsPlugin();
         plugin.Apply(ctx.Object);
 
-        plugin.ToolExtensions.Should().HaveCount(22);
+        plugin.ToolExtensions.Should().HaveCount(23);
         plugin.ToolExtensions.Select(t => t.Name).Should().OnlyContain(n => n.StartsWith("sems_"));
         services.Should().Contain(d =>
             d.ServiceType == typeof(IEngineeringPluginService)

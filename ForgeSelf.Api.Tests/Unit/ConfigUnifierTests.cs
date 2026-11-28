@@ -6,6 +6,12 @@ namespace ForgeSelf.Api.Tests.Unit;
 /// B9-5 门禁：ConfigUnifier 启动期健壮化——配置目录不可写/不可建时<b>降级 + 告警</b>，
 /// 不抛异常炸掉 WebApplicationFactory / 宿主启动（B7/B8 两次实证 UnauthorizedAccessException 全量爆）。
 /// </summary>
+/// <remarks>
+/// 挂 SharedGlobalState 集合（PC-054 守卫不变量）：本用例传入文件路径在 Directory.CreateDirectory
+/// 即抛、早于 Provider 改写提前 return（无泄漏面），但 UnifyAllConfigFiles 测试调用方一律入集合——
+/// 防生产实现 future-refactor 后静默失去与 ForgeConfigTests 等的串行保护。
+/// </remarks>
+[Collection("SharedGlobalState")]
 public class ConfigUnifierTests
 {
     [Fact]
@@ -18,8 +24,10 @@ public class ConfigUnifierTests
         {
             File.WriteAllText(filePath, "i am a file, not a directory");
 
-            // Act + Assert：不抛
-            ConfigUnifier.UnifyAllConfigFiles(filePath);
+            // Act + Assert：不抛（显式化——xUnit 官方 Record.Exception 模式；
+            // check-agents-md.sh ② 段要求断言 token 非空，隐式「不抛」机械不可判定）
+            var exception = Record.Exception(() => ConfigUnifier.UnifyAllConfigFiles(filePath));
+            Assert.Null(exception);
         }
         finally
         {

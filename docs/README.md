@@ -57,6 +57,7 @@
 | 看**版本演进/变更摘要** | [`17-changelog/index.md`](17-changelog/index.md) |
 | **要写新文档**（格式模板） | `18-templates/feature.md` |
 | 查 **Sems 插件的需求依据**（AI 原生开发管理平台方案；含给新会话的接续说明，防长会话遗忘目标） | [`Plugins/Sems/docs/requirements.md`](../Plugins/Sems/docs/requirements.md)（草案，提案非已实现；方案 A 落地顺序后半段待补） |
+| 查 **Sems Git 栏需求**（只读展示项目 git 变更，状态分组 + 目录树） | [`Plugins/Sems/docs/03-git-panel-requirements.md`](../Plugins/Sems/docs/03-git-panel-requirements.md)（需求提案，尚未实现） |
 | 找**已废弃的历史文档** | `19-archive/`（暂无） |
 
 ---

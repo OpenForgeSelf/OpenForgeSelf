@@ -24,6 +24,7 @@ import ProjectPluginsView from './views/ProjectPluginsView.vue'
 import ProjectConfigurationView from './views/ProjectConfigurationView.vue'
 import ProjectTasksView from './views/ProjectTasksView.vue'
 import ProjectSpecsView from './views/ProjectSpecsView.vue'
+import ProjectGitView from './views/ProjectGitView.vue'
 
 const TABS = [
   { key: 'projects', label: '项目', icon: 'list', route: '/projects' },
@@ -35,6 +36,7 @@ const NAV = [
   { path: '/dashboard', label: '概览', icon: 'grid' },
   { path: '/runs', label: '运行', icon: 'tasks' },
   { path: '/specs', label: '规格', icon: 'clip' },
+  { path: '/git', label: 'Git', icon: 'branch' },
   { path: '/plugins', label: '插件', icon: 'puzzle' },
   { path: '/settings', label: '设置', icon: 'sliders' },
 ] as const
@@ -173,6 +175,7 @@ onUnmounted(() => {
             <ProjectDashboard v-if="store.route === '/dashboard'" />
             <ProjectTasksView v-else-if="store.route === '/runs'" />
             <ProjectSpecsView v-else-if="store.route === '/specs'" />
+            <ProjectGitView v-else-if="store.route === '/git'" />
             <ProjectPluginsView v-else-if="store.route === '/plugins'" />
             <ProjectConfigurationView v-else-if="store.route === '/settings'" />
           </section>

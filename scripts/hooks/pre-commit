@@ -131,7 +131,8 @@ if [ -z "$DIRS" ]; then
   exit 0
 fi
 # 暂存区变更列表落临时文件（供 feature 回写校验；避免 bash/@() 传多数组踩坑）
-STAGED_LIST=$(mktemp)
+# 落点 $ROOT/.git/：原生 PowerShell 解析不了 MSYS /tmp 路径（同 commit-msg 修复）
+STAGED_LIST=$(mktemp "$ROOT/.git/pilot-staged.XXXXXX")
 git diff --cached --name-only --diff-filter=ACMR > "$STAGED_LIST"
 trap 'rm -f "$STAGED_LIST"' EXIT
 

@@ -37,6 +37,11 @@ Spec = `03-git-panel-requirements.md` §G-AC1–G-AC11。落点映射：
 - 前端：`Plugins/Sems/web/src/gitApi.ts`、`gitApi.spec.ts`、`workbench/WorkbenchView.vue`、`workbench/workbenchStore.ts`、`workbench/icons.ts`、`workbench/views/ProjectGitView.vue`
 - 工件：`docs/ai/pilot/2026-11-28-sems-git-panel/*`
 
+## 缺陷修复 D1：双重解包（2026-11-29，e2e 实测抓出）
+- 现象：UI 第六栏报「读取失败：后端未返回 data」，同刻 API 直调 200+data。
+- 根因：`http.ts request()` 解封后 `getGitStatus` 仍按 envelope 判定（实现与头注释矛盾，spec mock 错形状掩盖）。
+- 修复：`gitApi.ts` 按 groups 判定 + success=false 分支 + envelope 兜底；`gitApi.spec.ts` mock 同步 + 兼容用例。证据见 05-evidence.md 传感器 6。
+
 ## Allowed paths
 仅上述文件；不触碰宿主（ForgeSelf.Api/Core/Abstractions）、McpCenter 与其他插件。
 

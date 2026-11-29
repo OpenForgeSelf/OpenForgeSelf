@@ -110,6 +110,7 @@
 | `plugin-feasibility-study` | **新建插件第一步**（先于 `plugin-development`）：调研 → 可行性报告 → 设计方案 → **命名** → 决策拍板 | 不许直接开写代码；命名在功能定稿之后，须过「名实相符三问」 |
 | `pilot-handoff` | **跨 AI 规划交接**：用户要求「只做规划、实现交别的 AI、完成后你验收」时；产出 00–07 交接包 + 预注册验收清单后停下 | 05 只留骨架/栏位；**06 验收清单必须在实现开始前写好**（防看实现定标准）；实现方不得改 06/07 结论栏；收尾不提交 git |
 | `problem-class-closure` | **缺陷类任务总增强层**：缺陷修复/回归/返工/「又出现了」/Review 发现 Major 以上/基建流程缺陷暴露 | 修「类」不修「例」：复现红灯→同类扫查→守卫(G1-G4)→case/PC 归档 `docs/11-troubleshooting/`→逃逸分析+机制上浮；二次复发强制 ≥G2；是 §11 工件链的增强不是旁路（铁律 10）；台账真源 = `problem-classes/README.md` |
+| `agent-trust-loop` | **纠正智能体之后**：让同类错误在更强的一层失败，而不是只改提示词 | 先复现再改；功能地图提供进入方式和选择器；五层从强到弱固化；固定命令 `node scripts/check-agent-trust.cjs` |
 | `plugin-frontend-scaffold` | 从 AIAgent 模板生成插件 `web/` 前端骨架 | 产物入口固定 `web/dist/index.js`，导出名须等于 `views[0]` |
 | `plugin-publish-verify` | 发布与验证：主路径 = 打 tag 自动发布 + 页面自动更新；本地目录更新源；插件侧载（须用户同意） | **禁止 agent 停/启/杀宿主**；宿主升级由 update-agent 自更新；活动插件目录只放插件自身 DLL |
 | `e2e-testing` | 插件层 e2e（`e2e/plugins/<id>/<id>.spec.ts`）+ 截图读图 | 零 mock；禁止用一次性临时脚本代替 |

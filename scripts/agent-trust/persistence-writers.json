@@ -1,0 +1,16 @@
+{
+  "stores": [
+    {
+      "id": "todo.create",
+      "symbol": "CreateTodoAsync",
+      "writer": "Plugins/TodoTracker/Services/TodoService.cs",
+      "persists": "待办主记录。控制器和工具调用这一处，落库使用 InsertAsync。"
+    },
+    {
+      "id": "todo.execution-append",
+      "symbol": "AppendAsync",
+      "writer": "Plugins/TodoTracker/Services/TaskExecutionService.cs",
+      "persists": "待办执行记录只在这一处追加。"
+    }
+  ]
+}

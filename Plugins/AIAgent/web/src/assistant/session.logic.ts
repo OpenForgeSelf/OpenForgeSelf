@@ -431,3 +431,14 @@ export function agentFocusFromQuery(query: Record<string, unknown>): { sessionId
     planId: queryValue(query, 'planId') || queryValue(query, 'runId'),
   }
 }
+
+/**
+ * 活动会话写回 URL（persist 卡 AC6）：保留全部既有 query（layout/planId/runId…），
+ * 覆盖 id；sessionId 为空（新会话未落库/清空）时移除 id，回到无深链状态。
+ */
+export function agentRouteQuery(query: Record<string, unknown>, sessionId: string | null): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...query }
+  if (sessionId) next.id = sessionId
+  else delete next.id
+  return next
+}

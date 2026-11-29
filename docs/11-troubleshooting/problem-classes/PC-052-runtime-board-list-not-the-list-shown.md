@@ -5,17 +5,23 @@ tags: [runtime-board, api-envelope, deep-link, sems]
 invariant: 运行实况每一路，以及它点进去的详情，必须消费该来源接口实际返回、并且下一步查询仍会返回的那一份。注释写了含上次结果但查询丢掉它、详情把信封当成记录、深链读的不是当前导出的页面，都算违反。
 status: guarded
 first_seen: 2026-11-26
-recurrences: []
-cases: [2026-11-26-runtime-board-list-not-shown]
+recurrences: [2026-11-27-aiagent-session-not-persisted]
+cases: [2026-11-26-runtime-board-list-not-shown, 2026-11-27-aiagent-session-not-persisted]
 allowlist: []
 signature:
   - {id: S1, kind: test, path: "ForgeSelf.Web/src/services/__tests__/apiEnvelope.test.ts"}
   - {id: S2, kind: test, path: "ForgeSelf.Web/src/services/__tests__/runtimeBoard.test.ts"}
   - {id: S3, kind: test, path: "ForgeSelf.Api.Tests/Plugins/Sems/RunnerServiceTests.cs"}
+  - {id: S4, kind: test, path: "Plugins/AIAgent.Tests/AgentFacadePersistenceTests.cs"}
+  - {id: S5, kind: test, path: "Plugins/AIAgent.Tests/XCodeAgentFacadeSessionStoreTests.cs"}
+  - {id: S6, kind: test, path: "Plugins/AIAgent/web/src/assistant/session.logic.test.ts"}
 guards:
   - {level: G1, path: "ForgeSelf.Web/src/services/__tests__/apiEnvelope.test.ts", status: active}
   - {level: G1, path: "ForgeSelf.Web/src/services/__tests__/runtimeBoard.test.ts", status: active}
   - {level: G1, path: "ForgeSelf.Api.Tests/Plugins/Sems/RunnerServiceTests.cs", status: active}
+  - {level: G2, path: "Plugins/AIAgent.Tests/AgentFacadePersistenceTests.cs", status: active}
+  - {level: G2, path: "Plugins/AIAgent.Tests/XCodeAgentFacadeSessionStoreTests.cs", status: active}
+  - {level: G2, path: "Plugins/AIAgent/web/src/assistant/session.logic.test.ts", status: active}
 lens:
   - 列表注释若写「含上次结果」，当前查询方法是否真的返回那份结果？
   - 详情解析是否先解开 `{ data }`，再把数字状态译成页面用的词？
@@ -44,9 +50,13 @@ lens:
 | G1 | `apiEnvelope.test.ts` | 前端单测 | 不覆盖每个来源的字段 |
 | G1 | `runtimeBoard.test.ts` | 前端单测 | 不覆盖像素 |
 | G1 | `RunnerServiceTests.cs` | 后端过滤测试 | 依赖本机 `/proc` 时才会真的启动外部进程 |
+| G2 | `AgentFacadePersistenceTests.cs` | 跨实例（=模拟重启）数据存续 + 纯内存降级 | 不连真库文件 |
+| G2 | `XCodeAgentFacadeSessionStoreTests.cs` | 真 SQLite 往返 | 单跑覆盖，不含宿主重启 |
+| G2 | `session.logic.test.ts` | 路由写回 id 口径（agentRouteQuery） | 不覆盖浏览器历史栈 |
 
 ## 5 案例列表
 
 | case | 日期 | 现象一句话 | 是否逃逸 |
 | --- | --- | --- | --- |
 | 2026-11-26-runtime-board-list-not-shown | 2026-11-26 | 重新扫描的进程在下一次列表消失，脚本和工作流详情是空的，智能体深链打开的是新会话 | 否，首次归档 |
+| 2026-11-27-aiagent-session-not-persisted | 2026-11-27 | AI Agent 会话/消息/事件只存内存，宿主重启后列表声称的会话下一步查询不再返回（数据存续维度，G1 盲区） | 是，二次复发（G2 补数据存续传感器） |

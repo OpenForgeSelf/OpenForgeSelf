@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentFocusFromQuery, applyEvent, emptyThreadState, extractCodeFences, primaryKind, splitProse, statusLabel, toolApprovalCards, toolExpandText } from './session.logic'
+import { agentFocusFromQuery, agentRouteQuery, applyEvent, emptyThreadState, extractCodeFences, primaryKind, splitProse, statusLabel, toolApprovalCards, toolExpandText } from './session.logic'
 
 describe('agentFocusFromQuery', () => {
   it('主参数 id 打开对话，planId 打开计划 Run', () => {
@@ -8,6 +8,31 @@ describe('agentFocusFromQuery', () => {
 
   it('旧名 session 和 runId 仍能打开', () => {
     expect(agentFocusFromQuery({ session: 'sess-1', runId: '8' })).toEqual({ sessionId: 'sess-1', planId: '8' })
+  })
+})
+
+describe('agentRouteQuery（AC6 路由写回）', () => {
+  it('写回保留全部既有 query 并覆盖 id', () => {
+    expect(agentRouteQuery({ layout: 'page', planId: '8', id: 'old' }, 'sess-2')).toEqual({
+      layout: 'page',
+      planId: '8',
+      id: 'sess-2',
+    })
+  })
+
+  it('无 id 时新增 id', () => {
+    expect(agentRouteQuery({ layout: 'panel' }, 'sess-9')).toEqual({ layout: 'panel', id: 'sess-9' })
+  })
+
+  it('会话清空时移除 id、其余原样', () => {
+    expect(agentRouteQuery({ layout: 'page', id: 'sess-1', runId: '3' }, null)).toEqual({
+      layout: 'page',
+      runId: '3',
+    })
+  })
+
+  it('空 query 传 null 得空对象', () => {
+    expect(agentRouteQuery({}, null)).toEqual({})
   })
 })
 

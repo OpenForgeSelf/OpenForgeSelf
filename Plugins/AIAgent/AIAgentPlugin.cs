@@ -167,7 +167,7 @@ public class AIAgentPlugin : IPlugin
             facadeAgents = eagerScope.ServiceProvider.GetService<IAgentRegistryService>();
             facadePlanner = eagerScope.ServiceProvider.GetService<IPlanGeneratorService>();
         }
-        var agentFacade = new AgentFacadeService(executor: null, ctx, agents: facadeAgents);
+        var agentFacade = new AgentFacadeService(executor: null, ctx, agents: facadeAgents, store: new XCodeAgentFacadeSessionStore());
         // PC-040（守卫回归 2026-11-23）：组合根构造全显式命名实参——可选参省参即 PC-040 形态（组合根漏传 planGenerator → 规划静默降级）。
         var agentExecutor = new AgentFacadeRunExecutor(agentFacade, ctx, facadeAgent, facadeOrch, facadeModels, registry: null, planGenerator: facadePlanner);
         agentFacade.AttachExecutor(agentExecutor);

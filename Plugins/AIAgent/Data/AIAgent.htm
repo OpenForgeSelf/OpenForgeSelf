@@ -812,3 +812,334 @@
     </tbody>
 </table>
 <br></br>
+<h3>Agent会话主表（_api_agent会话真源（AgentSession）</h3>
+<table>
+    <thead>
+        <tr>
+            <th>名称</th>
+            <th>显示名</th>
+            <th>类型</th>
+            <th>长度</th>
+            <th>精度</th>
+            <th>主键</th>
+            <th>允许空</th>
+            <th>备注</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td>Id</td>
+            <td>自增主键</td>
+            <td>Int64</td>
+            <td></td>
+            <td></td>
+            <td title="自增">AI</td>
+            <td>N</td>
+            <td></td>
+        </tr>
+
+        <tr>
+            <td>SessionId</td>
+            <td>会话ID（与AgentSessionEvent</td>
+            <td>String</td>
+            <td>64</td>
+            <td></td>
+            <td title="唯一索引">UQ</td>
+            <td>N</td>
+            <td>会话ID（与 AgentSessionEvent.SessionId 关联；既有 AIChatMessage/AIChatSession/SessionEvent 同键跨库逻辑关联）</td>
+        </tr>
+
+        <tr>
+            <td>Title</td>
+            <td>标题</td>
+            <td>String</td>
+            <td>50</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+        </tr>
+
+        <tr>
+            <td>Mode</td>
+            <td>模式open_planned</td>
+            <td>String</td>
+            <td>50</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td>模式 open/planned</td>
+        </tr>
+
+        <tr>
+            <td>Status</td>
+            <td>状态idle_running_planning_awaiting_plan_awaiting_approval_stuck_completed_cancelled</td>
+            <td>String</td>
+            <td>50</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td>状态 idle/running/planning/awaiting_plan/awaiting_approval/stuck/completed/cancelled</td>
+        </tr>
+
+        <tr>
+            <td>PluginId</td>
+            <td>归属插件Id（列表隔离维度）</td>
+            <td>String</td>
+            <td>50</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+        </tr>
+
+        <tr>
+            <td>SurfaceKey</td>
+            <td>嵌入面Key（列表隔离维度）</td>
+            <td>String</td>
+            <td>50</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+        </tr>
+
+        <tr>
+            <td>Surface</td>
+            <td>形态page_panel</td>
+            <td>String</td>
+            <td>50</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td>形态 page/panel</td>
+        </tr>
+
+        <tr>
+            <td>AgentId</td>
+            <td>选中的Agent</td>
+            <td>String</td>
+            <td>50</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+        </tr>
+
+        <tr>
+            <td>ModelId</td>
+            <td>选中的对话模型</td>
+            <td>String</td>
+            <td>50</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+        </tr>
+
+        <tr>
+            <td>Archived</td>
+            <td>是否已归档</td>
+            <td>Boolean</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td>N</td>
+            <td></td>
+        </tr>
+
+        <tr>
+            <td>Deleted</td>
+            <td>是否软删（与内存s</td>
+            <td>Boolean</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td>N</td>
+            <td>是否软删（与内存 s.Deleted 对齐）</td>
+        </tr>
+
+        <tr>
+            <td>ContextJson</td>
+            <td>AgentEmbedContext</td>
+            <td>String</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td>：ProjectId/Cwd/ObjectType/ObjectId/Title/Extras</td>
+        </tr>
+
+        <tr>
+            <td>MessagesJson</td>
+            <td>会话现场消息AgentMessageDto[]（UI恢复用）</td>
+            <td>String</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td>会话现场消息 AgentMessageDto[]（UI 恢复用）</td>
+        </tr>
+
+        <tr>
+            <td>RunJson</td>
+            <td>当前运行快照RunState</td>
+            <td>String</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td>当前运行快照 RunState：Plan/Approvals/ToolSteps/ToolScope/ContextSnapshot/Attachments/StuckReason/FailureReason/AllowedActions/Turn/TurnMax/NativeRunId</td>
+        </tr>
+
+        <tr>
+            <td>WorkspaceJson</td>
+            <td>工作区现场</td>
+            <td>String</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td>：Todos/WorkflowSteps/WorkflowId/WorkflowStatus/DesignPreview/DesignCommitted/Memories/Suggestions/Snippets</td>
+        </tr>
+
+        <tr>
+            <td>MessageCount</td>
+            <td>消息数冗余（列表计数）</td>
+            <td>Int32</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td>N</td>
+            <td></td>
+        </tr>
+
+        <tr>
+            <td>LastEventSeq</td>
+            <td>事件水位（与事件表对账）</td>
+            <td>Int64</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td>N</td>
+            <td></td>
+        </tr>
+
+        <tr>
+            <td>CreateTime</td>
+            <td>创建时间</td>
+            <td>DateTime</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+        </tr>
+
+        <tr>
+            <td>UpdateTime</td>
+            <td>更新时间（列表倒序）</td>
+            <td>DateTime</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+        </tr>
+    </tbody>
+</table>
+<br></br>
+<h3>Agent会话现场事件流（一事件一行（AgentSessionEvent）</h3>
+<table>
+    <thead>
+        <tr>
+            <th>名称</th>
+            <th>显示名</th>
+            <th>类型</th>
+            <th>长度</th>
+            <th>精度</th>
+            <th>主键</th>
+            <th>允许空</th>
+            <th>备注</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td>Id</td>
+            <td>自增主键</td>
+            <td>Int64</td>
+            <td></td>
+            <td></td>
+            <td title="自增">AI</td>
+            <td>N</td>
+            <td></td>
+        </tr>
+
+        <tr>
+            <td>SessionId</td>
+            <td>会话ID（关联AgentSession</td>
+            <td>String</td>
+            <td>64</td>
+            <td></td>
+            <td></td>
+            <td>N</td>
+            <td>会话ID（关联 AgentSession.SessionId）</td>
+        </tr>
+
+        <tr>
+            <td>Seq</td>
+            <td>会话内单调序号（=AgentEventDto</td>
+            <td>Int64</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td>N</td>
+            <td>会话内单调序号（= AgentEventDto.Seq）</td>
+        </tr>
+
+        <tr>
+            <td>Type</td>
+            <td>事件类型session</td>
+            <td>String</td>
+            <td>64</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td>事件类型 session.status/plan.proposed/tool.started/approval.required 等</td>
+        </tr>
+
+        <tr>
+            <td>RunId</td>
+            <td>所属执行实例</td>
+            <td>String</td>
+            <td>50</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+        </tr>
+
+        <tr>
+            <td>Ts</td>
+            <td>事件时间</td>
+            <td>DateTime</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+        </tr>
+
+        <tr>
+            <td>PayloadJson</td>
+            <td>事件载荷JSON</td>
+            <td>String</td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td>事件载荷 JSON</td>
+        </tr>
+    </tbody>
+</table>
+<br></br>

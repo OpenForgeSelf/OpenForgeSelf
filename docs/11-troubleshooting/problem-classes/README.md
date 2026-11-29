@@ -110,7 +110,7 @@
 | PC-049 | 被宿主引用的 exe 条件式声明 SelfContained 求值失效 → SDK 推断自包含 → NETSDK1151 阻断 publish | guarded | G2 active（ProblemClassEnumerationTests 断言无条件显式 false）+ G3 签名 | 0 | [PC-049](PC-049-release-updateagent-selfcontained-inference.md) |
 | PC-050 | 更新代理 exe 轨先删 staged（=自身 DOTNET_ROOT）再重启，BCL 加载失败宿主未拉起 | guarded | G2 active（ProblemClassEnumerationTests 断言 restart 早于 cleanup）+ G3 签名 | 0 | [PC-050](PC-050-update-agent-cleanup-staged-before-restart.md) |
 | PC-051 | 跟随系统被建模成独立主题值与第三主题选项 | guarded | G1 active（theme/store/settings/appearance 三处守卫） | 0 | [PC-051](PC-051-theme-follow-system-as-third-mode.md) |
-| PC-052 | 运行实况或来源页读到的列表，不是接口注释和页面所声称的那一份 | guarded | G1 active（信封、阻塞计数、扫描留在当前列表） | 0 | [PC-052](PC-052-runtime-board-list-not-the-list-shown.md) |
+| PC-052 | 运行实况或来源页读到的列表，不是接口注释和页面所声称的那一份 | guarded | G1 active（信封、阻塞计数、扫描留在当前列表）+ G2 active（会话数据存续、真库往返、路由写回） | 1 | [PC-052](PC-052-runtime-board-list-not-the-list-shown.md) |
 | PC-053 | 测试含「不抛即过」隐式断言，机械守卫判为空断言 | guarded | G1 active（check-agents-md.sh ② 段全仓空断言扫描） | 0 | [PC-053](PC-053-implicit-assertion-test.md) |
 | PC-054 | 测试改写进程级全局单例（Config Provider.FileName）不还原不隔离，跨用例泄漏成顺序耦合假 flaky | guarded-partial | G1 active（SharedGlobalStateCollectionGuardTests：UnifyAllConfigFiles 测试调用方必挂集合；基础设施 ModuleInitializer 豁免） | 0 | [PC-054](PC-054-test-global-singleton-state-leak.md) |
 

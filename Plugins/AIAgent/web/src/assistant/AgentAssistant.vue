@@ -27,6 +27,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   insertText: [text: string]
   openPath: [path: string]
+  sessionChanged: [id: string | null]
 }>()
 
 const session = useAgentSession({
@@ -62,22 +63,35 @@ async function onRetry() {
   await session.actStuck('retry')
 }
 
-watch(
-  () => props.initialSession,
-  (id) => { if (id) void session.openToolApprovals(id) },
-  { immediate: true },
-)
-
 const runVisible = ref(false)
 const planNumber = computed(() => {
   const n = Number(props.initialPlanId)
   return Number.isInteger(n) && n > 0 ? n : 0
 })
 
+// 深链恢复（AC5）：活动会话变化写回由父级监听 sessionChanged 完成；
+// 反向：URL id 与当前活动会话一致时不重放，避免写回循环。
+watch(
+  () => props.initialSession,
+  (id) => {
+    if (id && id !== session.activeId.value) {
+      if (planNumber.value > 0) void session.openToolApprovals(id)
+      else void session.openSession(id)
+    }
+  },
+)
+
+// AC6：活动会话变化上报父级（AgentAssistantPage 用它 router.replace 写回 ?id=）
+watch(session.activeId, (id) => emit('sessionChanged', id))
+
 onMounted(async () => {
   await session.loadCatalogs()
   await session.refreshSessions()
-  if (props.initialSession) await session.openToolApprovals(props.initialSession)
+  if (props.initialSession) {
+    // 带运行记录深链（PILOT-079）：走审批恢复；纯会话深链：全量恢复详情（AC5）
+    if (planNumber.value > 0) await session.openToolApprovals(props.initialSession)
+    else await session.openSession(props.initialSession)
+  }
   if (props.initialPanel && props.initialPanel !== 'catalog') {
     await session.openPanel(props.initialPanel as 'plan')
   }

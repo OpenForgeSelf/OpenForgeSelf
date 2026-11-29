@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using ForgeSelf.Abstractions;
 using ForgeSelf.Core;
 using ForgeSelf.Api.Plugins.AIAgent.Models;
@@ -7,19 +8,27 @@ namespace ForgeSelf.Api.Plugins.AIAgent.Services;
 
 /// <summary>
 /// /api/agent 会话与事件实现：按 pluginId + surfaceKey 隔离，发送与订阅分离，计划确认前不执行。
+/// 持久化（PILOT 2026-11-27-aiagent-session-persist）：构造注入 store 时写 AIAgent 插件库
+/// AgentSession/AgentSessionEvent 两表（BR2 写入点收敛：CreateSession/PatchSession/DeleteSession/Append，
+/// Publish 的状态变更必经 Append，落盘随之收敛）；不注入（默认）= 纯内存，既有测试不受影响（BR3）。
 /// </summary>
 public sealed class AgentFacadeService : IAgentFacadeService
 {
+    private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
+
     private readonly ConcurrentDictionary<string, SessionState> _sessions = new(StringComparer.Ordinal);
+    private readonly IAgentFacadeSessionStore? _store;
+    private int _loaded;
     private IAgentRunExecutor? _executor;
     private readonly IContext? _ctx;
     private readonly IAgentRegistryService? _agents;
 
-    public AgentFacadeService(IAgentRunExecutor? executor = null, IContext? ctx = null, IAgentRegistryService? agents = null)
+    public AgentFacadeService(IAgentRunExecutor? executor = null, IContext? ctx = null, IAgentRegistryService? agents = null, IAgentFacadeSessionStore? store = null)
     {
         _executor = executor;
         _ctx = ctx;
         _agents = agents;
+        _store = store;
     }
 
     public void AttachExecutor(IAgentRunExecutor executor) => _executor = executor;
@@ -48,6 +57,7 @@ public sealed class AgentFacadeService : IAgentFacadeService
             UpdatedAt = now
         };
         _sessions[state.Id] = state;
+        Persist(state);
         return ToSummary(state);
     }
 
@@ -55,6 +65,7 @@ public sealed class AgentFacadeService : IAgentFacadeService
     {
         if (string.IsNullOrWhiteSpace(pluginId))
             throw new ArgumentException("pluginId 不能为空");
+        EnsureLoaded();
         var key = string.IsNullOrWhiteSpace(surfaceKey) ? AgentSurfaceKeys.Default : surfaceKey.Trim();
         return _sessions.Values
             .Where(s => !s.Deleted
@@ -67,6 +78,7 @@ public sealed class AgentFacadeService : IAgentFacadeService
 
     public AgentSessionDetailDto? GetSession(string sessionId)
     {
+        EnsureLoaded();
         if (!_sessions.TryGetValue(sessionId, out var s) || s.Deleted) return null;
         return new AgentSessionDetailDto
         {
@@ -87,19 +99,23 @@ public sealed class AgentFacadeService : IAgentFacadeService
         if (request.ModelId != null) s.ModelId = request.ModelId;
         if (!string.IsNullOrWhiteSpace(request.Title)) s.Title = request.Title.Trim();
         Touch(s);
+        Persist(s);
         return ToSummary(s);
     }
 
     public bool DeleteSession(string sessionId)
     {
+        EnsureLoaded();
         if (!_sessions.TryGetValue(sessionId, out var s) || s.Deleted) return false;
         s.Deleted = true;
+        Persist(s);
         s.Gate.Release();
         return true;
     }
 
     public (int Status, object Body) PostMessage(string sessionId, PostAgentMessageRequest request)
     {
+        EnsureLoaded();
         if (!_sessions.TryGetValue(sessionId, out var s) || s.Deleted)
             return (404, new { error = "会话不存在" });
         if (string.IsNullOrWhiteSpace(request.Text))
@@ -172,10 +188,19 @@ public sealed class AgentFacadeService : IAgentFacadeService
 
     public IReadOnlyList<AgentEventDto> ReplayEvents(string sessionId, long after)
     {
-        if (!_sessions.TryGetValue(sessionId, out var s) || s.Deleted)
-            return Array.Empty<AgentEventDto>();
-        lock (s.Events)
-            return s.Events.Where(e => e.Seq > after).ToList();
+        EnsureLoaded();
+        if (_sessions.TryGetValue(sessionId, out var s) && !s.Deleted)
+        {
+            lock (s.Events)
+                return s.Events.Where(e => e.Seq > after).ToList();
+        }
+        // 冷路径（内存 miss，如 SSE 端点先于页面打开）：按 SessionId + Seq > after 查事件表（02-spec 读路径）。
+        if (_store == null) return Array.Empty<AgentEventDto>();
+        return _store.ListEvents(sessionId, after)
+            .Select(AgentFacadeEventMapper.ToEventDto)
+            .Where(e => e != null)
+            .Cast<AgentEventDto>()
+            .ToList();
     }
 
     public async Task<AgentEventDto?> WaitEventAsync(string sessionId, long after, CancellationToken cancellationToken)
@@ -1478,7 +1503,167 @@ public sealed class AgentFacadeService : IAgentFacadeService
 
     private static void Touch(SessionState s) => s.UpdatedAt = DateTimeOffset.Now;
 
-    private static void Append(SessionState s, string type, string? runId, object? payload)
+    /// <summary>快照落盘（BR2：内存更新后同步；store 自吞错，这里再兜一层防测试假 store 抛出）。</summary>
+    private void Persist(SessionState s)
+    {
+        if (_store == null) return;
+        try { _store.UpsertSession(ToSnapshot(s)); }
+        catch (Exception ex) { NewLife.Log.XTrace.Log.Warn("[AgentFacade] 快照落盘失败 {0}: {1}", s.Id, ex.Message); }
+    }
+
+    /// <summary>事件落盘（BR2：事件只 append 到事件表，不整行重写快照——快照水位随 Persist 走）。</summary>
+    private void AppendEventRecord(SessionState s, AgentEventDto ev)
+    {
+        if (_store == null) return;
+        try
+        {
+            _store.AppendEvent(new AgentFacadeEventRecord
+            {
+                SessionId = s.Id,
+                Seq = ev.Seq,
+                Type = ev.Type,
+                RunId = ev.RunId,
+                Ts = ev.Ts,
+                PayloadJson = ev.Payload == null ? null : JsonSerializer.Serialize(ev.Payload, JsonOpts)
+            });
+        }
+        catch (Exception ex) { NewLife.Log.XTrace.Log.Warn("[AgentFacade] 事件落盘失败 {0}#{1}: {2}", s.Id, ev.Seq, ex.Message); }
+    }
+
+    /// <summary>
+    /// 冷恢复：进程重启后首次访问从主表重建内存 SessionState（幂等，一次）。
+    /// busy 状态收敛为 stuck（FR6）：执行器已随进程消亡，进行中的会话不可能继续，交还用户控制。
+    /// </summary>
+    private void EnsureLoaded()
+    {
+        if (_store == null || Volatile.Read(ref _loaded) == 1) return;
+        if (Interlocked.CompareExchange(ref _loaded, 1, 0) != 0) return;
+        try
+        {
+            var snaps = _store.LoadAll();
+            foreach (var snap in snaps)
+            {
+                if (snap.Deleted) continue;
+                var state = FromSnapshot(snap);
+                // 事件流 hydrate（02-spec 读路径）：快照不含事件列表，从事件表按 Seq 升序重建，
+                // 保证冷恢复后 ReplayEvents/WaitEventAsync 与重启前语义一致。
+                foreach (var rec in _store.ListEvents(state.Id, 0))
+                {
+                    var dto = AgentFacadeEventMapper.ToEventDto(rec);
+                    if (dto != null) state.Events.Add(dto);
+                }
+                _sessions[state.Id] = state;
+            }
+            if (snaps.Count > 0)
+                NewLife.Log.XTrace.Log.Info("[AgentFacade] 冷恢复 {0} 个会话（busy 收敛 stuck）", snaps.Count);
+        }
+        catch (Exception ex)
+        {
+            NewLife.Log.XTrace.Log.Warn("[AgentFacade] 冷恢复失败: {0}", ex.Message);
+        }
+    }
+
+    private static string? ToJson<T>(T value) => value == null ? null : JsonSerializer.Serialize(value, JsonOpts);
+
+    private static T? FromJson<T>(string? json) =>
+        string.IsNullOrWhiteSpace(json) ? default : JsonSerializer.Deserialize<T>(json, JsonOpts);
+
+    private static AgentFacadeSnapshot ToSnapshot(SessionState s) => new()
+    {
+        SessionId = s.Id,
+        Title = s.Title,
+        Mode = s.Mode,
+        Status = s.Status,
+        PluginId = s.PluginId,
+        SurfaceKey = s.SurfaceKey,
+        Surface = s.Surface,
+        AgentId = s.AgentId,
+        ModelId = s.ModelId,
+        Deleted = s.Deleted,
+        ContextJson = ToJson(s.Context),
+        MessagesJson = ToJson(s.Messages),
+        RunJson = s.CurrentRun == null ? null : ToJson(s.CurrentRun),
+        WorkspaceJson = ToJson(new WorkspaceBag
+        {
+            Todos = s.Todos,
+            WorkflowSteps = s.WorkflowSteps,
+            WorkflowId = s.WorkflowId,
+            WorkflowStatus = s.WorkflowStatus,
+            DesignPreview = s.DesignPreview,
+            DesignCommitted = s.DesignCommitted,
+            Memories = s.Memories,
+            Suggestions = s.Suggestions,
+            Snippets = s.Snippets
+        }),
+        MessageCount = s.Messages.Count,
+        LastEventSeq = s.Seq,
+        UpdatedAt = s.UpdatedAt
+    };
+
+    private static SessionState FromSnapshot(AgentFacadeSnapshot snap)
+    {
+        var s = new SessionState
+        {
+            Id = snap.SessionId,
+            Title = snap.Title,
+            Mode = snap.Mode,
+            Status = snap.Status,
+            PluginId = snap.PluginId,
+            SurfaceKey = snap.SurfaceKey,
+            Surface = snap.Surface,
+            AgentId = snap.AgentId,
+            ModelId = snap.ModelId,
+            UpdatedAt = snap.UpdatedAt
+        };
+        try { var ctx = FromJson<AgentEmbedContext>(snap.ContextJson); if (ctx != null) s.Context = ctx; } catch { }
+        try { var ms = FromJson<List<AgentMessageDto>>(snap.MessagesJson); if (ms != null) s.Messages.AddRange(ms); } catch { }
+        try { s.CurrentRun = FromJson<RunState>(snap.RunJson); } catch { }
+        try
+        {
+            var bag = FromJson<WorkspaceBag>(snap.WorkspaceJson);
+            if (bag != null)
+            {
+                if (bag.Todos != null) s.Todos.AddRange(bag.Todos);
+                if (bag.WorkflowSteps != null) s.WorkflowSteps.AddRange(bag.WorkflowSteps);
+                s.WorkflowId = bag.WorkflowId;
+                s.WorkflowStatus = bag.WorkflowStatus;
+                s.DesignPreview = bag.DesignPreview;
+                s.DesignCommitted = bag.DesignCommitted;
+                if (bag.Memories != null) s.Memories.AddRange(bag.Memories);
+                if (bag.Suggestions != null) s.Suggestions.AddRange(bag.Suggestions);
+                if (bag.Snippets != null) s.Snippets.AddRange(bag.Snippets);
+            }
+        }
+        catch { }
+        s.Seq = snap.LastEventSeq;
+        if (s.Status is "running" or "planning" or "awaiting_plan" or "awaiting_approval")
+        {
+            s.Status = "stuck";
+            if (s.CurrentRun != null)
+            {
+                s.CurrentRun.Status = "stuck";
+                s.CurrentRun.StuckReason = "进程重启，现场已恢复，请继续或重试";
+                s.CurrentRun.AllowedActions = new List<string> { "continue", "skip", "override", "retry", "cancel" };
+            }
+        }
+        return s;
+    }
+
+    /// <summary>工作区现场延展袋（SessionState 九维度 → WorkspaceJson 单列）。</summary>
+    internal sealed class WorkspaceBag
+    {
+        public List<AgentWorkspaceTodoDto>? Todos { get; set; }
+        public List<AgentWorkspaceWorkflowStepDto>? WorkflowSteps { get; set; }
+        public string? WorkflowId { get; set; }
+        public string? WorkflowStatus { get; set; }
+        public string? DesignPreview { get; set; }
+        public bool DesignCommitted { get; set; }
+        public List<object>? Memories { get; set; }
+        public List<object>? Suggestions { get; set; }
+        public List<object>? Snippets { get; set; }
+    }
+
+    private void Append(SessionState s, string type, string? runId, object? payload)
     {
         AgentEventDto ev;
         lock (s.Events)
@@ -1494,6 +1679,9 @@ public sealed class AgentFacadeService : IAgentFacadeService
             };
             s.Events.Add(ev);
         }
+        // 持久化放锁外（本地 SQLite 毫秒级，但不让 IO 与 SSE 唤醒互斥；并发乱序最终一致，MVP 已知限制）。
+        AppendEventRecord(s, ev);
+        Persist(s);
         s.Gate.Release();
     }
 
@@ -1503,7 +1691,7 @@ public sealed class AgentFacadeService : IAgentFacadeService
         catch { return Task.CompletedTask; }
     }
 
-    private sealed class SessionState
+    internal sealed class SessionState
     {
         public string Id { get; set; } = string.Empty;
         public string Title { get; set; } = string.Empty;
@@ -1533,7 +1721,7 @@ public sealed class AgentFacadeService : IAgentFacadeService
         public List<AgentWorkspaceWorkflowStepDto> WorkflowSteps { get; } = new();
     }
 
-    private sealed class RunState
+    internal sealed class RunState
     {
         public string Id { get; set; } = string.Empty;
         public string Status { get; set; } = string.Empty;
@@ -1555,7 +1743,7 @@ public sealed class AgentFacadeService : IAgentFacadeService
         public List<AgentPlanStepDto> ToolSteps { get; } = new();
     }
 
-    private sealed class ApprovalState
+    internal sealed class ApprovalState
     {
         public string Id { get; set; } = string.Empty;
         public string Status { get; set; } = "pending";

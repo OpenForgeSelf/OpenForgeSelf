@@ -12,6 +12,26 @@ internal static class AgentFacadeEventMapper
         PropertyNameCaseInsensitive = true
     };
 
+    /// <summary>持久化事件行 → AgentEventDto（冷恢复事件流；payload 反序列化回 object 树，坏载荷降级 null）。</summary>
+    public static AgentEventDto? ToEventDto(Models.AgentFacadeEventRecord record)
+    {
+        object? payload = null;
+        if (!string.IsNullOrWhiteSpace(record.PayloadJson))
+        {
+            try { payload = JsonSerializer.Deserialize<object>(record.PayloadJson, JsonOpts); }
+            catch { payload = null; }
+        }
+        return new AgentEventDto
+        {
+            Type = record.Type,
+            SessionId = record.SessionId,
+            RunId = record.RunId,
+            Seq = record.Seq,
+            Ts = record.Ts,
+            Payload = payload
+        };
+    }
+
     public static IEnumerable<(string Type, object? Payload, long? NativeRunId)> MapLoopEvent(AgentLoopEvent ev)
     {
         switch (ev.Type)

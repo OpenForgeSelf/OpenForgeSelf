@@ -24,8 +24,8 @@ afterEach(() => {
 })
 
 describe('getGitStatus', () => {
-  it('成功体解封 data → available=true', async () => {
-    vi.mocked(apiGet).mockResolvedValue({ success: true, data })
+  it('成功体（http.ts 已解封的 data）→ available=true', async () => {
+    vi.mocked(apiGet).mockResolvedValue(data)
     const r = await getGitStatus(1)
     expect(r.available).toBe(true)
     expect(r.data?.branch).toBe('main')
@@ -55,8 +55,15 @@ describe('getGitStatus', () => {
   })
 
   it('请求路径为 /api/projects/{id}/git/status', async () => {
-    vi.mocked(apiGet).mockResolvedValue({ success: true, data })
+    vi.mocked(apiGet).mockResolvedValue(data)
     await getGitStatus(42)
     expect(vi.mocked(apiGet)).toHaveBeenCalledWith('/api/projects/42/git/status')
+  })
+
+  it('兼容未解封 envelope（防御 http.ts 行为变化）→ available=true', async () => {
+    vi.mocked(apiGet).mockResolvedValue({ success: true, data } as never)
+    const r = await getGitStatus(1)
+    expect(r.available).toBe(true)
+    expect(r.data?.branch).toBe('main')
   })
 })

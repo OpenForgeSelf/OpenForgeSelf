@@ -90,6 +90,7 @@ ForgeSelf.Web/e2e/
 - 读回用统一 helper 抛「状态码+原文」，禁止裸 `res.json()`（见下文鉴权节）；断言锚定本用例唯一标记（`e2e-<id>-<ts>`），防读到残留数据假绿。
 - 确实无执行链的纯展示插件（极少数）才允许降级为页面加载断言，但必须在 spec 头注释写明「无 POST 面，降级理由：…」。
 - **选择器坑（2026-11-05 db-dev db-admin 实证）**：[data-testid^="conn-"] 前缀匹配会撞到容器级 testid（如 conn-list），再叠 hasText 选中容器 → click 落空（无报错、状态不变，且可能被展开态掩蔽）。检查项：前缀匹配 testid 时必须确认唯一性（.locator(...).count() 恒为 1）或改用精确 testid；hasText 命中行后 click 前断言目标可见+可点（enabled）。
+- **功能地图**：用户路径和稳定文案以 `docs/feature-map/` 为准。新定位优先 `getByRole`、ARIA 名称或 data 属性。新增 `locator('.class')` 会让 `scripts/check-agent-trust.cjs` 的类选择器棘轮变红。流式输出轮询结束态，不用固定长等待当作完成。
 
 ## 跑多深：三档门禁（2026-09-28 定，与 AGENTS §5.6 同源）
 

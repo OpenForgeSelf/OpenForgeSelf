@@ -1,0 +1,11 @@
+{
+  "exceptions": [
+    {
+      "id": "plugin-db-shared-registry",
+      "rule": "trust.feature-folder",
+      "path": "ForgeSelf.Api/Data/XCodeConfig.cs",
+      "reason": "插件库连接名仍集中登记在 PluginDbs。未登记的库会落到版本目录，升级时丢失。这是允许保留的唯一共享登记，不另起第二份清单。复审时确认仍然只有这一处。",
+      "reviewBy": "2027-05-29"
+    }
+  ]
+}

@@ -14,7 +14,8 @@ import {
   Key,
   Refresh,
   Rank,
-  Lock
+  Lock,
+  CreditCard
 } from '@element-plus/icons-vue';
 import PageHead from '@/components/PageHead.vue';
 import GeneralPanel from '@/components/settings/GeneralPanel.vue';
@@ -30,6 +31,7 @@ import DataStoragePanel from '@/components/settings/DataStoragePanel.vue';
 import UpdatePanel from '@/components/settings/UpdatePanel.vue';
 import AboutPanel from '@/components/settings/AboutPanel.vue';
 import GithubAccountPanel from '@/components/settings/GithubAccountPanel.vue';
+import VaultPanel from '@/components/settings/VaultPanel.vue';
 
 type SettingsCategory =
   | 'general'
@@ -39,6 +41,7 @@ type SettingsCategory =
   | 'api-server'
   | 'network'
   | 'api-keys'
+  | 'vault'
   | 'permission-policy'
   | 'appearance'
   | 'data'
@@ -66,6 +69,7 @@ const pageHeadMap: Record<SettingsCategory, { eyebrow: string; title: string }> 
   'api-server': { eyebrow: 'Settings · API 服务器', title: '宿主 API 监听与端口' },
   network: { eyebrow: 'Settings · 网络设置', title: '模型请求的代理设置' },
   'api-keys': { eyebrow: 'Settings · API 密钥', title: '管理访问令牌与权限' },
+  vault: { eyebrow: 'Settings · 机密保险库', title: '录入、轮换、授权与审计加密凭据' },
   'permission-policy': { eyebrow: 'Settings · 权限策略', title: 'Agent 工具执行策略与审计' },
   appearance: { eyebrow: 'Settings · 外观', title: '主题、配色与视觉偏好' },
   data: { eyebrow: 'Settings · 数据与存储', title: '数据目录与缓存管理' },
@@ -88,6 +92,7 @@ const navItems: NavItem[] = [
   { key: 'api-server', label: 'API 服务器', icon: markRaw(Link) },
   { key: 'network', label: '网络设置', icon: markRaw(Rank) },
   { key: 'api-keys', label: 'API 密钥', icon: markRaw(Key) },
+  { key: 'vault', label: '机密保险库', icon: markRaw(CreditCard) },
   { key: 'permission-policy', label: '权限策略', icon: markRaw(Lock) },
   { key: 'appearance', label: '外观', icon: markRaw(Brush) },
   { key: 'data', label: '数据与存储', icon: markRaw(Coin) },
@@ -135,6 +140,7 @@ const navItems: NavItem[] = [
         <ApiServerPanel v-show="activeCategory === 'api-server'" />
         <NetworkPanel v-show="activeCategory === 'network'" />
         <ApiKeysPanel v-show="activeCategory === 'api-keys'" />
+        <VaultPanel v-show="activeCategory === 'vault'" />
         <PermissionPolicyPanel v-show="activeCategory === 'permission-policy'" />
         <AppearancePanel v-show="activeCategory === 'appearance'" />
         <DataStoragePanel v-show="activeCategory === 'data'" />

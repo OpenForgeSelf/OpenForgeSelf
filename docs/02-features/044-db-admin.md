@@ -15,7 +15,7 @@
 - `/query`：200 ok|rejected（业务拒绝看 body）、202 awaiting_approval、error 按 code；响应体恒 QueryOutcome（columns/columnTypes/rows/total/page/pageSize/truncated/affectedRows/elapsedMs/approvalId/destructive/code/message）。
 - 测连 `POST /connections/test` 恒 200 `{ok,code,message,serverVersion,elapsedMs}`；审批轮询 `GET /approvals?status=pending`（前端 5s）；`POST /approvals/{id}/resolve` body `{decision: approve|reject, confirmDestructive?}`。
 - 连接 id：用户=数字串、系统=`sys:<ConnName>`；provider id 小写；kind 对外只有 read/write（破坏性=destructive:true）；密码恒 `****`、connStr 恒掩码；时间 ISO 8601 本地。
-- Agent 工具（toolPrefix db，扩展点 Id `db-admin.<name>`）：`db_list_connections` / `db_list_tables` / `db_describe_table` / `db_query_readonly`（严格 SELECT/WITH、≤1000 行/≤256KB、truncated）/ `db_execute_write`（AskWrite→awaiting_approval）/ `db_set_permission_mode`（仅会话级）/ `db_resolve_approval`（破坏性恒 confirmation_required；批准需用户原话）。统一回包 `{success,tool,status,data,hint?}`，出口两道脱敏。
+- Agent 工具（toolPrefix db，扩展点 Id `db-admin.<name>`）：`db_list_connections` / `db_list_tables` / `db_describe_table` / `db_query_readonly`（严格 SELECT/WITH、≤1000 行/≤256KB、truncated）/ `db_execute_write`（AskWrite→awaiting_approval）/ `db_set_permission_mode`（仅会话级）。Agent 无审批工具（`db_resolve_approval` 已移除），写入只能进入待审批，由用户在界面批准。统一回包 `{success,tool,status,data,hint?}`，出口两道脱敏。
 
 ### 2.1 AI 驱动入口与调用方式（2026-11-06 补齐：agent 怎么用这个插件）
 
@@ -37,7 +37,7 @@
 
 **`connectionId` 类型与容错（2026-11-07 三态实测，连接 5 + `SELECT COUNT(*) AS CNT FROM V_ROOMANALYSIS`）**：类型恒为 **string**——schema 声明 `"type": "string"`（`Plugins/DbAdmin/Services/DbAdminToolFunctions.cs:446`），宿主网关调用前按 schema 强校验，**传数字直接拒**：`INVALID_PARAMETERS 参数验证失败: 参数 'connectionId' 类型错误，期望 string，实际 Number`（`ForgeSelf.Api/Services/ToolRegistry.cs:238-252`，DurationMs=0，根本到不了插件；注意校验层失败信封是 PascalCase `{Success,Error}`，与插件业务信封 `{success,tool,…}` 不同）。内容必须是能 `Int32.TryParse` 的数字串（用户连接，`Plugins/DbAdmin/Services/DbConnectionService.cs:121-125`）或 `sys:<ConnName>`（系统连接）。**带首尾空格的数字串（如 `"5 "`）也能命中**——是 .NET `Int32.TryParse` 容忍首尾空白，不是 trim 逻辑（插件侧 `OptString` 对字符串原样取、不 trim，`DbAdminToolFunctions.cs:78-85`），调用侧不要依赖该行为。三态实测：`"5 "` → ok CNT=22；`5` → 网关拒（见上）；`"5"` → ok CNT=22。
 
-**写操作链路**：`db_execute_write` 返回 `status=awaiting_approval` + `approvalId` → 用户在 DbAdmin 页面「审批」批准（审批中心在插件页，不在 AI 对话里）；Agent 侧 `db_resolve_approval` 仅当用户本轮原话明确同意才可调用，后端只校验 quote 非空（工具自述局限，`DbAdminToolFunctions.cs:540`），破坏性语句 Agent 恒无法批准。
+**写操作链路**：`db_execute_write` 返回 `status=awaiting_approval` + `approvalId` → 用户在 DbAdmin 页面「审批」批准（审批中心在插件页，不在 AI 对话里）；Agent 没有审批工具，不能自行批准；审批只走 `POST /api/db-admin/approvals/{id}/resolve`（UI 端点）。破坏性语句必须在界面二次确认。
 
 **已知缺口**（已记 `TODO.md`）：插件页面内没有「自然语言 → 查询」入口，必须切到 `/ai-agent` 并手动勾选工具；`db_*` 不在默认作用域 → 「装了插件但 AI 默认用不了」没有任何界面提示。
 

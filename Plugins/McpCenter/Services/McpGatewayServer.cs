@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ForgeSelf.Abstractions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -242,6 +243,16 @@ public sealed class McpGatewayServer : IAsyncDisposable
             ["listen"] = _config.ListenUrl,
             ["breakers"] = _clientManager.GetBreakerSnapshots()
         };
-        return context.Response.WriteAsync(JsonSerializer.Serialize(payload, ForgeJson.Default), context.RequestAborted);
+        // /health 既有形状为小写键（status/version/tools/listen），breakers 项沿用 camelCase；
+        // 派生自 ForgeJson.Default 保留非 ASCII Encoder（G2 守卫），仅加命名策略。
+        return context.Response.WriteAsync(JsonSerializer.Serialize(payload, HealthJson), context.RequestAborted);
     }
+
+    /// <summary>/health 载荷序列化：ForgeJson.Default（转义口径）+ camelCase（对齐 /health 既有小写键形状）
+    /// + 枚举出字符串（观测载荷可读，breaker.state="open"/"closed"/"halfOpen" 而非数字）。</summary>
+    private static readonly JsonSerializerOptions HealthJson = new(ForgeJson.Default)
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
+    };
 }

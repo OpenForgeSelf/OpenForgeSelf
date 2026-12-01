@@ -1,3 +1,5 @@
+using ForgeSelf.Api.Plugins.McpCenter.Services;
+
 namespace ForgeSelf.Api.Plugins.McpCenter.Models;
 
 /// <summary>
@@ -81,6 +83,21 @@ public sealed class McpExternalServerStateDto
 
     /// <summary>最近一次错误（无则空）。</summary>
     public string LastError { get; set; } = string.Empty;
+
+    /// <summary>熔断状态（v2.10.0，面板 #104 AC4）：closed / open / half-open；从未触发调用的服务器恒为 closed。</summary>
+    public string BreakerState { get; set; } = "closed";
+
+    /// <summary>当前连续失败计数（熔断口径：传输/协议层异常，业务 isError 不计）。</summary>
+    public int BreakerConsecutiveFailures { get; set; }
+
+    /// <summary>打开态剩余冷却秒数（闭合为 0）。</summary>
+    public int BreakerCooldownRemainingSeconds { get; set; }
+
+    /// <summary>连续失败阈值（配置快照，供前端展示 x/threshold）。</summary>
+    public int BreakerFailureThreshold { get; set; } = McpBreakerOptions.DefaultFailureThreshold;
+
+    /// <summary>冷却秒数（配置快照）。</summary>
+    public int BreakerCooldownSeconds { get; set; } = McpBreakerOptions.DefaultCooldownSeconds;
 }
 
 /// <summary>

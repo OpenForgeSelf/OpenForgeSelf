@@ -25,7 +25,7 @@ public sealed class McpUniversalTool
 
     [McpServerTool(Name = UniversalToolForwarder.ToolName)]
     [Description("万能工具网关：对外唯一入口，按名转发调用本项目已注册的全部工具与已接入的外部 MCP 服务器工具。" +
-                 "入参 {tool: 工具名, parameters: 该工具的参数对象}，返回目标工具结果的原样 JSON，失败返回 {success:false, error:...}。不可调用自身。" +
+                 "入参 {tool: 工具名, parameters: 该工具的参数对象}，返回目标工具结果的原样 JSON，失败返回统一信封 {success:false, error:..., code:..., details:...}（code 为稳定错误码，如 TOOL_NOT_FOUND/CIRCUIT_OPEN；unknown tool 附带最相近注册名建议）。不可调用自身。" +
                  "找工具先搜索、搜不到再枚举：不确定工具名时先传 tool='search_tools'（parameters 传 {keyword: '能力词或名词根', limit: 可选，默认 8}），" +
                  "按工具名与说明打分检索，返回最匹配的 top-N 及参数形态，命中即可按名调用；" +
                  "检索无果（或提示无此工具、search_tools 不可用）时再传 tool='list_tools' 全量枚举兜底（名称/说明/参数格式，可按关键字过滤），" +

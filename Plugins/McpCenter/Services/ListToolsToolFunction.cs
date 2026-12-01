@@ -14,7 +14,9 @@ namespace ForgeSelf.Api.Plugins.McpCenter.Services;
 /// <c>mcp.&lt;服务器id&gt;.&lt;工具名&gt;</c> 全名，<c>source="mcp-external"</c>、<c>pluginId</c>=服务器 id）。
 /// 外部工具仍**不注册进宿主注册表**（决策 D10 隔离保持），合并不发生在注册表而在本枚举出口——
 /// 因此网关与内置 AIAgent 两个消费侧看到的 list_tools 是同一份合并结果。
-/// 本工具只枚举、不执行业务。契约解析为 null（McpCenter 未启用/已卸载）时自动回退为仅列宿主工具。
+/// 本工具只枚举、不执行业务。参数 schema 默认随条目返回（includeSchema 默认 true，显式 false 才省略）——
+/// 此前默认仅名称+说明，调用方只能瞎猜参数键名（tracker Id=99）。
+/// 契约解析为 null（McpCenter 未启用/已卸载）时自动回退为仅列宿主工具。
 /// 注册方式（与 AIAgent 同模式）：McpCenterPlugin.ToolExtensions 属性暴露 → 宿主
 /// ExtensionPointManager.DiscoverExtensionsFromPlugin 自动注册进 ToolRegistry，
 /// 热重载时 RemovePluginExtensions 自动注销（勿在 Apply 里手动 RegisterTool——
@@ -50,7 +52,7 @@ public sealed class ListToolsToolFunction : IToolFunctionExtension
             },
             "includeSchema": {
               "type": "boolean",
-              "description": "可选：是否在结果中包含每个工具的完整参数 schema（默认 false，仅返回名称与说明）"
+              "description": "可选：是否在结果中包含每个工具的完整参数 schema（默认 true；传 false 仅返回名称与说明）"
             }
           },
           "additionalProperties": false
@@ -60,7 +62,7 @@ public sealed class ListToolsToolFunction : IToolFunctionExtension
     public Task<string> ExecuteAsync(string parameters)
     {
         var keyword = "";
-        var includeSchema = false;
+        var includeSchema = true; // 缺陷修复（tracker Id=99）：默认附带参数 schema，调用方不再瞎猜键名；仅显式 false 关闭
         if (!string.IsNullOrWhiteSpace(parameters))
         {
             try
@@ -69,8 +71,8 @@ public sealed class ListToolsToolFunction : IToolFunctionExtension
                 var root = doc.RootElement;
                 if (root.TryGetProperty("keyword", out var k) && k.ValueKind == JsonValueKind.String)
                     keyword = k.GetString() ?? "";
-                if (root.TryGetProperty("includeSchema", out var s) && s.ValueKind == JsonValueKind.True)
-                    includeSchema = true;
+                if (root.TryGetProperty("includeSchema", out var s))
+                    includeSchema = s.ValueKind != JsonValueKind.False; // 仅显式 false 关闭；非布尔视为未拒绝（保持默认带 schema）
             }
             catch (JsonException)
             {

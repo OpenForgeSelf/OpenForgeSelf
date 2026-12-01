@@ -44,6 +44,16 @@ public class SearchToolsToolFunctionTests
         return ctx;
     }
 
+    /// <summary>带外部网关替身的上下文（tracker Id=98）：ListConnectedTools 返回给定外部工具快照。</summary>
+    private static Mock<IContext> MakeContextWithGateway(object registryOrMock, params McpExternalToolInfo[] tools)
+    {
+        var gw = new Mock<IMcpExternalGateway>();
+        gw.Setup(g => g.ListConnectedTools()).Returns(tools);
+        var ctx = MakeContext(registryOrMock);
+        ctx.Setup(x => x.Get<IMcpExternalGateway>()).Returns(gw.Object);
+        return ctx;
+    }
+
     private static Mock<IToolRegistry> MakeRegistry(params IToolFunctionExtension[] tools)
     {
         var reg = new Mock<IToolRegistry>();
@@ -371,5 +381,86 @@ public class SearchToolsToolFunctionTests
 
         var nbsp = await tool.ExecuteAsync("{\"keyword\":\"database\u00A0sql\"}");
         Assert.Equal(2, Parse(nbsp).GetProperty("total").GetInt32());
+    }
+
+    // ── ⑧ 外部 MCP 工具入索引（缺陷修复 tracker Id=98）──────────────
+
+    [Fact]
+    public async Task Search_ExternalTool_KeywordHit_ReturnedAsMcpExternal()
+    {
+        // 已连接外部 MCP 工具必须可被关键词命中（universal_tool description 早已承诺该契约）；
+        // 命中名 = mcp.<服务器id>.<工具名> 全名，可直接作 universal_tool 的 tool 参数按名调用
+        var reg = MakeRegistry(FakeTool("calculate", "计算器"));
+        var ctx = MakeContextWithGateway(reg,
+            new McpExternalToolInfo(
+                "mcp.stardust.stardust_node_detail", "stardust", "stardust_node_detail",
+                "查询 Stardust 节点详情", """{"type":"object","properties":{"node_id":{"type":"integer"}}}"""));
+
+        var result = await CreateTool(ctx).ExecuteAsync("""{"keyword":"stardust"}""");
+
+        var root = Parse(result);
+        Assert.True(root.GetProperty("success").GetBoolean());
+        Assert.Equal(1, root.GetProperty("total").GetInt32());
+        var tool = root.GetProperty("tools")[0];
+        Assert.Equal("mcp.stardust.stardust_node_detail", tool.GetProperty("name").GetString());
+        Assert.Equal("stardust", tool.GetProperty("pluginId").GetString());
+        Assert.Equal("mcp-external", tool.GetProperty("source").GetString());
+    }
+
+    [Fact]
+    public async Task Search_ExternalTool_NoHit_Excluded_SameZeroScoreRule()
+    {
+        // 外部条目与宿主条目同规则：0 分不返回
+        var reg = MakeRegistry(FakeTool("read_file", "读取文件"));
+        var ctx = MakeContextWithGateway(reg,
+            new McpExternalToolInfo("mcp.deepwiki.ask_wiki_question", "deepwiki", "ask_wiki_question",
+                "wiki 问答", "{}"));
+
+        var result = await CreateTool(ctx).ExecuteAsync("""{"keyword":"数据库"}""");
+
+        var root = Parse(result);
+        Assert.Equal(0, root.GetProperty("total").GetInt32());
+        Assert.Empty(root.GetProperty("tools").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Search_HostAndExternal_MergedSortedBySameScorer()
+    {
+        // 外部条目与宿主条目同池打分排序（复用 ToolSearchScorer 单源分词/三面规则）：
+        // 外部 id+name+desc 三面命中 = 9 > 宿主 id+name 两面命中 = 7 → 外部排前
+        var reg = MakeRegistry(FakeTool("stardust_viewer", "查看节点", pluginId: "viewer"));
+        var ctx = MakeContextWithGateway(reg,
+            new McpExternalToolInfo("mcp.stardust.stardust_node_detail", "stardust", "stardust_node_detail",
+                "查询 Stardust 节点详情", "{}"));
+
+        var result = await CreateTool(ctx).ExecuteAsync("""{"keyword":"stardust","limit":10}""");
+
+        var tools = Parse(result).GetProperty("tools");
+        Assert.Equal(2, tools.GetArrayLength());
+        Assert.Equal("mcp.stardust.stardust_node_detail", tools[0].GetProperty("name").GetString());
+        Assert.Equal(9, tools[0].GetProperty("score").GetInt32());
+        Assert.Equal("mcp-external", tools[0].GetProperty("source").GetString());
+        Assert.Equal("stardust_viewer", tools[1].GetProperty("name").GetString());
+        Assert.Equal(7, tools[1].GetProperty("score").GetInt32());
+        Assert.Equal("registry", tools[1].GetProperty("source").GetString());
+    }
+
+    [Fact]
+    public async Task Search_GatewayThrows_FallsBackToRegistryOnly()
+    {
+        // 宽松语义（与 list_tools 同款 Spec BC-4）：网关合并异常只降级为仅宿主工具，不影响检索主路径
+        var reg = MakeRegistry(FakeTool("read_file", "读取文件"));
+        var gw = new Mock<IMcpExternalGateway>();
+        gw.Setup(g => g.ListConnectedTools()).Throws(new InvalidOperationException("boom"));
+        var ctx = MakeContext(reg);
+        ctx.Setup(x => x.Get<IMcpExternalGateway>()).Returns(gw.Object);
+
+        var result = await CreateTool(ctx).ExecuteAsync("""{"keyword":"read"}""");
+
+        var root = Parse(result);
+        Assert.True(root.GetProperty("success").GetBoolean());
+        Assert.Equal(1, root.GetProperty("total").GetInt32());
+        Assert.Equal("read_file", root.GetProperty("tools")[0].GetProperty("name").GetString());
+        Assert.Equal("registry", root.GetProperty("tools")[0].GetProperty("source").GetString());
     }
 }

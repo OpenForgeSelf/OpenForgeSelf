@@ -13,6 +13,8 @@ namespace ForgeSelf.Api.Tests.Plugins.McpCenterTests;
 /// 注册表经 IContext 运行期解析（与生产一致：装配期 Get 不到，运行期 GetService 可得）。
 /// v2.6.0（PILOT-072）增锁：合并 <see cref="IMcpExternalGateway.ListConnectedTools"/> 外部条目
 /// （全名 mcp.&lt;id&gt;.&lt;名&gt;、source/ pluginId 语义、keyword/schema 同规则、契约缺失与报错时的降级）。
+/// 缺陷修复（tracker Id=99）：includeSchema 默认翻为 true——默认输出即带每工具 parametersSchema
+/// （required/类型随源 schema 透传），显式 false 保留旧轻量路径；stardust node_id 键名盲猜回归面锁定。
 /// </summary>
 public class ListToolsToolFunctionTests
 {
@@ -57,8 +59,21 @@ public class ListToolsToolFunctionTests
         Assert.Contains("read_file", names);
         Assert.Contains("write_file", names);
         Assert.DoesNotContain(ListToolsToolFunction.ToolName, names);
-        // 默认不含 schema
-        Assert.False(root.GetProperty("tools")[0].TryGetProperty("parametersSchema", out _));
+        // 默认即带 schema（tracker Id=99：不再需要显式 includeSchema:true）
+        Assert.True(root.GetProperty("tools")[0].TryGetProperty("parametersSchema", out _));
+    }
+
+    [Fact]
+    public async Task Execute_IncludeSchema_False_Opts_Out_ParametersSchema()
+    {
+        // 旧轻量路径保留：显式 false 才省略 schema（默认 true 见上一用例）
+        var fn = Build(new FakeTool("read_file", "读取文件", """{"type":"object"}"""));
+
+        var text = await fn.ExecuteAsync("""{"includeSchema":false}""");
+        using var doc = JsonDocument.Parse(text);
+        var tool = doc.RootElement.GetProperty("tools")[0];
+
+        Assert.False(tool.TryGetProperty("parametersSchema", out _));
     }
 
     [Fact]
@@ -166,6 +181,27 @@ public class ListToolsToolFunctionTests
         var tool = doc.RootElement.GetProperty("tools")[0];
         Assert.True(tool.TryGetProperty("parametersSchema", out var schema));
         Assert.True(schema.GetProperty("properties").TryGetProperty("repoName", out _));
+    }
+
+    [Fact]
+    public async Task Execute_Default_Includes_External_Schema_Required_And_Type()
+    {
+        // 验收①形态（tracker Id=99）：默认参数（不传 includeSchema）外部条目即带 schema，
+        // required 与参数类型随源 schema 原样透传——stardust node_id 键名盲猜缺陷回归面。
+        var schema = """{"type":"object","properties":{"node_id":{"type":"integer"}},"required":["node_id"]}""";
+        var fn = Build(
+            new IToolFunctionExtension[0],
+            FakeGateway(new McpExternalToolInfo(
+                "mcp.stardust.stardust_node_detail", "stardust", "stardust_node_detail", "节点详情", schema)));
+
+        var text = await fn.ExecuteAsync("""{"keyword":"stardust"}""");
+        using var doc = JsonDocument.Parse(text);
+        var tool = doc.RootElement.GetProperty("tools")[0];
+
+        Assert.Equal("mcp-external", tool.GetProperty("source").GetString());
+        Assert.True(tool.TryGetProperty("parametersSchema", out var schemaEl));
+        Assert.Equal("integer", schemaEl.GetProperty("properties").GetProperty("node_id").GetProperty("type").GetString());
+        Assert.Contains("node_id", schemaEl.GetProperty("required").EnumerateArray().Select(r => r.GetString()));
     }
 
     [Fact]

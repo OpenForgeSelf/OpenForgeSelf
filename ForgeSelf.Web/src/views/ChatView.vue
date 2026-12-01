@@ -425,7 +425,7 @@ function handleClearError() {
   gap: 8px;
   padding: 10px 16px;
   background: var(--el-color-primary);
-  color: var(--el-bg-color-page);
+  color: var(--primary-contrast);
   border: none;
   border-radius: var(--el-border-radius-base);
   font-size: 14px;

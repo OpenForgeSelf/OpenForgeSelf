@@ -788,7 +788,7 @@ onMounted(() => {
   padding: 7px 14px;
   font-size: 0.8125rem;
   font-weight: 500;
-  color: var(--el-bg-color-page);
+  color: var(--primary-contrast);
   background: var(--el-color-primary);
   border: none;
   border-radius: var(--el-border-radius-base);

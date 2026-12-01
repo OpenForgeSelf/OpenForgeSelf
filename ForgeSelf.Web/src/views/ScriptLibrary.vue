@@ -765,7 +765,7 @@ onUnmounted(() => {
 }
 
 .btn-action--run {
-  color: var(--el-bg-color-page);
+  color: var(--primary-contrast);
   background: var(--el-color-primary);
   border-color: var(--el-color-primary);
 }

@@ -102,6 +102,7 @@
   --el-color-primary-light-8: #F0B83B;
   --el-color-primary-light-9: #F9E4B8;
   --el-color-primary-dark-2: #92400E;
+  --primary-contrast: #F4EEDF;
 
   --el-color-success: #5A7A5A;
   --el-color-success-light-3: #6B8E4E;
@@ -192,6 +193,7 @@ html.dark {
   --el-color-primary-light-8: #78350F;
   --el-color-primary-light-9: #451A03;
   --el-color-primary-dark-2: #D97706;
+  --primary-contrast: #0B0908;
 
   --el-color-success: #6B8E4E;
   --el-color-success-light-3: #5A7A5A;

@@ -456,7 +456,7 @@ function downloadBlob(blob: Blob, fileName: string): void {
   width: 100%;
   padding: 14px;
   background: var(--el-color-primary);
-  color: var(--el-bg-color-page);
+  color: var(--primary-contrast);
   border: none;
   border-radius: var(--radius-lg);
   font-size: 15px;
@@ -544,7 +544,7 @@ function downloadBlob(blob: Blob, fileName: string): void {
 
 .export-all-btn {
   background: var(--el-color-primary);
-  color: var(--el-bg-color-page);
+  color: var(--primary-contrast);
 }
 
 .export-all-btn:hover:not(:disabled) {

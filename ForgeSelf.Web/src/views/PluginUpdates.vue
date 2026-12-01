@@ -162,7 +162,7 @@ onMounted(() => {
 
 .update-all-btn {
   background: var(--el-color-primary);
-  color: var(--el-bg-color-page);
+  color: var(--primary-contrast);
 }
 
 .update-all-btn:hover:not(:disabled) {
@@ -206,7 +206,7 @@ onMounted(() => {
 .retry-btn {
   padding: 8px 20px;
   background: var(--el-color-primary);
-  color: var(--el-bg-color-page);
+  color: var(--primary-contrast);
   border: none;
   border-radius: var(--el-border-radius-base);
   font-size: 14px;
@@ -285,7 +285,7 @@ onMounted(() => {
 .update-btn {
   padding: 10px 24px;
   background: var(--el-color-primary);
-  color: var(--el-bg-color-page);
+  color: var(--primary-contrast);
   border: none;
   border-radius: var(--el-border-radius-base);
   font-size: 14px;

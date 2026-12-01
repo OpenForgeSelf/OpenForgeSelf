@@ -730,7 +730,7 @@ watch(() => growthCurve.value, () => {
 .retry-btn {
   padding: 8px 20px;
   background: var(--el-color-primary);
-  color: var(--el-bg-color-page);
+  color: var(--primary-contrast);
   border: none;
   border-radius: var(--el-border-radius-base);
   font-size: 13px;

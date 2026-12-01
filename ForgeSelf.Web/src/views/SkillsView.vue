@@ -542,7 +542,7 @@ function getSkillIcon(name: string): string {
   padding: 0 14px;
   border-radius: var(--el-border-radius-base);
   background: var(--el-color-primary);
-  color: var(--el-bg-color-page);
+  color: var(--primary-contrast);
   border: none;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -902,7 +902,7 @@ function getSkillIcon(name: string): string {
   border-radius: var(--el-border-radius-base);
   background: var(--el-color-primary);
   border: none;
-  color: var(--el-bg-color-page);
+  color: var(--primary-contrast);
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;

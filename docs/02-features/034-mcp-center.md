@@ -246,6 +246,14 @@ UniversalToolForwarder（tool 以 "mcp." 前缀 → 按首段点拆 服务器id.
   3. **宿主内置数字助手（AIAgent v1.9.0 起，本批闭环）**：`universal_tool`（`Plugins/AIAgent/Services/ToolFunctions/UniversalTool.cs`）已带 `mcp.` 前缀路由分支——经 McpCenter 提供的 `IMcpExternalGateway` 契约转发（与网关同名解析真源 `McpExternalToolNames`、同语义），错误封套统一 `{success:false, error}`；典型动线＝内置 agent 先 `list_tools` 发现全名再按全名直调。McpCenter 未启用时报中文引导错误（**不**落「未知工具」）。2026-10-19 上午核码时本通道尚无路由，v1.9.0 已补并 dev-stack 实测真实回答。
 - 协议版本双向协商：客户端 initialize 带 `2025-11-25`（MCP 2.0，v2.2.0 起），服务器回退 `2025-06-18`/`2025-03-26`/`2024-11-05` 时客户端以服务器为准。
 
+### v2.10.0 可观测性（面板 #100/#103/#104，t_a05f81a9）
+
+- **统一错误信封（#103 AC1）**：`universal_tool` 全部错误路径归一为 `{success:false, error:"<message>", code:"<稳定错误码>", details:{...}}` 四键恒齐（error=message 字符串为兼容期形态）；错误码单源 `McpErrorCodes`（TOOL_NOT_FOUND / INVALID_INPUT / EXECUTION_FAILED / SERVER_UNAVAILABLE / SERVER_NOT_FOUND / CIRCUIT_OPEN / INTERNAL_ERROR / SELF_REFERENCE / REGISTRY_UNAVAILABLE 等），宿主工具失败负载原样保全进 `details.payload` 不丢字段。
+- **unknown tool 相近名提示（#100 AC2）**：未知名报错在 ToolSearchScorer top 建议之外追加编辑距离 top-1：error 文本附「did you mean: <name>？…最相近已注册工具：'<name>'（编辑距离 N）」，`details` 附 `{registeredCount, closest, closestDistance}`；候选含外部已连接工具全名（漏 `mcp.` 前缀的笔误靠末段距离命中）。
+- **参数静默丢弃告警（#103 AC3）**：目标工具 schema 未声明的参数键经 `ToolParamGuard` 检出，以 `warnings:["参数 <key> 未被目标工具 '<tool>' 的参数 schema 声明，可能被忽略…"]` 附在**成功响应**负载根部（不再静默）；`parameters` 非对象/字符串形态同样产出 warnings 后按原语义透传。
+- **熔断状态可观测（#104 AC4）**：外部调用按服务器维度熔断（`McpCircuitBreaker`，阈值/冷却可配 `mcpGateway.breaker`，默认 5 次/30s），打开态 fast-fail `CIRCUIT_OPEN`（消息含连续失败计数与剩余冷却秒）；`GET /health` 附 `breakers:[{serverId,state,consecutiveFailures,failureThreshold,cooldownSeconds,cooldownRemainingSeconds,lastError,lastFailureAt,openedAt}]`（camelCase，`state` 为 `"open"/"closed"/"halfOpen"` 字符串）；重连成功即复位（显式恢复信号）；**补口（AC5 实测发现）**：已配置但未连接的调用此前静默绕过熔断（连不上的失败从不计数），现已计入连续失败，未配置 id 不留熔断记录（防污染快照）。
+- **隔离网关实测（AC5，2026-12-01）**：真实 `McpGatewayServer`（scratch runner，18890 被生产宿主占用按降级设计绑 18891，代码路径一致）——`/health` 空态 `breakers:[]`；未知名 `tim` 返回 TOOL_NOT_FOUND + closest=time（距离 1）；`time` 带未声明参数返回成功负载 + warnings；连调不可达外部服务器 5 次 SERVER_UNAVAILABLE 后第 6 次 CIRCUIT_OPEN，`/health` 快照 `{"serverId":"dead","state":"open","consecutiveFailures":5,"failureThreshold":5,"cooldownRemainingSeconds":30,...}`。证据文件见卡 t_a05f81a9 附件。
+
 ## 与 Agent（AIAgent）的关系
 
 - Agent 消费宿主工具走**宿主契约** `IToolRegistry` + `/api/ai-agent/chat/tools`，不经 MCP 端口；MCP 中心任何改动不影响 Agent 工具清单。

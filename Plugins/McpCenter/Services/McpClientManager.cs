@@ -113,22 +113,35 @@ public sealed class McpClientManager
     /// </summary>
     public async Task<string> CallExternalAsync(string serverId, string toolName, string argumentsJson, CancellationToken ct)
     {
-        if (!_sessions.TryGetValue(serverId, out var session))
-            throw new McpClientException($"外部服务器 '{serverId}' 未连接（请先在 MCP 中心连接并拉取工具清单）", McpErrorCodes.ServerUnavailable);
+        // v2.10.0（面板 #104）：只有已配置服务器参与熔断（防任意 id 污染 /health 快照）
+        var configured = _store.Load().Any(c => string.Equals(c.Id, serverId, StringComparison.OrdinalIgnoreCase));
+        McpCircuitBreaker? breaker = null;
 
-        var breaker = GetOrAddBreaker(serverId);
-        if (!breaker.TryAcquire(DateTimeOffset.UtcNow, out var blocked))
+        if (configured)
         {
-            var b = blocked!;
-            throw new McpClientException(
-                $"外部服务器 '{serverId}' 熔断打开（连续失败 {b.ConsecutiveFailures}/{b.FailureThreshold}），冷却剩余 {b.CooldownRemainingSeconds}s；可稍后重试或在 MCP 中心重连复位",
-                McpErrorCodes.CircuitOpen);
+            breaker = GetOrAddBreaker(serverId);
+            if (!breaker.TryAcquire(DateTimeOffset.UtcNow, out var blocked))
+            {
+                var b = blocked!;
+                throw new McpClientException(
+                    $"外部服务器 '{serverId}' 熔断打开（连续失败 {b.ConsecutiveFailures}/{b.FailureThreshold}），冷却剩余 {b.CooldownRemainingSeconds}s；可稍后重试或在 MCP 中心重连复位",
+                    McpErrorCodes.CircuitOpen);
+            }
+        }
+
+        if (!_sessions.TryGetValue(serverId, out var session))
+        {
+            // v2.10.0（面板 #104 补口）：已配置服务器未连接/连接丢失 = 不可达最常见形态，此前静默绕过
+            // 熔断（ 连不上的失败从不计数 ）；计入连续失败使熔断对其生效。未配置 id 不计数、错误口径不变。
+            if (configured)
+                GetOrAddBreaker(serverId).RecordFailure(DateTimeOffset.UtcNow, $"外部服务器 '{serverId}' 未连接");
+            throw new McpClientException($"外部服务器 '{serverId}' 未连接（请先在 MCP 中心连接并拉取工具清单）", McpErrorCodes.ServerUnavailable);
         }
 
         try
         {
             var result = await session.CallToolAsync(toolName, argumentsJson, ct);
-            breaker.RecordSuccess(DateTimeOffset.UtcNow);
+            breaker?.RecordSuccess(DateTimeOffset.UtcNow);
             return result;
         }
         catch (OperationCanceledException)
@@ -137,7 +150,7 @@ public sealed class McpClientManager
         }
         catch (Exception ex)
         {
-            breaker.RecordFailure(DateTimeOffset.UtcNow, ex.Message);
+            breaker?.RecordFailure(DateTimeOffset.UtcNow, ex.Message);
             throw;
         }
     }

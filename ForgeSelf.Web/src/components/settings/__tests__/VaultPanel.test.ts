@@ -6,7 +6,7 @@ import VaultPanel from '@/components/settings/VaultPanel.vue';
  * Vault 面板组件测试 — 对应卡 t_c3d53312 验收标准：
  *   AC1 列表/审计/详情响应不渲染明文与信封字段（本文件用「契约外注入」取证：mock 响应
  *       额外携带 value/wrappedDek/nonce/ciphertext/tag，断言任何 UI 文本都不出现）
- *   AC2 录入/轮换提交成功后明文 state 立即清空、不写 localStorage/sessionStorage
+ *   AC2 录入/轮换提交成功后明文 state 立即清空、不写 localStorage/sessionStorage；X/ESC/遮罩关闭经 el-dialog @closed 兜底清明文
  *   AC3 10 端点全部有对应交互；success:false 外壳与 404 均有用户可见提示
  *   AC4 审计视图可按 secretId 过滤（请求 URL 断言）
  *   AC5 grants 最小权限默认：TargetConstraint 留空/「*」提交必须过显式二次确认弹层，取消不落单
@@ -313,6 +313,50 @@ describe('VaultPanel', () => {
     expectStorageClean();
   });
 
+  it('AC2: X/ESC/遮罩关闭同样清明文（el-dialog @closed 兜底，明文不残留 JS 内存）', async () => {
+    const wrapper = await mountPanel();
+    // openCreate/openRotate 的全量重置只在「下次打开」发生，destroy-on-close 又卸了 DOM——
+    // 关闭后的内存残留唯一可观测点就是 script setup 内部态（$.setupState）
+    const setupState = (wrapper.vm.$ as unknown as { setupState: Record<string, unknown> }).setupState;
+    // el-dialog 组件实例常驻（只隐藏/销毁内容），findAllComponents 顺序 = 模板顺序：0=录入、1=轮换
+    const dialogs = wrapper.findAllComponents({ name: 'ElDialog' });
+    // X/ESC/遮罩三条路径都汇入 update:modelValue=false（use-dialog watch → close → after-leave → emit 'closed'）
+    const closeViaDialog = async (index: number) => {
+      await dialogs[index].vm.$emit('update:modelValue', false);
+      await flushPromises();
+      await wrapper.vm.$nextTick();
+      await flushPromises();
+    };
+    // 过渡 after-leave 在 jsdom 靠 rAF/宏任务兜底：固定短等待会偶发抖动，轮询至谓词成立（500ms 上限即红）
+    const waitUntil = async (predicate: () => boolean, timeoutMs = 500): Promise<void> => {
+      const start = Date.now();
+      while (!predicate()) {
+        if (Date.now() - start > timeoutMs) throw new Error('等待 el-dialog @closed 兜底清明文超时');
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    };
+
+    // 录入：填明文 → 控制断言明文在内存态 → 关闭 → @closed 兜底清空
+    await findButton(wrapper, '录入凭据')!.trigger('click');
+    await flushPromises();
+    await fillByPlaceholder('明文仅本次提交使用，不会再次显示', PLAIN);
+    expect((setupState.createForm as { value: string }).value).toBe(PLAIN);
+    await closeViaDialog(0);
+    await waitUntil(() => (setupState.createForm as { value: string }).value === '');
+    expect((setupState.createForm as { value: string }).value).toBe('');
+
+    // 轮换：同路径
+    await rowButton(wrapper, 0, '轮换')!.trigger('click');
+    await flushPromises();
+    await fillByPlaceholder('新明文仅本次提交使用，不会再次显示', PLAIN);
+    expect(setupState.rotateValue as string).toBe(PLAIN);
+    await closeViaDialog(1);
+    await waitUntil(() => (setupState.rotateValue as string) === '');
+    expect(setupState.rotateValue as string).toBe('');
+
+    expectStorageClean();
+  });
+
   it('元数据编辑走 PATCH {id}', async () => {
     const wrapper = await mountPanel();
     await rowButton(wrapper, 0, '编辑')!.trigger('click');
@@ -486,7 +530,6 @@ describe('VaultPanel', () => {
     expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('secretId=1&limit'))).toBe(false);
 
     // limit 切 500（上限）
-    console.log('AC4_DEBUG_URLS', JSON.stringify(fetchMock.mock.calls.map((c) => [c[1]?.method ?? 'GET', String(c[0])])));
     wrapper.unmount();
     const wrapper2 = await mountPanel();
     await findButton(wrapper2, '全部审计')!.trigger('click');

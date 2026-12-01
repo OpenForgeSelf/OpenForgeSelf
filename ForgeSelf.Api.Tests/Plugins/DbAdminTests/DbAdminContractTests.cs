@@ -110,7 +110,7 @@ public class DbAdminContractTests(DbAdminTestFixture fx)
 
         Assert.True(fx.Queries.Audit(new LogFilter { Kind = "agent", Source = "agent", ConnectionId = cid, Status = "awaiting_approval" }).Total >= 1);
 
-        // agent 解析审批也有回显（非破坏性可批）
+        // 服务层解析审批（UI 端点同走此路径）也有回显
         agent.ResolveApproval(w.ApprovalId!.Value, true, sid);
         var last = fx.Queries.Audit(new LogFilter { Kind = "agent", SessionId = sid, PageSize = 1 }).Items.Single();
         Assert.Equal("db_resolve_approval", last.Tool);

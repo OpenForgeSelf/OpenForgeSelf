@@ -59,10 +59,10 @@ public class DbAdminToolFunctionTests(DbAdminTestFixture fx)
     private const String SysId = DbConnectionService.SystemIdPrefix + DbAdminTestFixture.SystemConnName;
 
     [Fact]
-    public void Tools_EightWithDbPrefix_IdsAndSchemas()
+    public void Tools_SevenWithDbPrefix_IdsAndSchemas()
     {
         var tools = DbAdminTools.Create("db-admin", null);
-        Assert.Equal(8, tools.Count);
+        Assert.Equal(7, tools.Count);
         Assert.Equal("db", ToolNamespace.PrefixByPluginId["db-admin"]);
         foreach (var t in tools)
         {
@@ -74,25 +74,12 @@ public class DbAdminToolFunctionTests(DbAdminTestFixture fx)
             using var schema = JsonDocument.Parse(t.ParametersJsonSchema);
             Assert.Equal("object", schema.RootElement.GetProperty("type").GetString());
         }
-        Assert.Equal(new[] { "db_list_connections", "db_list_databases", "db_list_tables", "db_describe_table", "db_query_readonly", "db_execute_write", "db_set_permission_mode", "db_resolve_approval" },
+        Assert.Equal(new[] { "db_list_connections", "db_list_databases", "db_list_tables", "db_describe_table", "db_query_readonly", "db_execute_write", "db_set_permission_mode" },
             tools.Select(t => t.Name));
+        Assert.DoesNotContain(tools, t => t.Name == "db_resolve_approval");
     }
 
-    /// <summary>db_resolve_approval 给 LLM 的描述必须写明：仅本轮明确同意该 approvalId 才可批准；后端无法核实原话真伪</summary>
-    [Fact]
-    public void ResolveApproval_Description_StatesConsentRuleAndQuoteLimitation()
-    {
-        var t = DbAdminTools.Create("db-admin", null).Single(x => x.Name == "db_resolve_approval");
-        Assert.Contains("仅在用户本轮", t.Description);
-        Assert.Contains("明确同意该 approvalId", t.Description);
-        Assert.Contains("无法核实", t.Description);
-        Assert.Contains("confirmation_required", t.Description);
-        using var schema = JsonDocument.Parse(t.ParametersJsonSchema);
-        var props = schema.RootElement.GetProperty("properties");
-        Assert.Contains("本轮明确同意该 approvalId", props.GetProperty("approve").GetProperty("description").GetString());
-        Assert.Contains("无法核实真伪", props.GetProperty("userConfirmationQuote").GetProperty("description").GetString());
-        Assert.Equal(new[] { "approvalId", "approve" }, schema.RootElement.GetProperty("required").EnumerateArray().Select(x => x.GetString()));
-    }
+
 
     [Fact]
     public async Task NoServiceProvider_ReturnsStructuredError_NotThrow()
@@ -220,7 +207,7 @@ public class DbAdminToolFunctionTests(DbAdminTestFixture fx)
         Assert.Equal("awaiting_approval", r.GetProperty("status").GetString());
         Assert.True(r.GetProperty("data").GetProperty("approvalId").GetInt64() > 0);
         Assert.False(r.GetProperty("data").GetProperty("destructive").GetBoolean());
-        Assert.Contains("不能自己批准", r.GetProperty("hint").GetString());
+        Assert.Contains("无权批准", r.GetProperty("hint").GetString());
         var dal = DAL.Create(fx.Connections.Resolve(cid).ConnName);
         Assert.Equal("row1", dal.ExecuteScalar<String>("SELECT name FROM items WHERE id=1"));
 
@@ -229,35 +216,7 @@ public class DbAdminToolFunctionTests(DbAdminTestFixture fx)
     }
 
     [Fact]
-    public void ResolveApproval_NeedsUserQuote_ThenExecutes_RejectAlwaysAllowed()
-    {
-        var tools = Tools(fx);
-        var cid = NewUserConn(fx);
-        var sid = Sid();
-        fx.Modes.SetSession(sid, PermissionModes.AskWrite);
-        var w = Call(tools, "db_execute_write", new { connectionId = cid, sql = "UPDATE items SET name = 'foo' WHERE id = 1", sessionId = sid });
-        var id = w.GetProperty("data").GetProperty("approvalId").GetInt64();
-
-        var noQuote = Call(tools, "db_resolve_approval", new { approvalId = id, approve = true, sessionId = sid });
-        Assert.False(noQuote.GetProperty("success").GetBoolean());
-        Assert.Equal(DbAgentCodes.UserConfirmationRequired, noQuote.GetProperty("code").GetString());
-        Assert.Equal("pending", fx.Queries.ListApprovals(null).Single(a => a.Id == id).Status);
-
-        var ok = Call(tools, "db_resolve_approval", new { approvalId = id, approve = true, userConfirmationQuote = "可以，执行", sessionId = sid });
-        Assert.True(ok.GetProperty("success").GetBoolean(), ok.GetRawText());
-        Assert.Equal(1, ok.GetProperty("data").GetProperty("affectedRows").GetInt64());
-
-        var again = Call(tools, "db_resolve_approval", new { approvalId = id, approve = true, userConfirmationQuote = "再来", sessionId = sid });
-        Assert.Equal(DbErrorCodes.InvalidRequest, again.GetProperty("code").GetString());
-
-        var w2 = Call(tools, "db_execute_write", new { connectionId = cid, sql = "UPDATE items SET name = 'bar' WHERE id = 2", sessionId = sid });
-        var rej = Call(tools, "db_resolve_approval", new { approvalId = w2.GetProperty("data").GetProperty("approvalId").GetInt64(), approve = false, sessionId = sid });
-        Assert.True(rej.GetProperty("success").GetBoolean(), rej.GetRawText());
-        Assert.Equal("rejected", rej.GetProperty("data").GetProperty("resolved").GetString());
-    }
-
-    [Fact]
-    public void Destructive_AgentCannotApprove_EvenInAutoAndWithQuote()
+    public void Destructive_StaysAwaitingApproval_EvenInAuto()
     {
         var tools = Tools(fx);
         var cid = NewUserConn(fx);
@@ -269,10 +228,6 @@ public class DbAdminToolFunctionTests(DbAdminTestFixture fx)
         Assert.Contains("二次确认", w.GetProperty("hint").GetString());
         var id = w.GetProperty("data").GetProperty("approvalId").GetInt64();
 
-        var r = Call(tools, "db_resolve_approval", new { approvalId = id, approve = true, userConfirmationQuote = "我同意删除", sessionId = sid });
-        Assert.False(r.GetProperty("success").GetBoolean());
-        Assert.Equal(DbErrorCodes.ConfirmationRequired, r.GetProperty("code").GetString());
-        Assert.Contains("界面", r.GetProperty("hint").GetString());
         Assert.Equal("pending", fx.Queries.ListApprovals(null).Single(a => a.Id == id).Status);
         // 表仍在
         Assert.Contains("items", Call(tools, "db_list_tables", new { connectionId = cid }).GetRawText());
@@ -357,11 +312,6 @@ public class DbAdminToolFunctionTests(DbAdminTestFixture fx)
             Call(tools, "db_execute_write", new { connectionId = c, sql = "INSERT INTO items (name) VALUES ('x')", sessionId = sid }, outputs);
             Call(tools, "db_execute_write", new { connectionId = c, sql = $"UPDATE items SET note = '{Secret}' WHERE id = 1", sessionId = sid }, outputs);
         }
-        // 批准一个会失败的写（目标库不可达）→ 错误路径
-        var pend = Call(tools, "db_execute_write", new { connectionId = secretConn, sql = "INSERT INTO items (name) VALUES ('y')", sessionId = sid }, outputs);
-        if (pend.TryGetProperty("data", out var pd) && pd.TryGetProperty("approvalId", out var aid))
-            Call(tools, "db_resolve_approval", new { approvalId = aid.GetInt64(), approve = true, userConfirmationQuote = "同意", sessionId = sid }, outputs);
-
         Assert.True(outputs.Count >= 20);
         Assert.Contains(outputs, o => o.Contains("\"success\":false"));
         foreach (var o in outputs)

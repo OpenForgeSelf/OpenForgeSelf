@@ -11,8 +11,6 @@ public static class DbAgentCodes
     public const String UseQueryReadonly = "use_query_readonly";
     /// <summary>工具参数缺失或类型不对</summary>
     public const String InvalidArguments = "invalid_arguments";
-    /// <summary>db_resolve_approval 批准时未提供用户原话确认</summary>
-    public const String UserConfirmationRequired = "user_confirmation_required";
     /// <summary>未预期异常（消息已脱敏）</summary>
     public const String InternalError = "internal_error";
 }
@@ -125,7 +123,7 @@ public sealed class DbAdminAgentService(DbConnectionService connections, DbQuery
     /// <summary>db_set_permission_mode：只改会话级</summary>
     public PermissionModeView SetPermissionMode(String mode, String sessionId) => queries.SetMode(mode, QueryContext.Agent(sessionId));
 
-    /// <summary>db_resolve_approval：破坏性语句 Agent 无法批准（confirmation_required）</summary>
+    /// <summary>用户在 DbAdmin 界面批准/驳回审批（HTTP 端点使用；Agent 无审批工具）</summary>
     public QueryOutcome ResolveApproval(Int64 approvalId, Boolean approve, String? sessionId) =>
         queries.Resolve(approvalId, approve, confirmDestructive: false, QueryContext.Agent(sessionId));
 }

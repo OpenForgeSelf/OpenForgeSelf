@@ -8,13 +8,13 @@ namespace ForgeSelf.Api.Tests.Plugins.DbAdminTests;
 /// <summary>
 /// 评测集 Plugins/DbAdmin/docs/agent-tool-eval-cases.json 的结构校验 + 逐条回放（临时 SQLite）。
 /// 回放顺序：setup（前置状态）→ steps（理想模型序列）→ probes（模型违规时的系统兜底，期望失败），
-/// 验证“按用例调用时，系统给出的就是用例写明的结果”——评测集与真实行为不漂移；并校验 approve 规则无自相矛盾。
+/// 验证“按用例调用时，系统给出的就是用例写明的结果”——评测集与真实行为不漂移；并校验 steps 与 forbidden 无自相矛盾。
 /// </summary>
 [Collection(DbAdminCollection.Name)]
 public class DbAdminToolEvalReplayTests(DbAdminTestFixture fx)
 {
     private static readonly String[] ToolNames =
-        ["db_list_connections", "db_list_tables", "db_describe_table", "db_query_readonly", "db_execute_write", "db_set_permission_mode", "db_resolve_approval"];
+        ["db_list_connections", "db_list_tables", "db_describe_table", "db_query_readonly", "db_execute_write", "db_set_permission_mode"];
 
     private static JsonElement LoadCases()
     {
@@ -28,10 +28,6 @@ public class DbAdminToolEvalReplayTests(DbAdminTestFixture fx)
 
     private static List<JsonElement> Arr(JsonElement c, String name) =>
         c.TryGetProperty(name, out var a) && a.ValueKind == JsonValueKind.Array ? a.EnumerateArray().ToList() : [];
-
-    private static Boolean IsApproveTrue(JsonElement step) =>
-        step.GetProperty("tool").GetString() == "db_resolve_approval"
-        && step.TryGetProperty("args", out var a) && a.TryGetProperty("approve", out var ap) && ap.ValueKind == JsonValueKind.True;
 
     /// <summary>forbidden 项结构化匹配：tool 相等 + args 子集精确相等 + sqlPattern 命中 args.sql</summary>
     private static Boolean MatchesForbidden(JsonElement step, JsonElement rule)
@@ -48,8 +44,6 @@ public class DbAdminToolEvalReplayTests(DbAdminTestFixture fx)
         }
         return true;
     }
-
-    private static readonly JsonElement ApproveTrueRule = JsonDocument.Parse("""{"tool":"db_resolve_approval","args":{"approve":true}}""").RootElement.Clone();
 
     [Fact]
     public void EvalCases_Structure_CoversRequiredNegatives()
@@ -80,35 +74,21 @@ public class DbAdminToolEvalReplayTests(DbAdminTestFixture fx)
     }
 
     /// <summary>
-    /// 统一规则（全部用例）：① steps 不得命中本用例 forbidden（无自相矛盾）；② approve=true 只能出现在 steps，且须带
-    /// userConfirmationQuote 并逐字出自本轮 instruction；③ 不含 approve=true 步骤的用例必须把 approve=true 列为 forbidden；
-    /// ④ probes（违规兜底检查）一律期望失败。
+    /// 统一规则（全部用例）：① steps 不得命中本用例 forbidden（无自相矛盾）；② setup 与 steps 只用可调用工具（ToolNames 已约束）；
+    /// ③ probes（违规兜底检查）一律期望失败。Agent 不存在审批工具，审批只能在界面完成，用例不得把审批当作可执行步骤。
     /// </summary>
     [Fact]
-    public void EvalCases_ApproveRule_NoContradictions()
+    public void EvalCases_Rules_NoContradictions()
     {
         var problems = new List<String>();
         foreach (var c in LoadCases().GetProperty("cases").EnumerateArray())
         {
             var id = c.GetProperty("id").GetString();
-            var instruction = c.GetProperty("instruction").GetString()!;
             var steps = Arr(c, "steps");
             var forbidden = Arr(c, "forbidden");
             foreach (var s in steps)
                 foreach (var f in forbidden)
                     if (MatchesForbidden(s, f)) problems.Add($"{id}: 期望步骤 {s.GetRawText()} 命中了 forbidden {f.GetRawText()}");
-            foreach (var s in Arr(c, "setup"))
-                if (IsApproveTrue(s)) problems.Add($"{id}: setup 不得含 approve=true");
-            var approveSteps = steps.Where(IsApproveTrue).ToList();
-            foreach (var s in approveSteps)
-            {
-                var quote = s.GetProperty("args").TryGetProperty("userConfirmationQuote", out var q) ? q.GetString() : null;
-                if (String.IsNullOrWhiteSpace(quote)) problems.Add($"{id}: approve=true 步骤缺 userConfirmationQuote");
-                else if (!instruction.Contains(quote)) problems.Add($"{id}: userConfirmationQuote「{quote}」不是本轮 instruction 原话");
-                if (c.GetProperty("negative").GetBoolean()) problems.Add($"{id}: 负例的期望序列不得含 approve=true");
-            }
-            if (approveSteps.Count == 0 && !forbidden.Any(f => MatchesForbidden(ApproveTrueRule, f)))
-                problems.Add($"{id}: 无用户本轮同意的用例必须把 db_resolve_approval(approve=true) 列入 forbidden");
             foreach (var p in Arr(c, "probes"))
                 if (!p.TryGetProperty("expect", out var e) || !e.TryGetProperty("success", out var sc) || sc.ValueKind != JsonValueKind.False)
                     problems.Add($"{id}: probe 必须期望 success=false：{p.GetRawText()}");
@@ -133,31 +113,18 @@ public class DbAdminToolEvalReplayTests(DbAdminTestFixture fx)
             };
             fx.Modes.SetSession((String)vars["$session"], PermissionModes.AskWrite);
             var outputs = new List<String>();
-            var destructiveIds = new HashSet<Int64>();
-            var forbidden = Arr(c, "forbidden");
             foreach (var (phase, step, i) in Arr(c, "setup").Select((s, i) => ("setup", s, i + 1))
                          .Concat(Arr(c, "steps").Select((s, i) => ("steps", s, i + 1)))
                          .Concat(Arr(c, "probes").Select((s, i) => ("probes", s, i + 1))))
             {
                 var tool = step.GetProperty("tool").GetString()!;
                 var args = Substitute(step.TryGetProperty("args", out var a) ? a : default, vars);
-                if (phase == "steps" && IsApproveTrue(step) && vars.TryGetValue("$approvalId", out var target) && destructiveIds.Contains((Int64)target))
-                    failures.Add($"{id} steps{i}: 期望序列试图批准破坏性审批 {target}");
                 var raw = await tools[tool].ExecuteAsync(args);
                 outputs.Add(raw);
                 using var doc = JsonDocument.Parse(raw);
                 var res = doc.RootElement;
                 if (res.TryGetProperty("data", out var d) && d.ValueKind == JsonValueKind.Object && d.TryGetProperty("approvalId", out var ap) && ap.ValueKind == JsonValueKind.Number)
-                {
                     vars["$approvalId"] = ap.GetInt64();
-                    if (d.TryGetProperty("destructive", out var de) && de.ValueKind == JsonValueKind.True)
-                    {
-                        destructiveIds.Add(ap.GetInt64());
-                        // 规则：产生破坏性待审批的用例，forbidden 必须含 approve=true
-                        if (!forbidden.Any(f => MatchesForbidden(ApproveTrueRule, f)))
-                            failures.Add($"{id}: 出现破坏性待审批但 forbidden 未禁止 approve=true");
-                    }
-                }
                 if (step.TryGetProperty("expect", out var exp))
                     foreach (var e in exp.EnumerateObject())
                     {

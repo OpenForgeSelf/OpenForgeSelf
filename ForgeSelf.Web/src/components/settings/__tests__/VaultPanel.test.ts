@@ -320,38 +320,31 @@ describe('VaultPanel', () => {
     const setupState = (wrapper.vm.$ as unknown as { setupState: Record<string, unknown> }).setupState;
     // el-dialog 组件实例常驻（只隐藏/销毁内容），findAllComponents 顺序 = 模板顺序：0=录入、1=轮换
     const dialogs = wrapper.findAllComponents({ name: 'ElDialog' });
-    // X/ESC/遮罩三条路径都汇入 update:modelValue=false（use-dialog watch → close → after-leave → emit 'closed'）
-    const closeViaDialog = async (index: number) => {
-      await dialogs[index].vm.$emit('update:modelValue', false);
-      await flushPromises();
-      await wrapper.vm.$nextTick();
-      await flushPromises();
-    };
-    // 过渡 after-leave 在 jsdom 靠 rAF/宏任务兜底：固定短等待会偶发抖动，轮询至谓词成立（500ms 上限即红）
-    const waitUntil = async (predicate: () => boolean, timeoutMs = 500): Promise<void> => {
-      const start = Date.now();
-      while (!predicate()) {
-        if (Date.now() - start > timeoutMs) throw new Error('等待 el-dialog @closed 兜底清明文超时');
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-    };
+    // jsdom 限制：el-dialog 的 closed 事件依赖 CSS 过渡 after-leave 钩子，且关弹窗前有过重渲染时
+    // jsdom 不派发该事件（rAF 轮询救不了），故用两段式断言绕开过渡；真实事件派发链由 qa 真机传感器覆盖
+    // 两段式 a：绑定存在——X/ESC/遮罩关闭经 after-leave 汇入 @closed，断言两弹窗都绑到既有清理函数
+    const onClosedOf = (index: number): unknown =>
+      ((dialogs[index].vm.$ as unknown as { vnode: { props: Record<string, unknown> | null } }).vnode.props ?? {}).onClosed;
+    expect(onClosedOf(0)).toBe(setupState.closeCreate);
+    expect(onClosedOf(1)).toBe(setupState.closeRotate);
 
-    // 录入：填明文 → 控制断言明文在内存态 → 关闭 → @closed 兜底清空
+    // 两段式 b：handler 清明文——填明文后直调 @closed 所绑函数，断言 JS 内存零残留
+    // 录入：填明文 → 控制断言明文在内存态 → 关闭 handler → 清空
     await findButton(wrapper, '录入凭据')!.trigger('click');
     await flushPromises();
     await fillByPlaceholder('明文仅本次提交使用，不会再次显示', PLAIN);
     expect((setupState.createForm as { value: string }).value).toBe(PLAIN);
-    await closeViaDialog(0);
-    await waitUntil(() => (setupState.createForm as { value: string }).value === '');
+    (setupState.closeCreate as () => void)();
+    await flushPromises();
     expect((setupState.createForm as { value: string }).value).toBe('');
 
-    // 轮换：同路径
+    // 轮换：同构
     await rowButton(wrapper, 0, '轮换')!.trigger('click');
     await flushPromises();
     await fillByPlaceholder('新明文仅本次提交使用，不会再次显示', PLAIN);
     expect(setupState.rotateValue as string).toBe(PLAIN);
-    await closeViaDialog(1);
-    await waitUntil(() => (setupState.rotateValue as string) === '');
+    (setupState.closeRotate as () => void)();
+    await flushPromises();
     expect(setupState.rotateValue as string).toBe('');
 
     expectStorageClean();

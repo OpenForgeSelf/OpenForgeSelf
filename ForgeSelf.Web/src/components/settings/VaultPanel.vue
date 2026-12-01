@@ -476,7 +476,13 @@ onMounted(() => {
     </el-table>
 
     <!-- ===== 录入弹窗（明文 password；提交成功立即清 state，不落任何存储，永不回显） ===== -->
-    <el-dialog v-model="createVisible" title="录入凭据" width="520px" destroy-on-close @closed="closeCreate">
+    <el-dialog
+      v-model="createVisible"
+      title="录入凭据"
+      width="520px"
+      destroy-on-close
+      @closed="closeCreate"
+    >
       <el-form label-width="90px">
         <el-form-item label="名称" required>
           <el-input v-model="createForm.name" placeholder="如：我的 OpenAI Key" maxlength="100" />
@@ -516,7 +522,13 @@ onMounted(() => {
     </el-dialog>
 
     <!-- ===== 轮换弹窗（同录入红线） ===== -->
-    <el-dialog v-model="rotateVisible" :title="`轮换凭据值 · ${rotateTarget?.name ?? ''}`" width="520px" destroy-on-close @closed="closeRotate">
+    <el-dialog
+      v-model="rotateVisible"
+      :title="`轮换凭据值 · ${rotateTarget?.name ?? ''}`"
+      width="520px"
+      destroy-on-close
+      @closed="closeRotate"
+    >
       <el-alert
         title="旧值立即失效，使用该凭据的调用方需同步更新。"
         type="warning"

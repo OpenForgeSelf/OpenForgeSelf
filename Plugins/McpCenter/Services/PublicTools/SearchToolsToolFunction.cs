@@ -7,17 +7,21 @@ namespace ForgeSelf.Api.Plugins.McpCenter.Services;
 
 /// <summary>
 /// 工具搜索（输入2 · 2026-10-13；2026-10-28 工具归属迁移自 AIAgent → mcp-center，裸名为平台保留名）：
-/// 按关键词对「工具标识 Id + 名称 + 描述」打分检索宿主注册表（输入2·2026-11-27 卡 t_20bc15cf：
+/// 按关键词对「工具标识 Id + 名称 + 描述」打分检索（输入2·2026-11-27 卡 t_20bc15cf：
 /// keyword 按空白族分词，逐词 OR 合并——任一词任一面命中即候选，命中词越多总分越高排越前），
-/// 返回 top-N 命中（名称/说明/插件来源/匹配面/得分）。定位 = 万能工具的「先搜索、搜不到再列举」入口：
+/// 返回 top-N 命中（名称/说明/插件来源/来源侧/匹配面/得分）。定位 = 万能工具的「先搜索、搜不到再列举」入口：
 /// 模型侧先 search_tools 找目标工具名，命中后按名调用；search 无果才退回 list_tools 全量枚举。
 /// 打分规则：<c>ToolSearchScorer.Score</c>（Id/Name/Description 三面同权：全词等于=5、包含=3、前缀命中再+1；各词得分求和；0 分不返回）。
 /// 该打分助手同时被 UniversalTool / UniversalToolForwarder 的 unknown 封套复用（猜错工具名时直接给 top 建议）。
+/// 候选面（缺陷修复 tracker Id=98）：宿主注册表 <c>source="registry"</c> ＋ 已连接外部 MCP 工具
+/// （<see cref="IMcpExternalGateway.ListConnectedTools"/>，条目名即 mcp.&lt;服务器id&gt;.&lt;工具名&gt; 全名、
+/// <c>source="mcp-external"</c>、pluginId=服务器 id）——外部工具仍不注册进宿主注册表（决策 D10 隔离保持），
+/// 只在本检索出口临时包装参评，与 list_tools 的枚举合并同源同款降级（网关异常仅降级为仅宿主工具）。
 /// </summary>
 /// <remarks>
 /// 与 ListToolsToolFunction（本插件）同范式：IToolFunctionExtension + 运行期软依赖
 /// ctx.Get&lt;IToolRegistry&gt;()（插件装配期 Get 不到，宿主 seed 晚于插件 Apply）。
-/// 本工具只检索、不执行业务；结果来自宿主 IToolRegistry.GetAllTools() 实时快照。
+/// 本工具只检索、不执行业务；宿主侧结果来自 IToolRegistry.GetAllTools() 实时快照，外部侧来自网关会话缓存快照。
 /// </remarks>
 public class SearchToolsToolFunction : IToolFunctionExtension
 {
@@ -34,8 +38,9 @@ public class SearchToolsToolFunction : IToolFunctionExtension
     public string PluginId => "mcp-center";
 
     public string Description =>
-        "按关键词搜索已注册工具（可多个词以空格分隔，任一词命中即候选；对工具标识 Id、名称与说明打分检索，" +
-        "返回最匹配的 top-N 及其参数形态说明）。" +
+        "按关键词搜索可用工具（可多个词以空格分隔，任一词命中即候选；对工具标识 Id、名称与说明打分检索，" +
+        "返回最匹配的 top-N 及其参数形态说明；可用工具含本项目注册工具与已连接外部 MCP 服务器工具，" +
+        "外部工具以 mcp.<服务器id>.<工具名> 全名出现、source=mcp-external）。" +
         "调用任何工具前不确定工具名时先用本工具检索；检索无果再用 list_tools 全量枚举。";
     public string ParametersJsonSchema => """
         {
@@ -90,7 +95,26 @@ public class SearchToolsToolFunction : IToolFunctionExtension
             var registry = _ctx.Get<IToolRegistry>()
                 ?? throw new InvalidOperationException("IToolRegistry 未注册到插件上下文");
 
-            var matches = ToolSearchScorer.Search(registry.GetAllTools(), keyword, limit);
+            // 缺陷修复（tracker Id=98）：候选合并已连接外部 MCP 工具（与 list_tools 同源网关契约——
+            // universal_tool description 早已承诺「连接后其工具会以 mcp. 全名出现在 search_tools 结果里」）。
+            // 外部工具不注册进宿主注册表（决策 D10 隔离保持），只在本检索出口临时包装参评（见 ExternalToolCandidate）。
+            // 运行期每次 Get（禁缓存字段——提供方卸载后条目随 Fiber 摘除，缓存会悬空）；整体异常不得影响宿主工具检索（Spec BC-4）。
+            var candidates = new List<IToolFunctionExtension>(registry.GetAllTools());
+            try
+            {
+                var gateway = _ctx.Get<IMcpExternalGateway>();
+                if (gateway != null)
+                {
+                    candidates.AddRange(gateway.ListConnectedTools()
+                        .Select(t => (IToolFunctionExtension)new ExternalToolCandidate(t)));
+                }
+            }
+            catch (Exception ex)
+            {
+                XTrace.Log.Warn("[McpCenter] search_tools 合并外部 MCP 工具失败（仅搜宿主工具）: {0}", ex.Message);
+            }
+
+            var matches = ToolSearchScorer.Search(candidates, keyword, limit);
             var total = matches.Count;
 
             XTrace.Log.Info("[McpCenter] search_tools \"{0}\" → {1} 条（limit={2}）", keyword, total, limit);
@@ -104,6 +128,7 @@ public class SearchToolsToolFunction : IToolFunctionExtension
                     name = m.Tool.Name,
                     description = m.Tool.Description,
                     pluginId = m.Tool.PluginId,
+                    source = m.Tool is ExternalToolCandidate ? "mcp-external" : "registry",
                     score = m.Score,
                     matchedIn = m.MatchedIn.ToArray()
                 })
@@ -124,6 +149,25 @@ public class SearchToolsToolFunction : IToolFunctionExtension
             return Task.FromResult(JsonSerializer.Serialize(new { success = false, error = ex.Message }, ForgeJson.Default));
         }
     }
+}
+
+/// <summary>
+/// 外部 MCP 工具的检索候选拼装（缺陷修复 tracker Id=98）：把 <see cref="McpExternalToolInfo"/> 临时包装成
+/// <see cref="IToolFunctionExtension"/> 参评——Id/Name 用全名（mcp.&lt;服务器id&gt;.&lt;工具名&gt;，与调用方
+/// universal_tool 的 tool 参数同形，命中即可直接按名调用）、PluginId=服务器 id，
+/// 使 <see cref="ToolSearchScorer"/> 零改动复用（分词/三面打分/排序/截断与宿主工具完全同规则）。
+/// 仅供 search_tools 出口评分，不注册进注册表、不经本包装执行（ExecuteAsync 显式拒绝）。
+/// </summary>
+internal sealed class ExternalToolCandidate(McpExternalToolInfo info) : IToolFunctionExtension
+{
+    public string Id => info.FullName;
+    public string Name => info.FullName;
+    public string PluginId => info.ServerId;
+    public string Description => info.Description;
+    public string ParametersJsonSchema => info.InputSchemaJson;
+
+    public Task<string> ExecuteAsync(string parameters) =>
+        throw new NotSupportedException("外部工具候选仅用于 search_tools 检索评分，须经 universal_tool 按全名调用");
 }
 
 /// <summary>

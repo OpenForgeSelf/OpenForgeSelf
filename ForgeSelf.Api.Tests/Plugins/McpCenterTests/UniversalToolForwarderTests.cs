@@ -95,8 +95,10 @@ public class UniversalToolForwarderTests
     }
 
     [Fact]
-    public async Task Forward_TargetToolFailure_PayloadPassedThroughVerbatimWithIsError()
+    public async Task Forward_TargetToolFailure_NormalizedEnvelopePreservesOriginalPayload()
     {
+        // v2.10.0（#103 AC1）：宿主工具失败负载在网关边界归一化为统一信封——
+        // 顶层 success/error/code/details 四键齐，原负载逐字段保全进 details.payload（不丢字段）。
         var reg = MakeRegistry(known: true);
         const string errorPayload = """{"success":false,"error":{"code":"EXECUTION_FAILED","message":"boom"}}""";
         reg.Setup(r => r.ExecuteAsync(It.Is<ToolExecution>(e => e.ToolName == "time"), It.IsAny<CancellationToken>()))
@@ -106,8 +108,17 @@ public class UniversalToolForwarderTests
 
         var result = await forwarder.ForwardAsync("""{"tool":"time","parameters":{}}""");
 
-        Assert.Equal(errorPayload, result.Text);
         Assert.True(result.IsError);
+        using var doc = JsonDocument.Parse(result.Text);
+        var root = doc.RootElement;
+        Assert.False(root.GetProperty("success").GetBoolean());
+        Assert.Equal("boom", root.GetProperty("error").GetString());
+        Assert.Equal("EXECUTION_FAILED", root.GetProperty("code").GetString()); // 负载内 error.code 透传为信封 code
+        var payload = root.GetProperty("details").GetProperty("payload");
+        Assert.Equal("boom", payload.GetProperty("error").GetProperty("message").GetString());
+        Assert.Equal("EXECUTION_FAILED", payload.GetProperty("error").GetProperty("code").GetString());
+        Assert.Equal("time", root.GetProperty("details").GetProperty("tool").GetString());
+        Assert.Equal("host-tool", root.GetProperty("details").GetProperty("origin").GetString());
     }
 
     [Fact]

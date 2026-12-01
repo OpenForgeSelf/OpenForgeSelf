@@ -70,7 +70,7 @@ public class McpCenterPlugin : IPlugin
             var forwarder = new UniversalToolForwarder(ctx, clientManager);
             // 传输层与协议协商已交由官方 MCP SDK 托管（见 McpGatewayServer：AddMcpServer + MapMcp，有状态会话）。
             // 此处只把业务转发器交给网关；自研 McpJsonRpcHandler 保留但不再参与网关链路（见其头注释）。
-            var server = new McpGatewayServer(config, forwarder, version);
+            var server = new McpGatewayServer(config, forwarder, version, clientManager);
             _server = server;
 
             // 网关配置运行时单例：供配置 API 查询/更新/热重启

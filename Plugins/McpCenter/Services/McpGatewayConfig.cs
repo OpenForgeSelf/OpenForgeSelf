@@ -50,6 +50,12 @@ public sealed class McpGatewayConfig
     /// <summary>外部 MCP 执行请求超时（毫秒，v2.5.2）：驱动三传输 tools/call、tools/list 等请求的取消预算与 HttpClient 超时。</summary>
     public int ExecutionTimeoutMs { get; set; } = DefaultExecutionTimeoutMs;
 
+    /// <summary>
+    /// 外部调用熔断配置（v2.10.0，面板 #104）：连续失败阈值 + 冷却秒数，按服务器维度生效。
+    /// 旧版 config.json 无 breaker 键 ⇒ 反序列化为 null，Load 时 Normalize 回默认（与 ExecutionTimeoutMs 容错风格一致）。
+    /// </summary>
+    public McpBreakerOptions? Breaker { get; set; }
+
     public string ListenUrl => $"http://{ListenHost}:{Port}";
 
     /// <summary>从插件数据根目录加载配置；文件缺失时写入默认值（幂等，可安全反复调用）。</summary>
@@ -90,6 +96,8 @@ public sealed class McpGatewayConfig
                         XTrace.Log.Warn("[McpCenter] config.json 的 executionTimeoutMs={0} 越界（合法 {1}~{2}ms），回落默认 {3}ms",
                             fromFile.ExecutionTimeoutMs, MinExecutionTimeoutMs, MaxExecutionTimeoutMs, DefaultExecutionTimeoutMs);
                     }
+                    // v2.10.0（面板 #104）：熔断配置——旧版无键（null）/越界值均 Normalize 回默认（不抛，容错风格一致）
+                    cfg.Breaker = McpBreakerOptions.Normalize(fromFile.Breaker);
                 }
             }
             else

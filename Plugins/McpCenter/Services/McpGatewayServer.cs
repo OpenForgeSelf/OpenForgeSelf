@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ForgeSelf.Abstractions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -27,16 +30,22 @@ public sealed class McpGatewayServer : IAsyncDisposable
     private readonly McpGatewayConfig _config;
     private readonly UniversalToolForwarder _forwarder;
     private readonly string _pluginVersion;
+    private readonly McpClientManager? _clientManager;
 
     private WebApplication? _app;
     private readonly object _sync = new();
     private bool _started;
 
-    public McpGatewayServer(McpGatewayConfig config, UniversalToolForwarder forwarder, string pluginVersion)
+    /// <summary>
+    /// v2.10.0（面板 #104）：可选注入外部客户端管理器，/health 附带各服务器熔断快照（breakers 数组）。
+    /// 未注入（既有测试/直接构造场景）时 /health 保持原形状，不出现 breakers 键。
+    /// </summary>
+    public McpGatewayServer(McpGatewayConfig config, UniversalToolForwarder forwarder, string pluginVersion, McpClientManager? clientManager = null)
     {
         _config = config;
         _forwarder = forwarder;
         _pluginVersion = pluginVersion;
+        _clientManager = clientManager;
     }
 
     public bool IsRunning => _started;
@@ -217,8 +226,33 @@ public sealed class McpGatewayServer : IAsyncDisposable
     private Task HandleHealthAsync(HttpContext context)
     {
         context.Response.ContentType = "application/json";
-        return context.Response.WriteAsync(
-            $"{{\"status\":\"ok\",\"version\":\"{_pluginVersion}\",\"tools\":1,\"listen\":\"{_config.ListenUrl}\"}}",
-            context.RequestAborted);
+        // v2.10.0（面板 #104）：注入了 clientManager 时附带各服务器熔断快照（AC4 状态端点可查熔断计数/状态）；
+        // 未注入（既有测试/直接构造）保持原形状，不出现 breakers 键。
+        if (_clientManager == null)
+        {
+            return context.Response.WriteAsync(
+                $"{{\"status\":\"ok\",\"version\":\"{_pluginVersion}\",\"tools\":1,\"listen\":\"{_config.ListenUrl}\"}}",
+                context.RequestAborted);
+        }
+
+        var payload = new Dictionary<string, object?>
+        {
+            ["status"] = "ok",
+            ["version"] = _pluginVersion,
+            ["tools"] = 1,
+            ["listen"] = _config.ListenUrl,
+            ["breakers"] = _clientManager.GetBreakerSnapshots()
+        };
+        // /health 既有形状为小写键（status/version/tools/listen），breakers 项沿用 camelCase；
+        // 派生自 ForgeJson.Default 保留非 ASCII Encoder（G2 守卫），仅加命名策略。
+        return context.Response.WriteAsync(JsonSerializer.Serialize(payload, HealthJson), context.RequestAborted);
     }
+
+    /// <summary>/health 载荷序列化：ForgeJson.Default（转义口径）+ camelCase（对齐 /health 既有小写键形状）
+    /// + 枚举出字符串（观测载荷可读，breaker.state="open"/"closed"/"halfOpen" 而非数字）。</summary>
+    private static readonly JsonSerializerOptions HealthJson = new(ForgeJson.Default)
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
+    };
 }

@@ -27,3 +27,4 @@ ADR（Architecture Decision Record）记录**影响多个任务或长期约束**
 | 编号 | 标题 | 状态 | 日期 |
 |------|------|------|------|
 | 0001 | AGENTS.md 收敛为五段契约 + check 门禁 + 基线对表 | Accepted | 2026-11-27 |
+| 0002 | Web build 修复：插件源码 vue 模块统一解析到宿主 node_modules | Proposed | 2026-11-30 |

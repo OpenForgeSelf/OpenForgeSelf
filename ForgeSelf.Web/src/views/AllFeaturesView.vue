@@ -448,7 +448,7 @@ const emptyIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
 }
 
 .filter-pill--active {
-  color: var(--el-bg-color-page);
+  color: var(--primary-contrast);
   background: var(--el-color-primary);
   border-color: var(--el-color-primary);
 }
@@ -690,7 +690,7 @@ const emptyIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
 }
 
 .btn--primary {
-  color: var(--el-bg-color-page);
+  color: var(--primary-contrast);
   background: var(--el-color-primary);
   border: none;
 }

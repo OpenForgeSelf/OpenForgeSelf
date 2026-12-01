@@ -1,6 +1,7 @@
 import { mkdir, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { test, expect, type Page } from '../fixtures/e2e'
+import { test, expect } from '../fixtures/e2e'
+import type { Page } from '@playwright/test'
 
 /** 文案与 docs/feature-map 的菜单名、路由、「如何使用」一致。记忆没有用法文案。 */
 const reaches: { id: string; menu: string; route: string; text: string | null }[] = [

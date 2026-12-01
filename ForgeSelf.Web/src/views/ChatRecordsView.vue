@@ -563,7 +563,7 @@ onUnmounted(() => {
 
 .search-btn {
   background: var(--el-color-primary);
-  color: var(--el-bg-color-page);
+  color: var(--primary-contrast);
 }
 
 .search-btn:hover {

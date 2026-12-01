@@ -44,6 +44,7 @@
     { "name": "--overlay-opacity", "reason": "运行时注入参数（App.vue watch 写入 body）：非设计 token" },
     { "name": "--gold-400", "reason": "品牌金色阶梯值：EP primary 阶梯外装饰色" },
     { "name": "--cinnabar-400", "reason": "朱砂品牌阶梯值（同上）" },
+    { "name": "--primary-contrast", "reason": "主色实底对比文字色：EP 无 primary 对比文字档（--el-color-white 恒白不随主题反色，暗色主色 #F59E0B 上白字对比不达标）；定义于 themes/workshop-forge.css 亮/暗两段，修复背景图模式下借 --el-bg-color-page 当文字色导致的透明 bug（2026-11-30 用户拍板）" },
     { "name": "--bubble-shadow", "reason": "气泡阴影：聊天消息气泡私有面" },
     { "name": "--content-bg", "reason": "内容区底面引用（1 处零散）" },
     { "name": "--topnav-bg", "reason": "顶栏底面引用（1 处零散）" }

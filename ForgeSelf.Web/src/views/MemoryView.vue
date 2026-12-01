@@ -1023,7 +1023,7 @@ const brainIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
 .btn-primary {
   background: var(--el-color-primary);
   border-color: var(--el-color-primary);
-  color: var(--el-bg-color-page);
+  color: var(--primary-contrast);
   font-weight: 500;
 }
 

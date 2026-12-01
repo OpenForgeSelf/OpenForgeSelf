@@ -796,7 +796,7 @@ function formatDate(dateStr: string): string {
 
 .btn-primary {
   background: var(--el-color-primary);
-  color: var(--el-bg-color-page);
+  color: var(--primary-contrast);
 }
 
 .btn-primary:hover {
@@ -944,7 +944,7 @@ function formatDate(dateStr: string): string {
   height: 24px;
   border-radius: var(--el-border-radius-small);
   background: var(--el-color-primary);
-  color: var(--el-bg-color-page);
+  color: var(--primary-contrast);
   font-size: 12px;
   font-weight: 700;
   display: flex;

@@ -150,6 +150,36 @@ DLL 字符串是 UTF-16LE（strings/grep 漏检）。这两件事历史上反复
 顺带一条同源教训：**pwsh 重定向到文件是块缓冲**，日志"停在几十行"不代表进程停了（本次就是这样误判过一次），
 判进度要同时看 `size/mtime` 是否在长与 `==> <段名>` 标记。
 
+## build-frontend 缓存判据与强制重建 + 子脚本成败判据（2026-12-02 收口）
+
+**[skip] 判据只看版本号，不看源码**（`build-frontend.ps1` `Test-BuildUpToDate`）：
+构建产物存在（宿主 `ForgeSelf.Api/wwwroot/index.html`；插件 `Plugins/<X>/web/dist/index.js`）
+**且** `artifacts/frontend-build-versions.json` 记录的版本 == 该目标 package.json 的 version → 跳过。
+2026-12-01 实证：Vault UI 已并入 main 但 ForgeSelf.Web/package.json 版本未 bump → 复用 11-27 旧构建，
+包内 wwwroot 缺 Vault UI，整包作废。**改码必须同步 bump 版本，否则改动被静默吞掉。**
+
+强制重建（不跳过）四法，按场景选：
+
+| 方法 | 粒度 | 用法 |
+|---|---|---|
+| ① bump 版本（设计内正路） | 单目标 | 宿主：`ForgeSelf.Web/package.json` version 与 `ForgeSelf.Api.csproj` VersionPrefix **手动同步改**；插件：`Plugins/<X>/web/package.json` 与 `plugin.json` 版本纪律同步 bump |
+| ② 删整个 manifest | 全部目标 | 删 `artifacts/frontend-build-versions.json` → manifest 缺失按无记录处理，全量重建（12-01 R2 实证） |
+| ③ 删 manifest 单条 | 单目标 | 手编 JSON 删该目标对应 key 条目 |
+| ④ 删该目标构建产物 | 单目标 | 删 `ForgeSelf.Api/wwwroot/index.html`（宿主）或 `Plugins/<X>/web/dist/index.js`（插件）→ 产物存在性检查即失败 |
+
+注意：`build-frontend.ps1` **没有 `-Force` 参数**；`-SkipFrontend` 是反方向（release-local 层整段跳过构建）。
+
+**子脚本成败判据 = `if (-not $?)`，禁用 `$LASTEXITCODE`**（2026-12-02 修复，
+Pilot: 2026-12-02-release-local-lastexit）：release-local.ps1 曾六处用 `$LASTEXITCODE` 判子脚本成败——
+该变量由**原生命令惰性创建**，build-frontend 全 [skip]（纯 PS 早退、无原生命令）时从未创建，
+StrictMode 下引用即抛「无法处理参数 '$LASTEXITCODE'，因为未设置该变量」（12-01 R1 打包零产物实证）；
+且子脚本 throw 不更新它，陈旧值可假绿放行半成品。已全部改为 `if (-not $?)`（恒已定义，
+覆盖 exit N≠0 / 子脚本 throw / 原生非零退出三类失败）。
+
+**遗留独立隐患（未修，待批）**：`publish-host.ps1` 对 Tray 直接 `dotnet publish -r win-x64`，
+依赖增量还原缓存里的 rid assets（12-01 R3 NETSDK1047 实证）；本机 obj 已补齐故未再炸，
+干净环境首次发布仍会炸。修法（待用户批准）：发布 Tray 前补 `dotnet restore -r win-x64`。
+
 ## 发布批与在途批的打包协调（2026-10-31 输入12 用户拍板立项，PILOT-077 实证）
 
 **问题**：并行会话下，发布批打包的是**工作树快照**——在途批（闸门2 未过、未提交）的改动会被一并打进 zip（2.4.22 实证：打入了 PILOT-077 全部工作树改动）。若该批闸门2 被拒收，已发包即带病，且包不可撤回。

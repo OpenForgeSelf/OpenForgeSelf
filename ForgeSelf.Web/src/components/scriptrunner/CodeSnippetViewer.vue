@@ -13,22 +13,28 @@
         </div>
       </div>
       <div class="viewer-actions">
-        <button class="action-btn favorite-btn" :class="{ active: snippet?.isFavorite }" @click="onToggleFavorite">
+        <el-button
+          text
+          size="small"
+          class="action-btn favorite-btn"
+          :class="{ active: snippet?.isFavorite }"
+          @click="onToggleFavorite"
+        >
           <i :class="snippet?.isFavorite ? 'fa-solid fa-star' : 'fa-regular fa-star'" />
           {{ snippet?.isFavorite ? '已收藏' : '收藏' }}
-        </button>
-        <button class="action-btn copy-btn" @click="copyCode">
+        </el-button>
+        <el-button text size="small" class="action-btn copy-btn" @click="copyCode">
           <i class="fa-solid fa-copy" />
           {{ copied ? '已复制' : '复制代码' }}
-        </button>
-        <button class="action-btn edit-btn" @click="$emit('edit')">
+        </el-button>
+        <el-button text size="small" class="action-btn edit-btn" @click="$emit('edit')">
           <i class="fa-solid fa-pen" />
           编辑
-        </button>
-        <button class="action-btn delete-btn" @click="onDelete">
+        </el-button>
+        <el-button type="danger" class="action-btn delete-btn" @click="onDelete">
           <i class="fa-solid fa-trash" />
           删除
-        </button>
+        </el-button>
       </div>
     </div>
 

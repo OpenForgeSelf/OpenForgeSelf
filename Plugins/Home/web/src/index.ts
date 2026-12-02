@@ -15,6 +15,7 @@
 import { createApp, h } from 'vue'
 import './styles/tailwind.css'
 import HomeView from './HomeView.vue'
+import 'element-plus/es/components/button/style/css'
 
 export { HomeView }
 export default HomeView

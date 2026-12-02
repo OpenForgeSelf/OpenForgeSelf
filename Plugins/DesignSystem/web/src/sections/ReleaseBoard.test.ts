@@ -23,6 +23,8 @@ const apiMock = vi.hoisted(() => ({
 }))
 
 vi.mock('../api', () => ({ api: apiMock }))
+// 本用例只断言提示文案；按钮换 EP 组件后，测试环境（无 Provider）下 ElButton 的渲染需要 stub 掉
+vi.mock('element-plus', () => ({ ElButton: { name: 'ElButton', template: '<button><slot /></button>' } }))
 
 import ReleaseBoard from './ReleaseBoard.vue'
 import { currentProject, meta } from '../state'

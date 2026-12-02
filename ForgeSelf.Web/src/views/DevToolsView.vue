@@ -89,7 +89,7 @@ onMounted(async () => {
   <div class="dev-tools-view">
     <PageHead eyebrow="Dev Tools · 开发者工具" title="工具箱 · 快捷入口">
       <template #actions>
-        <button class="btn-ghost" @click="handleExpandAll">
+        <el-button text class="btn-ghost" @click="handleExpandAll">
           <svg
             width="13"
             height="13"
@@ -103,8 +103,8 @@ onMounted(async () => {
             <polyline points="7 13 12 18 17 13" /><polyline points="7 6 12 11 17 6" />
           </svg>
           全部展开
-        </button>
-        <button class="btn-ghost" @click="handleCollapseAll">
+        </el-button>
+        <el-button text class="btn-ghost" @click="handleCollapseAll">
           <svg
             width="13"
             height="13"
@@ -118,7 +118,7 @@ onMounted(async () => {
             <polyline points="17 11 12 6 7 11" /><polyline points="17 18 12 13 7 18" />
           </svg>
           全部收起
-        </button>
+        </el-button>
       </template>
     </PageHead>
 
@@ -138,7 +138,13 @@ onMounted(async () => {
         <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
       </svg>
       <span>{{ loadError }}</span>
-      <button class="error-close" aria-label="关闭" @click="loadError = ''">
+      <el-button
+        text
+        circle
+        class="error-close"
+        aria-label="关闭"
+        @click="loadError = ''"
+      >
         <svg
           width="14"
           height="14"
@@ -151,20 +157,21 @@ onMounted(async () => {
         >
           <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
         </svg>
-      </button>
+      </el-button>
     </div>
 
     <!-- Tab navigation -->
     <nav class="tabs-nav" aria-label="工具分类">
-      <button
+      <el-button
         v-for="(label, key) in tabLabels"
         :key="key"
+        text
         class="tab-btn"
         :class="{ active: activeTab === key }"
         @click="handleTabChange(key as 'all' | 'dev' | 'utils' | 'qa' | 'data')"
       >
         {{ label }}
-      </button>
+      </el-button>
     </nav>
 
     <!-- Tool cards grid -->

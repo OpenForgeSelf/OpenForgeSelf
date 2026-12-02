@@ -201,9 +201,9 @@ onMounted(load)
       </article>
     </div>
 
-    <button type="button" :disabled="loading" @click="load">
+    <el-button size="small" :disabled="loading" @click="load">
       {{ loading ? '刷新中…' : '刷新' }}
-    </button>
+    </el-button>
   </section>
 </template>
 

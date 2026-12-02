@@ -195,17 +195,18 @@ onMounted(() => {
 
     <div class="sidebar-footer">
       <div v-if="!isCollapsed" class="theme-switcher" role="group" aria-label="主题模式">
-        <button
+        <el-button
           v-for="theme in themeModes"
           :key="theme.value"
-          type="button"
+          size="small"
+          
           class="theme-btn"
           :class="{ active: themeStore.resolvedTheme === theme.value }"
           :title="theme.label"
           @click="setThemeMode(theme.value)"
         >
           {{ theme.shortLabel }}
-        </button>
+        </el-button>
       </div>
 
       <span v-if="pluginStore.isLoading" class="sidebar-status">加载中...</span>

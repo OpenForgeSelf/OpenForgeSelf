@@ -19,6 +19,7 @@ import { ApiError } from '../http'
 import { currentProject, loadProjects, setTheme, themeCode, themes, unauthorized } from '../state'
 import { isColorTheme, valueSummary } from '../design/derive'
 import PanelState from '../components/PanelState.vue'
+import { ElButton } from 'element-plus'
 
 /** 基线固定 light：后端 `SemanticResolver.IsDark` 也是以 light/compact 为亮方向锚点的 */
 const BASE_THEME = 'light'
@@ -250,7 +251,7 @@ watch([() => currentProject.value?.id, () => themes.value.length], () => {
           <strong class="ds-num">{{ sharedCount ?? '…' }}</strong> 条（所有主题共用的底）
         </span>
         <span class="ds-micro">
-          <button class="ds-link" type="button" :disabled="countsBusy" @click="loadCounts">{{ countsBusy ? '计数中…' : '重新计数' }}</button>
+          <el-button text class="ds-link"  :disabled="countsBusy" @click="loadCounts">{{ countsBusy ? '计数中…' : '重新计数' }}</el-button>
           · 当前预览主题 <strong>{{ themeCode }}</strong>
         </span>
       </div>
@@ -283,10 +284,10 @@ watch([() => currentProject.value?.id, () => themes.value.length], () => {
                 <td class="ds-num">{{ t.baseThemeId === 0 ? '0（共享层）' : t.baseThemeId }}</td>
                 <td class="ds-small">{{ overrideOf(t) }}</td>
                 <td class="tl__ops">
-                  <button class="ds-mini" type="button" :disabled="t.code === themeCode" @click="preview(t)">
+                  <el-button size="small" class="ds-mini"  :disabled="t.code === themeCode" @click="preview(t)">
                     {{ t.code === themeCode ? '预览中' : '切预览' }}
-                  </button>
-                  <button class="ds-mini" type="button" :disabled="diffBusy || t.code === BASE_THEME" @click="compare(t.code)">比对</button>
+                  </el-button>
+                  <el-button size="small" class="ds-mini"  :disabled="diffBusy || t.code === BASE_THEME" @click="compare(t.code)">比对</el-button>
                 </td>
               </tr>
             </tbody>
@@ -311,10 +312,10 @@ watch([() => currentProject.value?.id, () => themes.value.length], () => {
                 <td class="ds-small">{{ t.isDefault ? '是' : '' }}</td>
                 <td class="ds-small">{{ overrideOf(t) }}</td>
                 <td class="tl__ops">
-                  <button class="ds-mini" type="button" :disabled="t.code === themeCode" @click="preview(t)">
+                  <el-button size="small" class="ds-mini"  :disabled="t.code === themeCode" @click="preview(t)">
                     {{ t.code === themeCode ? '预览中' : '切预览' }}
-                  </button>
-                  <button class="ds-mini" type="button" :disabled="diffBusy || t.code === BASE_THEME" @click="compare(t.code)">比对</button>
+                  </el-button>
+                  <el-button size="small" class="ds-mini"  :disabled="diffBusy || t.code === BASE_THEME" @click="compare(t.code)">比对</el-button>
                 </td>
               </tr>
             </tbody>
@@ -343,7 +344,7 @@ watch([() => currentProject.value?.id, () => themes.value.length], () => {
             <input v-model="tDefault" type="checkbox" />
             <span>设为默认主题（后端会把其它主题的 isDefault 清掉）</span>
           </label>
-          <button class="ds-btn" type="submit" :disabled="!canAdd">{{ adding ? '写入中…' : '新建主题（POST themes）' }}</button>
+          <el-button class="ds-btn"  :disabled="!canAdd">{{ adding ? '写入中…' : '新建主题（POST themes）' }}</el-button>
           <p v-if="themeHint" class="tl__hint">{{ themeHint }}</p>
           <p v-if="themeError" class="tl__error" role="alert">后端原文：{{ themeError }}</p>
           <p class="ds-micro tl__note">
@@ -366,7 +367,7 @@ watch([() => currentProject.value?.id, () => themes.value.length], () => {
               <option v-for="t in diffCandidates" :key="t.code" :value="t.code">{{ t.code }}（{{ t.modeKind }}）</option>
             </select>
           </label>
-          <button class="ds-btn" type="button" :disabled="!diffTarget || diffBusy" @click="runDiff">{{ diffBusy ? '比对中…' : '逐项比对' }}</button>
+          <el-button class="ds-btn"  :disabled="!diffTarget || diffBusy" @click="runDiff">{{ diffBusy ? '比对中…' : '逐项比对' }}</el-button>
         </div>
         <p class="ds-micro tl__note">比的是两次 tokens/effective 的解析结果（共享层 + 覆盖层、别名已解），不是原始行里的 value 字段。</p>
         <p v-if="diffError" class="tl__error" role="alert">后端原文：{{ diffError }}</p>

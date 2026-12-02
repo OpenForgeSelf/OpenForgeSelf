@@ -28,10 +28,40 @@ onMounted(async () => {
           fill="none"
           aria-hidden="true"
         >
-          <rect x="3" y="14" width="22" height="8" rx="2" fill="var(--el-color-primary)" opacity="0.9" />
-          <rect x="6" y="8" width="16" height="8" rx="2" fill="var(--el-color-primary)" opacity="0.7" />
-          <rect x="9" y="3" width="10" height="7" rx="2" fill="var(--el-color-primary)" />
-          <rect x="12" y="22" width="4" height="3" rx="1" fill="var(--el-text-color-placeholder)" />
+          <rect
+            x="3"
+            y="14"
+            width="22"
+            height="8"
+            rx="2"
+            fill="var(--el-color-primary)"
+            opacity="0.9"
+          />
+          <rect
+            x="6"
+            y="8"
+            width="16"
+            height="8"
+            rx="2"
+            fill="var(--el-color-primary)"
+            opacity="0.7"
+          />
+          <rect
+            x="9"
+            y="3"
+            width="10"
+            height="7"
+            rx="2"
+            fill="var(--el-color-primary)"
+          />
+          <rect
+            x="12"
+            y="22"
+            width="4"
+            height="3"
+            rx="1"
+            fill="var(--el-text-color-placeholder)"
+          />
         </svg>
 
         <div class="text-center">

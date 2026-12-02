@@ -180,9 +180,9 @@ onMounted(() => {
               <span v-if="multiline">m</span>
               <span v-if="singleline">s</span>
             </span>
-            <button class="copy-btn" title="复制正则" @click="copyToClipboard(pattern)">
+            <el-button size="small" class="copy-btn" title="复制正则" @click="copyToClipboard(pattern)">
               <i class="fa-regular fa-copy" />
-            </button>
+            </el-button>
           </div>
 
           <div class="flags-row">
@@ -206,30 +206,33 @@ onMounted(() => {
         </div>
 
         <div class="tabs-row">
-          <button
+          <el-button
+            text
             class="tab-btn"
             :class="{ active: activeTab === 'match' }"
             @click="activeTab = 'match'"
           >
             <i class="fa-solid fa-magnifying-glass" />
             匹配测试
-          </button>
-          <button
+          </el-button>
+          <el-button
+            text
             class="tab-btn"
             :class="{ active: activeTab === 'replace' }"
             @click="activeTab = 'replace'"
           >
             <i class="fa-solid fa-right-left" />
             替换
-          </button>
-          <button
+          </el-button>
+          <el-button
+            text
             class="tab-btn"
             :class="{ active: activeTab === 'split' }"
             @click="activeTab = 'split'"
           >
             <i class="fa-solid fa-scissors" />
             分割
-          </button>
+          </el-button>
         </div>
 
         <div v-if="activeTab === 'match'" class="content-area">
@@ -322,10 +325,10 @@ onMounted(() => {
               <span v-if="replaceResult?.error" class="error-text">
                 {{ replaceResult.error }}
               </span>
-              <button v-if="replaceResult?.result" class="copy-btn-sm" @click="copyToClipboard(replaceResult.result)">
+              <el-button v-if="replaceResult?.result" size="small" class="copy-btn-sm" @click="copyToClipboard(replaceResult.result)">
                 <i class="fa-regular fa-copy" />
                 复制
-              </button>
+              </el-button>
             </div>
             <textarea
               :value="replaceResult?.result || ''"
@@ -375,9 +378,9 @@ onMounted(() => {
       <div v-if="showPatterns" class="patterns-sidebar">
         <div class="sidebar-header">
           <span class="sidebar-title">常用正则</span>
-          <button class="toggle-btn" @click="showPatterns = false">
+          <el-button size="small" class="toggle-btn" @click="showPatterns = false">
             <i class="fa-solid fa-chevron-right" />
-          </button>
+          </el-button>
         </div>
 
         <div class="category-filter">
@@ -401,10 +404,16 @@ onMounted(() => {
         </div>
       </div>
 
-      <button v-if="!showPatterns" class="patterns-toggle-btn" @click="showPatterns = true">
+      <el-button
+        v-if="!showPatterns"
+        text
+        size="small"
+        class="patterns-toggle-btn"
+        @click="showPatterns = true"
+      >
         <i class="fa-solid fa-chevron-left" />
         模板
-      </button>
+      </el-button>
     </div>
   </div>
 </template>

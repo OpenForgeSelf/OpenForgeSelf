@@ -11,6 +11,7 @@
  * 入口项、面板内容、选中动作全部由宿主经 `items` / `panels` 注入。
  */
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { ElButton } from 'element-plus'
 
 const props = defineProps({
   /** 入口项：{ key, icon, label, count?, active?, detail? } */
@@ -121,21 +122,18 @@ watch(openKey, (v) => {
         class="aiw-ctxitem"
         :class="{ 'is-open': openKey === it.key }"
       >
-        <button
-          type="button"
-          class="aiw-ctxbtn"
+        <el-button text class="aiw-ctxbtn"
           :class="{ 'is-active': it.active }"
           :aria-pressed="it.active ? 'true' : 'false'"
           :aria-expanded="openKey === it.key ? 'true' : 'false'"
           :aria-haspopup="true"
           :title="it.detail ? `${it.label}：${it.detail}` : it.label"
           @mousedown.prevent
-          @click="toggle(it.key)"
-        >
+          @click="toggle(it.key)">
           <span class="aiw-ctxbtn__ico" aria-hidden="true">{{ it.icon }}</span>
           <span class="aiw-sr-only">{{ it.label }}</span>
           <span v-if="it.count" class="aiw-ctxbtn__n">{{ it.count > 99 ? '99+' : it.count }}</span>
-        </button>
+        </el-button>
         <span v-if="openKey === it.key" class="aiw-ctxpop" :class="{ 'is-up': flipUp }">
           <div class="aiw-ctxmenu">
             <div class="aiw-ctxmenu__t">{{ panels[it.key]?.title || it.label }}</div>
@@ -176,21 +174,18 @@ watch(openKey, (v) => {
 
       <!-- 权限胶囊：三档单选 -->
       <span v-if="access" class="aiw-ctxitem aiw-ctxitem--access" :class="{ 'is-open': openKey === 'access' }">
-        <button
-          type="button"
-          class="aiw-accessbtn"
+        <el-button text class="aiw-accessbtn"
           :class="`aiw-accessbtn--${access.value}`"
           :title="`权限：${accessLabel}`"
           aria-haspopup="true"
           :aria-expanded="openKey === 'access' ? 'true' : 'false'"
           @mousedown.prevent
-          @click="toggle('access')"
-        >
+          @click="toggle('access')">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 2 4 5.3v6c0 4.6 3.3 9 8 10.7 4.7-1.7 8-6.1 8-10.7v-6L12 2Zm0 2.2 6 2.5v4.6c0 3.5-2.4 6.9-6 8.3-3.6-1.4-6-4.8-6-8.3V6.7l6-2.5Z" fill="currentColor" />
           </svg>
           <span>{{ accessLabel }}</span>
-        </button>
+        </el-button>
         <span v-if="openKey === 'access'" class="aiw-ctxpop aiw-ctxpop--right" :class="{ 'is-up': flipUp }">
           <div class="aiw-ctxmenu">
             <div class="aiw-ctxmenu__t">权限模式</div>

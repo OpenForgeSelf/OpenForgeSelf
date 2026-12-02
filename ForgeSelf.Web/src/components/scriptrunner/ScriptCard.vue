@@ -93,14 +93,16 @@ function handleKeydown(event: KeyboardEvent): void {
           {{ languageLabel }}
         </span>
       </div>
-      <button
+      <el-button
+        text
+        circle
         class="favorite-btn"
         :class="{ active: script.isFavorite }"
         :aria-label="script.isFavorite ? '取消收藏' : '收藏'"
         @click="handleFavoriteClick"
       >
         {{ script.isFavorite ? '⭐' : '☆' }}
-      </button>
+      </el-button>
     </div>
 
     <div class="card-body">
@@ -116,28 +118,30 @@ function handleKeydown(event: KeyboardEvent): void {
         </span>
       </div>
       <div class="card-actions">
-        <button
+        <el-button
+          type="primary"
           class="action-btn execute-btn"
           aria-label="执行脚本"
           @click="handleExecuteClick"
         >
           ▶
-        </button>
+        </el-button>
         <div class="more-actions">
-          <button
+          <el-button
             class="action-btn"
             aria-label="编辑脚本"
             @click="handleEditClick"
           >
             ✏️
-          </button>
-          <button
+          </el-button>
+          <el-button
+            type="danger"
             class="action-btn delete-btn"
             aria-label="删除脚本"
             @click="handleDeleteClick"
           >
             🗑️
-          </button>
+          </el-button>
         </div>
       </div>
     </div>

@@ -11,6 +11,7 @@
  * （absolute 定位，不占内容区高度）；浮层内列表可整体收起/展开。
  */
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { ElButton } from 'element-plus'
 
 const props = defineProps({
   /** 未完成条数（宿主算好） */
@@ -56,37 +57,31 @@ onBeforeUnmount(() => {
 
 <template>
   <span v-if="has" ref="rootEl" class="aiw-todoentry">
-    <button
-      type="button"
-      class="aiw-todoentry__btn"
+    <el-button text class="aiw-todoentry__btn"
       :class="{ 'is-on': open }"
       :aria-expanded="open ? 'true' : 'false'"
       aria-haspopup="true"
       :title="`待办 ${todos.length} 项，${openCount} 项未完成`"
       @mousedown.prevent
-      @click="togglePanel"
-    >
+      @click="togglePanel">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M9.5 16.5 5 12l1.4-1.4 3.1 3.1 8.1-8.1L19 7l-9.5 9.5Z" fill="currentColor" />
       </svg>
       <span>待办</span>
       <span v-if="openCount" class="aiw-todoentry__n">{{ openCount > 99 ? '99+' : openCount }}</span>
-    </button>
+    </el-button>
     <span v-if="open" class="aiw-todoentry__pop">
       <div class="aiw-todopanel">
-        <button
-          type="button"
-          class="aiw-todopanel__head"
+        <el-button text class="aiw-todopanel__head"
           :aria-expanded="listCollapsed ? 'false' : 'true'"
           @mousedown.prevent
-          @click="toggleList"
-        >
+          @click="toggleList">
           <span class="aiw-todopanel__title">待办 {{ todos.length }} 项 · {{ openCount }} 未完成</span>
           <span v-if="progress > 0" class="aiw-todopanel__pct">{{ Math.round(progress * 100) }}%</span>
           <svg class="aiw-todopanel__chev" :class="{ 'is-open': !listCollapsed }" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z" fill="currentColor" />
           </svg>
-        </button>
+        </el-button>
         <ul v-show="!listCollapsed" class="aiw-todopanel__list">
           <li v-for="(t, i) in todos" :key="t.id || i" :class="{ 'is-done': t.done }">
             <span class="aiw-todopanel__dot" aria-hidden="true"></span>

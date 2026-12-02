@@ -54,11 +54,15 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
-      // 仅测试期生效的三个裸模块名 → 宿主同一份实例（避免插件再装一份、避免 Vue 双实例）。
+      // 仅测试期生效的四个裸模块名 → 宿主同一份实例（避免插件再装一份、避免 Vue 双实例）。
       // 注意：Vite 的字符串 alias 按「整体相等或后接 /」匹配，'vue' 不会误吃 'vue-router'。
       vue: `${hostModules}/vue`,
       '@vue/test-utils': `${hostModules}/@vue/test-utils`,
       '@element-plus/icons-vue': `${hostModules}/@element-plus/icons-vue`,
+      // element-plus 必须一并指向宿主：插件组件改为 el-button 后，若从插件自己的 node_modules
+      // 解析 element-plus，它作为外部化依赖会用插件那份 Vue（版本可能不同）渲染插槽，
+      // 与宿主的 Vue 组成双实例，组件树渲染即抛 "Cannot read properties of null (reading 'ce')"。
+      'element-plus': `${hostModules}/element-plus`,
     }
   },
   server: {

@@ -36,15 +36,15 @@ onMounted(async () => {
     <header class="cost-scope__head">
       <h2>成本观测 <span v-if="version" class="cs-version">v{{ version }}</span></h2>
       <nav class="cost-scope__tabs">
-        <button
+        <el-button
           v-for="t in tabs"
           :key="t.key"
+          text
           :class="{ 'is-active': active === t.key }"
-          type="button"
           @click="active = t.key"
         >
           {{ t.label }}
-        </button>
+        </el-button>
       </nav>
     </header>
 

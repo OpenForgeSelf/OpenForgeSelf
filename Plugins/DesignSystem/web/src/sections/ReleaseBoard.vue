@@ -15,6 +15,7 @@ import { ApiError } from '../http'
 import { currentProject, supports, themeCode, themes, unauthorized } from '../state'
 import { nextVersion } from '../design/derive'
 import PanelState from '../components/PanelState.vue'
+import { ElButton } from 'element-plus'
 
 type BumpKind = 'major' | 'minor' | 'patch'
 
@@ -222,7 +223,7 @@ onMounted(() => {
         <p v-if="createPlain" class="rb__plain">{{ createPlain }}</p>
         <p v-if="createHint" class="rb__hint">{{ createHint }}</p>
         <div class="rb__create-ops">
-          <button class="rb__btn rb__btn--primary" :disabled="creating" @click="create">{{ creating ? '发布中…' : '创建不可变快照' }}</button>
+          <el-button type="primary" class="rb__btn rb__btn--primary" :disabled="creating" @click="create">{{ creating ? '发布中…' : '创建不可变快照' }}</el-button>
           <span class="ds-micro rb__tip">门禁：审计面板存在未通过的 critical 项时后端返回 409，禁止发布。</span>
         </div>
       </div>
@@ -273,7 +274,7 @@ onMounted(() => {
               <option v-for="o in releaseOptions" :key="o.id" :value="o.id">{{ o.label }}</option>
             </select>
           </label>
-          <button class="rb__btn" :disabled="diffing" @click="runDiff">{{ diffing ? '比对中…' : '对比' }}</button>
+          <el-button class="rb__btn" :disabled="diffing" @click="runDiff">{{ diffing ? '比对中…' : '对比' }}</el-button>
         </div>
         <p v-if="diffErr" class="rb__err" role="alert">{{ diffErr }}</p>
 

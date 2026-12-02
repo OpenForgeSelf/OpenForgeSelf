@@ -250,7 +250,13 @@ onMounted(async () => {
     <el-skeleton v-if="loading && !config" :rows="4" animated />
 
     <!-- 错误提示 -->
-    <el-alert v-if="error && !loading" :title="error" type="error" show-icon :closable="false" />
+    <el-alert
+      v-if="error && !loading"
+      :title="error"
+      type="error"
+      show-icon
+      :closable="false"
+    />
 
     <!-- 认证失败提示 -->
     <el-alert
@@ -258,7 +264,8 @@ onMounted(async () => {
       title="API 密钥验证失败，部分信息可能不可用。请检查密钥是否正确。"
       type="warning"
       show-icon
-      :closable="false">
+      :closable="false"
+    >
       <template #footer>
         <el-button size="small" type="warning" @click="showManualKeyInput">重新填写密钥</el-button>
       </template>
@@ -279,7 +286,8 @@ onMounted(async () => {
                   text
                   type="primary"
                   :disabled="saving || restarting"
-                  @click="startEdit">
+                  @click="startEdit"
+                >
                   编辑
                 </el-button>
               </template>
@@ -290,7 +298,8 @@ onMounted(async () => {
                   type="success"
                   :loading="saving"
                   :disabled="saving || restarting"
-                  @click="savePort">
+                  @click="savePort"
+                >
                   保存
                 </el-button>
                 <el-button size="small" :disabled="saving || restarting" @click="cancelEdit">
@@ -306,7 +315,8 @@ onMounted(async () => {
             style="
               background-color: var(--el-color-success);
               box-shadow: 0 0 0 4px var(--el-color-success-light-9);
-            " />
+            "
+          />
           <div class="flex-1">
             <span class="text-sm font-semibold" style="color: var(--el-color-success)">运行中</span>
             <div class="flex items-center gap-2 mt-1">
@@ -326,7 +336,8 @@ onMounted(async () => {
                   :min="1024"
                   :max="65535"
                   placeholder="端口号"
-                  @keyup.enter="savePort">
+                  @keyup.enter="savePort"
+                >
                   <template #prepend>http://localhost:</template>
                   <template #append>/v1</template>
                 </el-input>
@@ -340,7 +351,8 @@ onMounted(async () => {
             :percentage="restartProgress"
             :stroke-width="6"
             :show-text="false"
-            status="active" />
+            status="active"
+          />
           <p class="text-xs text-gray-600 mt-2">服务正在重启，请稍候...</p>
         </div>
       </el-card>
@@ -360,7 +372,8 @@ onMounted(async () => {
                   type="primary"
                   :icon="Refresh"
                   :loading="loading"
-                  @click="regenerateKey">
+                  @click="regenerateKey"
+                >
                   重新生成
                 </el-button>
               </template>
@@ -376,7 +389,8 @@ onMounted(async () => {
             type="text"
             placeholder="请输入 API 密钥"
             class="font-mono mb-3"
-            show-password />
+            show-password
+          />
           <div class="flex gap-2">
             <el-button type="primary" :loading="loading" @click="submitManualKey">
               保存密钥
@@ -390,7 +404,8 @@ onMounted(async () => {
           <el-input
             :model-value="config?.apiKeyPlain || config?.apiKeyMasked || '—'"
             readonly
-            class="font-mono" />
+            class="font-mono"
+          />
         </template>
       </el-card>
 

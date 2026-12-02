@@ -17,6 +17,7 @@ import { api, type Guideline, type GuidelinePatch } from '../api'
 import { ApiError } from '../http'
 import { currentProject, meta, supports, unauthorized, type LoadState } from '../state'
 import PanelState from '../components/PanelState.vue'
+import { ElButton } from 'element-plus'
 
 interface DraftRule {
   id: string
@@ -294,12 +295,12 @@ watch(showArchived, () => void load())
           <input v-model="showArchived" type="checkbox" data-show-archived />
           <span>显示已归档</span>
         </label>
-        <button class="gl__btn" type="button" data-new-guideline :disabled="!ready || busy" @click="startCreate">
+        <el-button class="gl__btn"  data-new-guideline :disabled="!ready || busy" @click="startCreate">
           新建规范
-        </button>
-        <button class="gl__btn" type="button" data-regenerate :disabled="!ready || busy" @click="pending = pending?.kind === 'generate' ? null : { kind: 'generate' }">
+        </el-button>
+        <el-button class="gl__btn"  data-regenerate :disabled="!ready || busy" @click="pending = pending?.kind === 'generate' ? null : { kind: 'generate' }">
           重新生成默认规范
-        </button>
+        </el-button>
       </div>
     </header>
 
@@ -309,8 +310,8 @@ watch(showArchived, () => void load())
         <input id="gl-new-code" v-model="newCode" class="ds-input ds-input--narrow" aria-label="规范标识" placeholder="layout-grid" @keyup.enter="confirmCreate" />
       </label>
       <div class="ds-row ds-gap-2">
-        <button class="gl__btn gl__btn--primary" type="button" data-confirm-create :disabled="busy" @click="confirmCreate">新建</button>
-        <button class="gl__btn" type="button" @click="pending = null">取消</button>
+        <el-button type="primary" class="gl__btn gl__btn--primary"  data-confirm-create :disabled="busy" @click="confirmCreate">新建</el-button>
+        <el-button class="gl__btn"  @click="pending = null">取消</el-button>
       </div>
       <span class="ds-micro">新建只在工作台里建草稿：点「保存规范」才会落库（此时不会覆盖任何已有规范）。</span>
     </div>
@@ -322,8 +323,8 @@ watch(showArchived, () => void load())
         <span>覆盖手改规范（不可逆地丢掉你的改动，建议先发布一版）</span>
       </label>
       <div class="ds-row ds-gap-2">
-        <button class="gl__btn gl__btn--primary" type="button" data-confirm-generate :disabled="busy" @click="doGenerate">确认重新生成</button>
-        <button class="gl__btn" type="button" @click="pending = null">取消</button>
+        <el-button type="primary" class="gl__btn gl__btn--primary"  data-confirm-generate :disabled="busy" @click="doGenerate">确认重新生成</el-button>
+        <el-button class="gl__btn"  @click="pending = null">取消</el-button>
       </div>
     </div>
 
@@ -405,9 +406,9 @@ watch(showArchived, () => void load())
               <option v-if="r.level && !levels.includes(r.level)" :value="r.level">{{ r.level }}</option>
             </select>
             <textarea v-model="r.text" class="ds-input gl__rule-text" rows="2" aria-label="规则文本" placeholder="例：卡片内边距只用 `space.5`，不自写像素" />
-            <button class="gl__mini" type="button" aria-label="删除这条规则" @click="removeRule(i)">删</button>
+            <el-button text size="small" class="gl__mini"  aria-label="删除这条规则" @click="removeRule(i)">删</el-button>
           </div>
-          <button class="gl__btn" type="button" data-add-rule @click="addRule">添加规则</button>
+          <el-button class="gl__btn"  data-add-rule @click="addRule">添加规则</el-button>
 
           <template v-if="selected">
             <h4 class="ds-h4">引用令牌（当前值）</h4>
@@ -424,30 +425,26 @@ watch(showArchived, () => void load())
           <p v-else class="ds-micro">新建的规范还没有引用令牌登记：界面编辑的是标题 / 摘要 / 正文 / 规则，引用登记由生成器与工具写入。</p>
 
           <div class="gl__foot">
-            <button class="gl__btn gl__btn--primary" type="button" data-save-guideline :disabled="busy || !draft.title.trim()" @click="save">
+            <el-button type="primary" class="gl__btn gl__btn--primary"  data-save-guideline :disabled="busy || !draft.title.trim()" @click="save">
               保存规范
-            </button>
-            <button v-if="dirty" class="gl__btn" type="button" @click="discard">放弃修改</button>
-            <button
-              v-if="selected && selected.status !== 'archived'"
+            </el-button>
+            <el-button v-if="dirty" class="gl__btn"  @click="discard">放弃修改</el-button>
+            <el-button v-if="selected && selected.status !== 'archived'"
               class="gl__btn"
-              type="button"
+              
               data-archive
               :disabled="busy"
-              @click="pending = pending?.kind === 'archive' ? null : { kind: 'archive', code: selected.code }"
-            >
+              @click="pending = pending?.kind === 'archive' ? null : { kind: 'archive', code: selected.code }">
               归档
-            </button>
-            <button
-              v-else-if="selected"
+            </el-button>
+            <el-button v-else-if="selected"
               class="gl__btn"
-              type="button"
+              
               data-restore
               :disabled="busy"
-              @click="pending = pending?.kind === 'restore' ? null : { kind: 'restore', code: selected.code }"
-            >
+              @click="pending = pending?.kind === 'restore' ? null : { kind: 'restore', code: selected.code }">
               恢复
-            </button>
+            </el-button>
             <span v-if="dirty" class="ds-micro" role="status">有未保存的改动</span>
           </div>
 
@@ -457,16 +454,14 @@ watch(showArchived, () => void load())
             </span>
             <span v-else>恢复 <b class="ds-mono">{{ pending.code }}</b> 为「采用」状态？</span>
             <div class="ds-row ds-gap-2">
-              <button
-                class="gl__btn gl__btn--primary"
-                type="button"
+              <el-button type="primary" class="gl__btn gl__btn--primary"
+                
                 :data-confirm="pending.kind"
                 :disabled="busy"
-                @click="pending.kind === 'archive' ? doArchive(pending.code!) : doRestore(pending.code!)"
-              >
+                @click="pending.kind === 'archive' ? doArchive(pending.code!) : doRestore(pending.code!)">
                 确认
-              </button>
-              <button class="gl__btn" type="button" @click="pending = null">取消</button>
+              </el-button>
+              <el-button class="gl__btn"  @click="pending = null">取消</el-button>
             </div>
           </div>
         </div>

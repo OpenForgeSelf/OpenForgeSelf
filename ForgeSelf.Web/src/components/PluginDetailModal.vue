@@ -132,9 +132,15 @@ watch(() => props.pluginId, () => {
     <template #header>
       <div class="modal-header">
         <AppLogo :size="26" />
-        <button class="close-btn" aria-label="关闭" @click="handleClose">
+        <el-button
+          text
+          circle
+          class="close-btn"
+          aria-label="关闭"
+          @click="handleClose"
+        >
           ×
-        </button>
+        </el-button>
       </div>
     </template>
 
@@ -225,7 +231,8 @@ watch(() => props.pluginId, () => {
       </div>
 
       <div class="modal-footer">
-        <button
+        <el-button
+          size="small"
           class="toggle-btn"
           :class="{ active: plugin.isEnabled, loading: isToggling }"
           :disabled="isToggling || plugin.state === PluginState.Error"
@@ -233,7 +240,7 @@ watch(() => props.pluginId, () => {
         >
           <span v-if="isToggling" class="btn-loading" />
           {{ isToggling ? '处理中...' : (plugin.isEnabled ? '禁用插件' : '启用插件') }}
-        </button>
+        </el-button>
       </div>
     </div>
 

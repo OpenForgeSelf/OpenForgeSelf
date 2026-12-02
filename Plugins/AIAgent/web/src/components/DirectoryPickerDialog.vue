@@ -14,16 +14,14 @@
   >
     <!-- 当前路径（面包屑可回跳任意层级） -->
     <div class="dpick__crumb">
-      <button
-        v-for="(seg, i) in crumbs"
+      <el-button text size="small" v-for="(seg, i) in crumbs"
         :key="i"
-        type="button"
+        
         class="dpick__crumb-item"
         :title="seg.path"
-        @click="goTo(seg.path)"
-      >
+        @click="goTo(seg.path)">
         {{ seg.label }}
-      </button>
+      </el-button>
       <span v-if="loading" class="dpick__loading">加载中…</span>
     </div>
 

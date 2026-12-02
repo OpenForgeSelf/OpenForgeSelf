@@ -112,9 +112,9 @@ function getStateColor(state: string): string {
             placeholder="搜索连接..."
             aria-label="搜索网络连接"
           />
-          <button class="refresh-btn" aria-label="刷新连接列表" @click="emit('refreshConnections')">
+          <el-button size="small" class="refresh-btn" aria-label="刷新连接列表" @click="emit('refreshConnections')">
             刷新
-          </button>
+          </el-button>
         </div>
       </div>
 

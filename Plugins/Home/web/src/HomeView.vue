@@ -13,6 +13,7 @@ import {
 } from './homeEntries'
 import { lucideIconSvg } from './featureIcons'
 import type { TodoCreateRequest } from './types'
+import { ElButton } from 'element-plus'
 
 // 导航桥（四级降级，契约优先、兜底兜住）：
 //   ① inject('forgeOpenPage')      —— 宿主组件级契约主路（唯一保证开 tab + 记 usage 的通道）
@@ -244,7 +245,7 @@ onUnmounted(() => {
             placeholder="想做什么？例如：整理周报，运行健康检查…"
             @keydown.enter="submitQuickAsk"
           />
-          <button class="send" title="发送" aria-label="发送" @click="submitQuickAsk">
+          <el-button type="primary" class="send" title="发送" aria-label="发送" @click="submitQuickAsk">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -257,7 +258,7 @@ onUnmounted(() => {
               <line x1="22" y1="2" x2="11" y2="13" />
               <polygon points="22 2 15 22 11 13 2 9 22 2" />
             </svg>
-          </button>
+          </el-button>
         </div>
 
         <div class="suggest-row">
@@ -343,7 +344,7 @@ onUnmounted(() => {
           <div class="section-title" style="margin: 0; margin-bottom: 8px">
             待办
             <div class="side-action">
-              <button title="添加" aria-label="新建待办" @click="openTodoDialog">
+              <el-button text circle title="添加" aria-label="新建待办" @click="openTodoDialog">
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -356,8 +357,8 @@ onUnmounted(() => {
                   <line x1="12" y1="5" x2="12" y2="19" />
                   <line x1="5" y1="12" x2="19" y2="12" />
                 </svg>
-              </button>
-              <button title="更多" aria-label="查看全部待办" @click="gotoTodoPage">
+              </el-button>
+              <el-button text circle title="更多" aria-label="查看全部待办" @click="gotoTodoPage">
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -369,7 +370,7 @@ onUnmounted(() => {
                 >
                   <polyline points="9 18 15 12 9 6" />
                 </svg>
-              </button>
+              </el-button>
             </div>
           </div>
           <div v-if="homeStore.recentTodos.length === 0" class="todo-empty">暂无待处理待办</div>
@@ -430,7 +431,7 @@ onUnmounted(() => {
       <div class="todo-modal" role="dialog" aria-modal="true" aria-label="新建待办">
         <div class="todo-modal-header">
           <h3 class="todo-modal-title">新建待办</h3>
-          <button class="todo-modal-close" aria-label="关闭" @click="todoDialogVisible = false">×</button>
+          <el-button text circle class="todo-modal-close" aria-label="关闭" @click="todoDialogVisible = false">×</el-button>
         </div>
         <div class="todo-modal-body">
           <label class="todo-field">
@@ -452,10 +453,10 @@ onUnmounted(() => {
           </label>
         </div>
         <div class="todo-modal-footer">
-          <button class="todo-btn todo-btn--ghost" @click="todoDialogVisible = false">取消</button>
-          <button class="todo-btn todo-btn--primary" :disabled="!todoForm.title.trim()" @click="submitTodoDialog">
+          <el-button text class="todo-btn todo-btn--ghost" @click="todoDialogVisible = false">取消</el-button>
+          <el-button type="primary" class="todo-btn todo-btn--primary" :disabled="!todoForm.title.trim()" @click="submitTodoDialog">
             保存
-          </button>
+          </el-button>
         </div>
       </div>
     </div>

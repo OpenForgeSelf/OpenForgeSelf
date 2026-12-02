@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { MODE_LABEL, statusLabel } from './session.logic'
 import type { AgentSessionStatus, AgentSessionSummary } from './types'
+import { ElButton } from 'element-plus'
 
 defineProps<{
   sessions: AgentSessionSummary[]
@@ -27,7 +28,7 @@ function dotClass(status: AgentSessionStatus): string {
   <aside class="aa-sidebar">
     <div class="aa-side-head">
       <div class="aa-side-label">会话</div>
-      <button v-if="showBack" type="button" class="aa-btn ghost" @click="emit('chat')">返回对话</button>
+      <el-button text v-if="showBack"  class="aa-btn ghost" @click="emit('chat')">返回对话</el-button>
     </div>
     <div class="aa-session-list">
       <button
@@ -46,6 +47,6 @@ function dotClass(status: AgentSessionStatus): string {
         </div>
       </button>
     </div>
-    <button v-if="showDemo" type="button" class="aa-demo" @click="emit('demo')">预览助手面板</button>
+    <el-button v-if="showDemo"  class="aa-demo" @click="emit('demo')">预览助手面板</el-button>
   </aside>
 </template>

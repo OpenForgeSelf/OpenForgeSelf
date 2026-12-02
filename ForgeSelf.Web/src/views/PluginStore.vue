@@ -424,18 +424,30 @@ onMounted(() => {
         <div class="install-box">
           <label class="install-label">GitHub 仓库</label>
           <input v-model="installGithub" class="install-input" type="url" placeholder="https://github.com/owner/repo" />
-          <button type="button" class="install-btn" :disabled="installBusy || !installGithub.trim()" data-test="install-github-btn" @click="installSource('github')">
+          <el-button
+            type="primary"
+            class="install-btn"
+            :disabled="installBusy || !installGithub.trim()"
+            data-test="install-github-btn"
+            @click="installSource('github')"
+          >
             从 GitHub 安装
-          </button>
+          </el-button>
           <p v-if="githubPrecheckHint" class="install-hint" data-test="github-precheck-hint">{{ githubPrecheckHint }}</p>
-          <button v-if="githubArmed" type="button" class="install-btn" data-test="resume-github-install" @click="resumeArmedGithubInstall">
+          <el-button
+            v-if="githubArmed"
+            type="primary"
+            class="install-btn"
+            data-test="resume-github-install"
+            @click="resumeArmedGithubInstall"
+          >
             已绑定 GitHub 账号，继续安装
-          </button>
+          </el-button>
           <label class="install-label">NuGet 包名</label>
           <input v-model="installNuget" class="install-input" type="text" placeholder="HelloWorld 或 OpenForgeSelf.Plugin.HelloWorld" />
-          <button type="button" class="install-btn" :disabled="installBusy || !installNuget.trim()" @click="installSource('nuget')">
+          <el-button type="primary" class="install-btn" :disabled="installBusy || !installNuget.trim()" @click="installSource('nuget')">
             从 NuGet 安装
-          </button>
+          </el-button>
           <label class="install-check">
             <input v-model="confirmActivate" type="checkbox" />
             本次确认激活
@@ -443,10 +455,10 @@ onMounted(() => {
           <p v-if="!confirmActivate" class="install-hint">未勾选时只暂存，稍后在版本历史里激活。</p>
           <label class="install-label">本地 ZIP</label>
           <input class="install-input" type="file" accept=".zip" @change="onZipPicked" />
-          <button type="button" class="install-btn" :disabled="installBusy || !installZip" @click="uploadPackage(installZip)">上传 ZIP</button>
+          <el-button type="primary" class="install-btn" :disabled="installBusy || !installZip" @click="uploadPackage(installZip)">上传 ZIP</el-button>
           <label class="install-label">本地 DLL</label>
           <input class="install-input" type="file" accept=".dll" @change="onDllPicked" />
-          <button type="button" class="install-btn" :disabled="installBusy || !installDll" @click="uploadPackage(installDll)">上传 DLL</button>
+          <el-button type="primary" class="install-btn" :disabled="installBusy || !installDll" @click="uploadPackage(installDll)">上传 DLL</el-button>
           <p v-if="installBusy" class="install-hint">正在提交…</p>
           <p v-if="installError" class="install-error">{{ installError }}</p>
           <p v-if="!installGithub && !installNuget && !installZip && !installDll && !installError" class="install-hint">填写地址或选择文件后再安装。</p>
@@ -470,7 +482,7 @@ onMounted(() => {
       </PageHead>
 
       <div class="tabs-bar">
-        <button
+        <el-button
           v-for="tab in [
             { value: 'all', label: '全部' },
             { value: 'recommended', label: '推荐' },
@@ -478,12 +490,13 @@ onMounted(() => {
             { value: 'installed', label: '已安装' }
           ]"
           :key="tab.value"
+          text
           class="tab-btn"
           :class="{ active: activeTab === tab.value }"
           @click="handleTabChange(tab.value as any)"
         >
           {{ tab.label }}
-        </button>
+        </el-button>
       </div>
 
       <div class="search-bar">
@@ -495,13 +508,14 @@ onMounted(() => {
           placeholder="搜索插件名称、描述、标签或作者..."
           @input="handleSearchInput"
         />
-        <button
+        <el-button
           v-if="searchKeyword"
+          size="small"
           class="clear-btn"
           @click="searchKeyword = ''; loadPlugins()"
         >
           ×
-        </button>
+        </el-button>
       </div>
 
       <div class="results-info">
@@ -587,34 +601,36 @@ onMounted(() => {
               <span class="plugin-version">v{{ plugin.version }}</span>
             </div>
             <div class="footer-actions">
-              <button
+              <el-button
                 v-if="routeById.get(plugin.id)"
-                type="button"
+                size="small"
+                
                 class="open-page-btn"
                 :disabled="!plugin.isEnabled"
                 :title="plugin.isEnabled ? `打开 ${plugin.name} 页面` : '插件未启用，无法打开页面'"
                 @click.stop="openPluginPage(plugin)"
               >
                 打开页面
-              </button>
-              <button
+              </el-button>
+              <el-button
                 v-if="plugin.hasUpdate"
-                type="button"
+                size="small"
+                
                 class="update-btn"
                 @click.stop="handleUpdate(plugin)"
               >
                 更新
-              </button>
-              <button
-                type="button"
+              </el-button>
+              <el-button
+                size="small"
                 class="toggle-btn"
                 :class="{ active: plugin.isEnabled }"
                 :disabled="plugin.state === PluginState.Error"
                 @click.stop="handleToggle(plugin)"
               >
                 {{ plugin.isEnabled ? '禁用' : '启用' }}
-              </button>
-              <button type="button" class="version-btn" @click.stop="openVersions(plugin)">版本</button>
+              </el-button>
+              <el-button text size="small" class="version-btn" @click.stop="openVersions(plugin)">版本</el-button>
             </div>
           </div>
         </div>
@@ -628,13 +644,14 @@ onMounted(() => {
           <span class="version-tag">v{{ v.version }}</span>
           <span class="version-time">{{ v.releasedAt ?? '—' }}</span>
           <span class="version-notes">{{ v.releaseNotes || '无说明' }}</span>
-          <button
+          <el-button
+            size="small"
             class="rollback-btn"
             :disabled="v.version === activePlugin?.version"
             @click="handleActivate(activePlugin!, v.version)"
           >
             {{ v.version === activePlugin?.version ? '当前版本' : '激活此版本' }}
-          </button>
+          </el-button>
         </div>
       </div>
     </ElDialog>

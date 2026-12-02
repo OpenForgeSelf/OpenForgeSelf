@@ -19,6 +19,7 @@ import { ApiError } from '../http'
 import { audit, currentProject, lastError, loadProjects, meta, refreshAudit, unauthorized } from '../state'
 import { matchesKeyword, ratioText, severityClass, wcagBadge } from '../design/derive'
 import PanelState from '../components/PanelState.vue'
+import { ElButton } from 'element-plus'
 
 /**
  * 类别词表读 `GET /meta.auditKinds`（后端 `AuditKinds.All`，展示序 = 先阻断级后提示级）。
@@ -186,10 +187,10 @@ function passedText(a: AuditItem): string {
     <template v-else>
       <div class="ab__bar ds-surface">
         <div class="ds-row ds-wrap ds-gap-3">
-          <button class="ds-btn ds-btn--primary" type="button" :disabled="running || reading" @click="run">
+          <el-button type="primary" class="ds-btn ds-btn--primary"  :disabled="running || reading" @click="run">
             {{ running ? '审计中…（写库）' : '跑审计（POST audit，落库）' }}
-          </button>
-          <button class="ds-mini" type="button" :disabled="reading" @click="load">{{ reading ? '回读中…' : '只回读（GET audit）' }}</button>
+          </el-button>
+          <el-button size="small" class="ds-mini"  :disabled="reading" @click="load">{{ reading ? '回读中…' : '只回读（GET audit）' }}</el-button>
           <span class="ds-small">
             项目 <strong>{{ currentProject.code }}</strong> · 草稿态 releaseId=0
             <template v-if="items.length"> · 这批结论检查于 <span class="ds-mono">{{ checkedAtText() }}</span></template>

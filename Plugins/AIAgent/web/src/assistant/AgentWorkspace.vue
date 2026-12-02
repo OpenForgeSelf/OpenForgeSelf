@@ -182,7 +182,7 @@ function workflowStatusText(): string {
     <template v-if="panel === 'catalog'">
       <div class="aa-art-head">
         <h2>打开面板</h2>
-        <button v-if="layout === 'panel'" type="button" class="aa-btn ghost" @click="emit('chat')">返回对话</button>
+        <el-button text v-if="layout === 'panel'"  class="aa-btn ghost" @click="emit('chat')">返回对话</el-button>
       </div>
       <p class="aa-art-lead">从这里进入计划、记忆、工作流等。对话进行中也可以随时切换。</p>
       <div class="aa-art-body">
@@ -206,8 +206,8 @@ function workflowStatusText(): string {
       <div class="aa-art-head">
         <h2>{{ catalog.find((c) => c.id === panel)?.name || '面板' }}</h2>
         <div class="aa-art-actions">
-          <button v-if="layout === 'panel'" type="button" class="aa-btn ghost" @click="emit('chat')">返回对话</button>
-          <button type="button" class="aa-btn ghost" @click="emit('open', 'catalog')">全部面板</button>
+          <el-button text v-if="layout === 'panel'"  class="aa-btn ghost" @click="emit('chat')">返回对话</el-button>
+          <el-button text class="aa-btn ghost" @click="emit('open', 'catalog')">全部面板</el-button>
         </div>
       </div>
       <div class="aa-art-body">
@@ -304,7 +304,7 @@ function workflowStatusText(): string {
             <div v-for="(it, i) in todoItems()" :key="text(it.id) || String(i)" class="aa-art-sec">
               <p>{{ text(it.title) || text(it.name) || '待办' }}</p>
               <p v-if="isDispatched(it)" class="aa-muted-line">已下发</p>
-              <button v-else type="button" class="aa-btn" @click="onDispatchTodo(it, String(i))">下发给当前智能体</button>
+              <el-button v-else  class="aa-btn" @click="onDispatchTodo(it, String(i))">下发给当前智能体</el-button>
             </div>
           </div>
         </template>
@@ -338,34 +338,34 @@ function workflowStatusText(): string {
             <div v-for="(it, i) in asList('items')" :key="i" class="aa-art-sec">
               <h3>{{ text(it.language) || text(it.title) || '片段' }}</h3>
               <pre class="aa-tool-detail">{{ text(it.content) || text(it.code) }}</pre>
-              <button type="button" class="aa-btn" @click="copySnippet(text(it.content) || text(it.code))">复制</button>
+              <el-button class="aa-btn" @click="copySnippet(text(it.content) || text(it.code))">复制</el-button>
             </div>
           </div>
         </template>
       </div>
       <div v-if="panel === 'plan' && plan" class="aa-art-foot">
-        <button v-if="kind === 'confirm-plan' && !revising" type="button" class="aa-btn pri" @click="emit('confirm')">确认并执行</button>
-        <button v-if="!revising" type="button" class="aa-btn ghost" @click="emit('startRevise')">改计划</button>
-        <button v-else type="button" class="aa-btn pri" @click="emit('revise')">提交修改</button>
+        <el-button type="primary" v-if="kind === 'confirm-plan' && !revising"  class="aa-btn pri" @click="emit('confirm')">确认并执行</el-button>
+        <el-button text v-if="!revising"  class="aa-btn ghost" @click="emit('startRevise')">改计划</el-button>
+        <el-button type="primary" v-else  class="aa-btn pri" @click="emit('revise')">提交修改</el-button>
       </div>
       <div v-else-if="panel === 'records' && status === 'failed'" class="aa-art-foot">
-        <button type="button" class="aa-btn pri" @click="emit('retry')">重试</button>
+        <el-button type="primary" class="aa-btn pri" @click="emit('retry')">重试</el-button>
       </div>
       <div v-else-if="panel === 'memory'" class="aa-art-foot">
-        <button type="button" class="aa-btn" :disabled="!canWriteMemory" @click="canWriteMemory && emit('writeMemory')">写回记忆</button>
+        <el-button class="aa-btn" :disabled="!canWriteMemory" @click="canWriteMemory && emit('writeMemory')">写回记忆</el-button>
       </div>
       <div v-else-if="panel === 'design'" class="aa-art-foot">
-        <button v-if="designCommitted" type="button" class="aa-btn pri" disabled>已写入</button>
+        <el-button type="primary" v-if="designCommitted"  class="aa-btn pri" disabled>已写入</el-button>
         <template v-else-if="designConfirming">
           <span class="aa-confirm-ask">确认写入设计系统？</span>
-          <button type="button" class="aa-btn pri" :disabled="!canCommitDesign" @click="canCommitDesign && emit('commitDesign')">确认写入</button>
-          <button type="button" class="aa-btn ghost" @click="designConfirming = false">取消</button>
+          <el-button type="primary" class="aa-btn pri" :disabled="!canCommitDesign" @click="canCommitDesign && emit('commitDesign')">确认写入</el-button>
+          <el-button text class="aa-btn ghost" @click="designConfirming = false">取消</el-button>
         </template>
-        <button v-else type="button" class="aa-btn pri" :disabled="!canCommitDesign" @click="canCommitDesign && (designConfirming = true)">确认写入设计系统</button>
+        <el-button type="primary" v-else  class="aa-btn pri" :disabled="!canCommitDesign" @click="canCommitDesign && (designConfirming = true)">确认写入设计系统</el-button>
       </div>
       <div v-else-if="panel === 'workflow'" class="aa-art-foot">
-        <button type="button" class="aa-btn" @click="emit('pauseWorkflow')">暂停</button>
-        <button type="button" class="aa-btn ghost" @click="emit('cancelWorkflow')">取消</button>
+        <el-button class="aa-btn" @click="emit('pauseWorkflow')">暂停</el-button>
+        <el-button text class="aa-btn ghost" @click="emit('cancelWorkflow')">取消</el-button>
       </div>
     </template>
   </aside>

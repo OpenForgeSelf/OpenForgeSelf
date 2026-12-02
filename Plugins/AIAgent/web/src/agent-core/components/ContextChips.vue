@@ -1,4 +1,5 @@
 <script setup>
+import { ElButton } from 'element-plus'
 /**
  * ContextChips —— 输入区上方的「已选上下文」条（旧版 composer chips 的等价物）。
  *
@@ -21,14 +22,11 @@ const emit = defineEmits(['remove', 'click'])
       :class="{ 'is-clickable': c.clickable !== false }"
       :title="c.title || c.label"
     >
-      <button
-        type="button"
-        class="aiw-chip-ctx__main"
-        @click="c.clickable !== false && emit('click', c.key)"
-      >
+      <el-button text class="aiw-chip-ctx__main"
+        @click="c.clickable !== false && emit('click', c.key)">
         <span v-if="c.icon" class="aiw-chip-ctx__ico" aria-hidden="true">{{ c.icon }}</span>
         <span class="aiw-chip-ctx__txt">{{ c.label }}</span>
-      </button>
+      </el-button>
       <button
         v-if="c.removable"
         type="button"

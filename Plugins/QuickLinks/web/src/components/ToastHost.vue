@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { toasts, dismissToast } from '../toast'
+import { ElButton } from 'element-plus'
 </script>
 
 <template>
@@ -14,9 +15,9 @@ import { toasts, dismissToast } from '../toast'
           role="alert"
         >
           <span class="toast-msg">{{ t.message }}</span>
-          <button class="toast-close" type="button" aria-label="关闭" @click="dismissToast(t.id)">
+          <el-button text circle class="toast-close"  aria-label="关闭" @click="dismissToast(t.id)">
             ×
-          </button>
+          </el-button>
         </div>
       </TransitionGroup>
     </div>

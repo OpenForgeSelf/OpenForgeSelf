@@ -33,34 +33,36 @@ async function handleCopy(): Promise<void> {
     <div class="panel-row">
       <label class="field-label">哈希类型</label>
       <div class="type-selector">
-        <button
+        <el-button
           v-for="type in hashTypes"
           :key="type.value"
+          size="small"
           class="type-btn"
           :class="{ active: store.hashType === type.value }"
           @click="store.setHashType(type.value)"
         >
           {{ type.label }}
-        </button>
+        </el-button>
       </div>
     </div>
 
     <div class="panel-actions">
-      <button
+      <el-button
+        type="primary"
         class="action-btn primary"
         :disabled="store.isProcessing || !store.inputText"
         @click="store.processHash()"
       >
         <span v-if="store.isProcessing">⏳ 计算中...</span>
         <span v-else>🔒 计算哈希</span>
-      </button>
-      <button
+      </el-button>
+      <el-button
         class="action-btn"
         :disabled="!store.outputText"
         @click="handleCopy"
       >
         {{ copySuccess ? '✅ 已复制' : '📋 复制结果' }}
-      </button>
+      </el-button>
     </div>
 
     <div v-if="store.outputText" class="hash-result">

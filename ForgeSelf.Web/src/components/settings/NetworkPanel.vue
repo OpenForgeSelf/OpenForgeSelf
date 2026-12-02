@@ -405,7 +405,13 @@ onMounted(() => {
           <p class="text-xs text-text-secondary m-0">
             支持 HTTP/HTTPS 代理；代理不可达时请求将直接失败，不会绕开代理直连（命中旁路条目的除外）。
           </p>
-          <el-button type="primary" :loading="saving" :disabled="saving" data-testid="save-btn" @click="save">
+          <el-button
+            type="primary"
+            :loading="saving"
+            :disabled="saving"
+            data-testid="save-btn"
+            @click="save"
+          >
             保存
           </el-button>
         </div>

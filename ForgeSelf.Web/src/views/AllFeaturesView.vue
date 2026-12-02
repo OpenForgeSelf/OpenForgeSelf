@@ -129,15 +129,17 @@ const emptyIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
 
       <!-- Category filter pills -->
       <div class="filter-bar">
-        <button
+        <el-button
           v-for="cat in categories"
           :key="cat.key"
+          text
+          :type="activeCategory === cat.key ? 'primary' : ''"
           class="filter-pill"
           :class="{ 'filter-pill--active': activeCategory === cat.key }"
           @click="setCategory(cat.key)"
         >
           {{ cat.label }}
-        </button>
+        </el-button>
       </div>
 
       <!-- Feature Grid -->
@@ -162,7 +164,9 @@ const emptyIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
             <div class="accent-bar" :style="{ background: item.color }" />
 
             <!-- 钉住按钮（卡片右上角操作）：钉住后排最前，并常驻顶部导航栏 -->
-            <button
+            <el-button
+              text
+              size="small"
               class="pin-btn"
               :class="{ 'pin-btn--on': isPinned(item) }"
               :title="isPinned(item) ? '取消钉住' : '钉住到顶部（并固定在顶部导航栏）'"
@@ -183,7 +187,7 @@ const emptyIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
                 <path d="M12 17v5" />
                 <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z" />
               </svg>
-            </button>
+            </el-button>
 
             <div class="card-body">
               <!-- Status dot -->
@@ -237,20 +241,21 @@ const emptyIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
                   <span class="status-text" :style="{ color: 'var(--el-color-success)' }">已启用</span>
                 </div>
                 <div class="card-actions" @click.stop>
-                  <button
+                  <el-button
+                    type="primary"
                     class="btn btn--primary"
                     :disabled="!item.path"
                     @click="openPage(item.path as string, item.name)"
                   >
                     打开
-                  </button>
+                  </el-button>
                   <ElDropdown
                     v-if="item.id === 'plugins'"
                     :disabled="pluginPages.length === 0"
                     trigger="click"
                     @command="openPluginDetail"
                   >
-                    <button class="btn btn--ghost">
+                    <el-button text class="btn btn--ghost">
                       插件详情
                       <svg
                         width="12"
@@ -265,7 +270,7 @@ const emptyIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
                       >
                         <polyline points="6 9 12 15 18 9" />
                       </svg>
-                    </button>
+                    </el-button>
                     <template #dropdown>
                       <ElDropdownMenu>
                         <ElDropdownItem v-for="p in pluginPages" :key="`d-${p.id}`" :command="p">
@@ -280,7 +285,7 @@ const emptyIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
                     trigger="click"
                     @command="openPluginPage"
                   >
-                    <button class="btn btn--ghost">
+                    <el-button text class="btn btn--ghost">
                       插件页面
                       <svg
                         width="12"
@@ -295,7 +300,7 @@ const emptyIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
                       >
                         <polyline points="6 9 12 15 18 9" />
                       </svg>
-                    </button>
+                    </el-button>
                     <template #dropdown>
                       <ElDropdownMenu>
                         <ElDropdownItem v-for="p in pluginPages" :key="`p-${p.id}`" :command="p">
@@ -304,13 +309,14 @@ const emptyIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
                       </ElDropdownMenu>
                     </template>
                   </ElDropdown>
-                  <button
+                  <el-button
+                    text
                     class="btn btn--ghost"
                     :disabled="!item.path"
                     @click="openPage((item.configPath ?? item.path) as string, configLabel(item))"
                   >
                     配置
-                  </button>
+                  </el-button>
                 </div>
               </div>
             </div>
@@ -345,7 +351,7 @@ const emptyIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
               <p class="cta-subtitle">{{ effectiveFeatures.length }} 个功能 · 持续扩展中</p>
             </div>
           </div>
-          <button class="cta-btn">
+          <el-button type="primary" class="cta-btn">
             查看演进路线
             <svg
               width="14"
@@ -360,7 +366,7 @@ const emptyIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
             >
               <polyline points="9 18 15 12 9 6" />
             </svg>
-          </button>
+          </el-button>
         </ForgeCard>
       </section>
     </div>

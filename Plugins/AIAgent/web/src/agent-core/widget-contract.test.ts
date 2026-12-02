@@ -178,7 +178,15 @@ describe('交互规格：每个按钮都要有 hover 与键盘焦点环', () => 
   const focusSel = selectorsWith(':focus-visible')
 
   it('能抽到按钮类（防测试自身写空）', () => {
-    expect(buttons.length).toBeGreaterThan(5)
+    // 2026-12-02 按钮组件化后，绝大多数控件改为 Element Plus <el-button>（hover/焦点环由组件库提供），
+    // 只剩折叠行行首等保留原生 <button> 的结构性控件；这里只守住「扫描器没空转」。
+    expect(buttons.length).toBeGreaterThan(0)
+  })
+
+  it('手绘按钮已收敛为 el-button（迁移后不再整体回退）', () => {
+    const tpls = [...readVueTemplates(componentsDir), ...readVueTemplates(blocksDir)].join('\n')
+    const elButtons = tpls.match(/<el-button/g)?.length ?? 0
+    expect(elButtons).toBeGreaterThan(20)
   })
 
   it('每个按钮类都要有 hover 反馈', () => {

@@ -154,10 +154,22 @@ async function pollOnce(): Promise<void> {
     <!-- ② 出码：复制横幅 + 设备码 + 倒计时 -->
     <template v-else-if="phase === 'code' && start">
       <div class="code-block" data-test="code-block">
-        <ElAlert v-if="copied" type="success" :closable="false" show-icon data-test="copied-banner"
-          title="设备码已复制到剪贴板" />
-        <ElAlert v-else type="warning" :closable="false" show-icon data-test="copy-fail-banner"
-          title="自动复制失败，请手动复制下方设备码" />
+        <ElAlert
+          v-if="copied"
+          type="success"
+          :closable="false"
+          show-icon
+          data-test="copied-banner"
+          title="设备码已复制到剪贴板"
+        />
+        <ElAlert
+          v-else
+          type="warning"
+          :closable="false"
+          show-icon
+          data-test="copy-fail-banner"
+          title="自动复制失败，请手动复制下方设备码"
+        />
         <div class="code-row">
           <code class="user-code" data-test="user-code">{{ start.userCode }}</code>
           <ElButton size="small" data-test="copy-button" @click="onManualCopy">复制</ElButton>
@@ -174,7 +186,13 @@ async function pollOnce(): Promise<void> {
     <!-- ④ 失败：透传原因 + 重试 -->
     <template v-else-if="phase === 'error'">
       <div class="error-block" data-test="error-block">
-        <ElAlert type="error" :closable="false" show-icon :title="codePhaseTitle" data-test="error-banner">
+        <ElAlert
+          type="error"
+          :closable="false"
+          show-icon
+          :title="codePhaseTitle"
+          data-test="error-banner"
+        >
           <span data-test="error-text">{{ errorMessage }}</span>
         </ElAlert>
         <ElButton type="primary" class="retry-button" data-test="retry-button" @click="onBindClick">

@@ -20,25 +20,26 @@ function copyToClipboard(text: string): void {
   <div class="hash-tool">
     <div class="toolbar">
       <div class="type-selector">
-        <button
+        <el-button
           v-for="type in hashTypes"
           :key="type.key"
+          size="small"
           class="type-btn"
           :class="{ active: store.hashType === type.key }"
           @click="store.setHashType(type.key)"
         >
           {{ type.label }}
-        </button>
+        </el-button>
       </div>
       <div class="action-group">
-        <button class="tool-btn" :disabled="store.isProcessing" @click="store.computeAllHashes()">
+        <el-button class="tool-btn" :disabled="store.isProcessing" @click="store.computeAllHashes()">
           <i class="fa-solid fa-layer-group" />
           计算全部
-        </button>
-        <button class="tool-btn primary" :disabled="store.isProcessing" @click="store.computeHash()">
+        </el-button>
+        <el-button type="primary" class="tool-btn primary" :disabled="store.isProcessing" @click="store.computeHash()">
           <i class="fa-solid fa-fingerprint" />
           计算哈希
-        </button>
+        </el-button>
       </div>
     </div>
 
@@ -49,36 +50,36 @@ function copyToClipboard(text: string): void {
           <span class="hash-label">MD5</span>
           <div class="hash-value-row">
             <code class="hash-value">{{ store.hashAllResult.md5 }}</code>
-            <button class="copy-btn" title="复制" @click="copyToClipboard(store.hashAllResult.md5)">
+            <el-button size="small" class="copy-btn" title="复制" @click="copyToClipboard(store.hashAllResult.md5)">
               <i class="fa-regular fa-copy" />
-            </button>
+            </el-button>
           </div>
         </div>
         <div class="hash-item">
           <span class="hash-label">SHA-1</span>
           <div class="hash-value-row">
             <code class="hash-value">{{ store.hashAllResult.sha1 }}</code>
-            <button class="copy-btn" title="复制" @click="copyToClipboard(store.hashAllResult.sha1)">
+            <el-button size="small" class="copy-btn" title="复制" @click="copyToClipboard(store.hashAllResult.sha1)">
               <i class="fa-regular fa-copy" />
-            </button>
+            </el-button>
           </div>
         </div>
         <div class="hash-item">
           <span class="hash-label">SHA-256</span>
           <div class="hash-value-row">
             <code class="hash-value">{{ store.hashAllResult.sha256 }}</code>
-            <button class="copy-btn" title="复制" @click="copyToClipboard(store.hashAllResult.sha256)">
+            <el-button size="small" class="copy-btn" title="复制" @click="copyToClipboard(store.hashAllResult.sha256)">
               <i class="fa-regular fa-copy" />
-            </button>
+            </el-button>
           </div>
         </div>
         <div class="hash-item">
           <span class="hash-label">SHA-512</span>
           <div class="hash-value-row">
             <code class="hash-value">{{ store.hashAllResult.sha512 }}</code>
-            <button class="copy-btn" title="复制" @click="copyToClipboard(store.hashAllResult.sha512)">
+            <el-button size="small" class="copy-btn" title="复制" @click="copyToClipboard(store.hashAllResult.sha512)">
               <i class="fa-regular fa-copy" />
-            </button>
+            </el-button>
           </div>
         </div>
       </div>
@@ -88,7 +89,7 @@ function copyToClipboard(text: string): void {
       <div class="editor-panel">
         <div class="editor-header">
           <span class="editor-title">输入</span>
-          <button class="clear-btn" @click="store.clearInput()">清空</button>
+          <el-button size="small" class="clear-btn" @click="store.clearInput()">清空</el-button>
         </div>
         <textarea
           v-model="store.inputText"

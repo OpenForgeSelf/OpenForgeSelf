@@ -4,6 +4,7 @@ import { fetchPluginVersion, toolBridgeApi } from './api'
 import { clipboardAvailable, copyText } from './clipboard'
 import { EMPTY_STATE_TEXT, emptyState, formatTime, statsLine, toResultRow } from './parseView'
 import type { ParseResult, PromptData, ToolResult, TurnResponse, TurnSummary, WorkspaceInfo } from './types'
+import { ElButton } from 'element-plus'
 
 const PLUGIN_ID = 'tool-bridge'
 
@@ -284,7 +285,7 @@ onMounted(loadAll)
 
     <div v-if="errorText" class="tb-alert tb-alert--error" data-testid="tb-error">
       <span>{{ errorText }}</span>
-      <button type="button" class="tb-btn tb-btn--ghost" @click="errorText = ''">知道了</button>
+      <el-button text class="tb-btn tb-btn--ghost" @click="errorText = ''">知道了</el-button>
     </div>
 
     <section class="tb-card" data-testid="tb-workspace">
@@ -303,16 +304,16 @@ onMounted(loadAll)
         <input v-model="workspaceDraft" class="tb-input" data-testid="tb-workspace-input"
           placeholder="绝对路径，如 D:\scratch\agent-lab" @input="workspaceTouched = true" />
         <label class="tb-check"><input v-model="confirmUnsafe" type="checkbox" /> 我确认使用危险根（盘符根 / 用户目录根 / Git 仓库树内）</label>
-        <button type="button" class="tb-btn" :disabled="busy !== ''" data-testid="tb-workspace-save" @click="saveWorkspace">
+        <el-button class="tb-btn" :disabled="busy !== ''" data-testid="tb-workspace-save" @click="saveWorkspace">
           {{ busy === 'workspace' ? '保存中…' : '保存工作根' }}
-        </button>
+        </el-button>
       </div>
     </section>
 
     <section class="tb-card" data-testid="tb-prompt">
       <div class="tb-card__head">
         <h3>1 · 初始指令（发给网页 AI）</h3>
-        <button type="button" class="tb-btn" data-testid="tb-copy-prompt" @click="copy('prompt')">复制初始指令</button>
+        <el-button class="tb-btn" data-testid="tb-copy-prompt" @click="copy('prompt')">复制初始指令</el-button>
         <span
           v-if="promptNote"
           class="tb-copy-note"
@@ -338,15 +339,15 @@ onMounted(loadAll)
       <div class="tb-card__head">
         <h3>2 · 粘贴 AI 的回复</h3>
         <div class="tb-actions">
-          <button type="button" class="tb-btn tb-btn--ghost" :disabled="busy !== '' || !pasted.trim()" data-testid="tb-parse" @click="doParse">
+          <el-button text class="tb-btn tb-btn--ghost" :disabled="busy !== '' || !pasted.trim()" data-testid="tb-parse" @click="doParse">
             {{ busyLabel === '解析中…' ? '解析中…' : '只解析（不执行）' }}
-          </button>
-          <button type="button" class="tb-btn tb-btn--ghost" :disabled="busy !== '' || !parsed?.calls.length" data-testid="tb-execute" @click="doExecuteParsed">
+          </el-button>
+          <el-button text class="tb-btn tb-btn--ghost" :disabled="busy !== '' || !parsed?.calls.length" data-testid="tb-execute" @click="doExecuteParsed">
             只执行已解析（不落档）
-          </button>
-          <button type="button" class="tb-btn" :disabled="busy !== '' || !pasted.trim()" data-testid="tb-turn" @click="doTurn">
+          </el-button>
+          <el-button class="tb-btn" :disabled="busy !== '' || !pasted.trim()" data-testid="tb-turn" @click="doTurn">
             {{ busyLabel === '执行中…' ? '执行中…' : '解析并执行' }}
-          </button>
+          </el-button>
         </div>
       </div>
       <textarea
@@ -367,18 +368,15 @@ onMounted(loadAll)
       <div v-if="parsed && parsed.calls.length" class="tb-list">
         <h4>识别到的调用</h4>
         <div v-for="(c, i) in parsed.calls" :key="`c${i}`" class="tb-item tb-item--ok">
-          <button
-            type="button"
-            class="tb-item__head tb-item__head--btn"
+          <el-button text class="tb-item__head tb-item__head--btn"
             :data-testid="`tb-call-head-${i}`"
             :aria-expanded="expanded[`c${i}`] ? true : false"
-            @click="toggle(`c${i}`)"
-          >
+            @click="toggle(`c${i}`)">
             <code>{{ c.tool }}</code>
             <span class="tb-via">via {{ c.via }}</span>
             <span v-if="c.rawName !== c.tool" class="tb-muted">原文写作 {{ c.rawName }}</span>
             <span class="tb-muted">{{ argCount(c.args) }} 个参数 · {{ expanded[`c${i}`] ? '收起' : '点展开' }}</span>
-          </button>
+          </el-button>
           <div v-if="expanded[`c${i}`]" class="tb-item__body" :data-testid="`tb-call-body-${i}`">
             <pre class="tb-pre tb-pre--mini">{{ JSON.stringify(c.args, null, 2) }}</pre>
           </div>
@@ -388,17 +386,14 @@ onMounted(loadAll)
       <div v-if="parsed && parsed.unknown.length" class="tb-list">
         <h4>认出来了，但工具不在清单（未执行）</h4>
         <div v-for="(u, i) in parsed.unknown" :key="`u${i}`" class="tb-item tb-item--warn">
-          <button
-            type="button"
-            class="tb-item__head tb-item__head--btn"
+          <el-button text class="tb-item__head tb-item__head--btn"
             :data-testid="`tb-unknown-head-${i}`"
             :aria-expanded="expanded[`u${i}`] ? true : false"
-            @click="toggle(`u${i}`)"
-          >
+            @click="toggle(`u${i}`)">
             <code>{{ u.rawName }}</code>
             <span class="tb-muted">{{ u.suggestion ? `最接近：${u.suggestion}` : '无相近工具' }}</span>
             <span class="tb-muted">{{ expanded[`u${i}`] ? '收起' : '点展开看原因' }}</span>
-          </button>
+          </el-button>
           <div v-if="expanded[`u${i}`]" class="tb-item__body" :data-testid="`tb-unknown-body-${i}`">
             <p class="tb-reason">{{ u.reason }}</p>
           </div>
@@ -410,17 +405,15 @@ onMounted(loadAll)
         <div v-for="(p, i) in parsed.unparsed" :key="`p${i}`" class="tb-item tb-item--muted">
           <!-- 成因（reason）默认就露在外面：它是"为什么少了一条"的唯一线索，收起来就等于让用户猜。
                只把占地方原文片段（fragment）折进展开态。 -->
-          <button
-            v-if="p.fragment"
-            type="button"
+          <el-button text v-if="p.fragment"
+            
             class="tb-item__head tb-item__head--btn"
             :data-testid="`tb-unparsed-head-${i}`"
             :aria-expanded="expanded[`p${i}`] ? true : false"
-            @click="toggle(`p${i}`)"
-          >
+            @click="toggle(`p${i}`)">
             <span class="tb-reason tb-reason--inbtn">{{ p.reason }}</span>
             <span class="tb-muted">{{ expanded[`p${i}`] ? '收起' : '点展开看原文片段' }}</span>
-          </button>
+          </el-button>
           <template v-else>
             <p class="tb-reason">{{ p.reason }}</p>
           </template>
@@ -441,7 +434,7 @@ onMounted(loadAll)
           <label class="tb-check">
             <input v-model="mode" type="radio" value="plain" data-testid="tb-mode-plain" /> plain
           </label>
-          <button type="button" class="tb-btn" data-testid="tb-copy-result" @click="copy('result')">复制结果</button>
+          <el-button class="tb-btn" data-testid="tb-copy-result" @click="copy('result')">复制结果</el-button>
           <span
             v-if="resultNote"
             class="tb-copy-note"
@@ -457,11 +450,11 @@ onMounted(loadAll)
 
       <div class="tb-list">
         <div v-for="row in rows" :key="row.id" class="tb-item" :class="row.ok ? 'tb-item--ok' : 'tb-item--warn'">
-          <button type="button" class="tb-item__head tb-item__head--btn" @click="toggle(row.id)">
+          <el-button text class="tb-item__head tb-item__head--btn" @click="toggle(row.id)">
             <span>{{ row.ok ? '✓' : '✕' }}</span>
             <code>{{ row.headline }}</code>
             <span class="tb-muted">{{ row.lines.length }} 项 · 点展开</span>
-          </button>
+          </el-button>
           <div v-if="expanded[row.id]" class="tb-item__body">
             <div v-for="line in row.lines" :key="line.label" class="tb-line">
               <span class="tb-line__label">{{ line.label }}</span>
@@ -478,7 +471,7 @@ onMounted(loadAll)
     <section class="tb-card" data-testid="tb-ledger">
       <div class="tb-card__head">
         <h3>4 · 回合记录（{{ turnsTotal }} 条）</h3>
-        <button type="button" class="tb-btn tb-btn--ghost" :disabled="busy !== ''" @click="loadAll">重新读取</button>
+        <el-button text class="tb-btn tb-btn--ghost" :disabled="busy !== ''" @click="loadAll">重新读取</el-button>
       </div>
       <p v-if="!turns.length" class="tb-empty">{{ EMPTY_STATE_TEXT['no-turn'] }}</p>
       <ul v-else class="tb-turns">

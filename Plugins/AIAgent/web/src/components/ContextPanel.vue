@@ -28,9 +28,9 @@
             spellcheck="false"
             @keydown.enter="applyDirectory"
           />
-          <button type="button" class="pj__btn" :disabled="applying" @click="applyDirectory">
+          <el-button type="primary" size="small" class="pj__btn" :disabled="applying" @click="applyDirectory">
             {{ applying ? '…' : '加载' }}
-          </button>
+          </el-button>
         </div>
         <p v-if="projectDir" class="pj__root" :title="projectDir">{{ projectDir }}</p>
 
@@ -163,6 +163,7 @@ import { apiGet, withQuery } from '../http'
 import type { McpServer, McpTool, MemoryItem, ProjectEntry, ProjectSkillItem } from '../types'
 import ContextGroup from './ContextGroup.vue'
 import EmptyHint from './EmptyHint.vue'
+import { ElButton } from 'element-plus'
 
 const props = defineProps<{
   /** 当前项目根目录（绝对路径，来自后端选定结果）；未选择时为空串。 */

@@ -16,41 +16,43 @@ const encodingTypes: { value: EncodingType; label: string }[] = [
     <div class="panel-row">
       <label class="field-label">类型</label>
       <div class="type-selector">
-        <button
+        <el-button
           v-for="type in encodingTypes"
           :key="type.value"
+          size="small"
           class="type-btn"
           :class="{ active: store.encodingType === type.value }"
           @click="store.setEncodingType(type.value)"
         >
           {{ type.label }}
-        </button>
+        </el-button>
       </div>
     </div>
 
     <div class="panel-actions">
-      <button
+      <el-button
+        type="primary"
         class="action-btn primary"
         :disabled="store.isProcessing || !store.inputText"
         @click="store.processEncoding(true)"
       >
         <span v-if="store.isProcessing">⏳ 处理中...</span>
         <span v-else>🔒 编码</span>
-      </button>
-      <button
+      </el-button>
+      <el-button
         class="action-btn"
         :disabled="store.isProcessing || !store.inputText"
         @click="store.processEncoding(false)"
       >
         🔓 解码
-      </button>
-      <button
+      </el-button>
+      <el-button
         class="action-btn"
         :disabled="!store.hasOutput"
         @click="store.swapInputOutput"
       >
         🔄 互换
-      </button>
+      </el-button>
     </div>
   </div>
 </template>

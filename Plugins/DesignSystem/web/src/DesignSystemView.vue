@@ -57,6 +57,7 @@ import ExportCenter from './sections/ExportCenter.vue'
 import ReleaseBoard from './sections/ReleaseBoard.vue'
 import Guidelines from './sections/Guidelines.vue'
 import TokenShowcase from './sections/TokenShowcase.vue'
+import { ElButton } from 'element-plus'
 
 /** 初始深链：只在挂载时解析一次（写回用 replaceState，不监听 back/forward，故无需响应 hashchange） */
 const initialRoute = parseHash(location.hash)
@@ -239,18 +240,16 @@ onMounted(() => {
             <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }} <span v-if="p.version">v{{ p.version }}</span></option>
           </select>
         </label>
-        <button
-          v-if="mode !== 'workbench'"
+        <el-button size="small" v-if="mode !== 'workbench'"
           class="ds-mini"
-          type="button"
+          
           :aria-pressed="proTerms"
           :title="proTerms ? '切换为大白话文案' : '切换为专业术语文案'"
-          @click="toggleProTerms"
-        >
+          @click="toggleProTerms">
           {{ proTerms ? '大白话' : '专业术语' }}
-        </button>
-        <button class="ds-mini" type="button" @click="newProject">新建</button>
-        <button class="ds-mini" type="button" @click="refreshAll">刷新</button>
+        </el-button>
+        <el-button size="small" class="ds-mini"  @click="newProject">新建</el-button>
+        <el-button size="small" class="ds-mini"  @click="refreshAll">刷新</el-button>
       </div>
     </header>
 

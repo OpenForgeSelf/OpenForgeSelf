@@ -7,6 +7,7 @@
  */
 import { computed } from 'vue'
 import { confirmOptions, confirmVisible, dismissToast, resolveConfirm, toasts } from './notify'
+import { ElButton } from 'element-plus'
 
 const confirmTitle = computed(() => confirmOptions.value.title ?? '请确认')
 </script>
@@ -16,7 +17,7 @@ const confirmTitle = computed(() => confirmOptions.value.title ?? '请确认')
     <div class="tt-toasts" role="status" aria-live="polite">
       <div v-for="t in toasts" :key="t.id" class="tt-toast" :class="`is-${t.kind}`" @click="dismissToast(t.id)">
         <span class="tt-toast-text">{{ t.message }}</span>
-        <button class="tt-toast-x" type="button" aria-label="关闭提示">×</button>
+        <el-button text circle class="tt-toast-x"  aria-label="关闭提示">×</el-button>
       </div>
     </div>
 
@@ -26,13 +27,13 @@ const confirmTitle = computed(() => confirmOptions.value.title ?? '请确认')
         <p class="tt-confirm-message">{{ confirmOptions.message }}</p>
         <p v-if="confirmOptions.detail" class="tt-confirm-detail">{{ confirmOptions.detail }}</p>
         <div class="tt-confirm-actions">
-          <button type="button" class="tt-btn" data-test="confirm-cancel" @click="resolveConfirm(false)">
+          <el-button class="tt-btn" data-test="confirm-cancel" @click="resolveConfirm(false)">
             {{ confirmOptions.cancelText ?? '取消' }}
-          </button>
-          <button type="button" class="tt-btn" :class="confirmOptions.danger ? 'is-danger' : 'is-primary'"
+          </el-button>
+          <el-button class="tt-btn" :class="confirmOptions.danger ? 'is-danger' : 'is-primary'"
             data-test="confirm-ok" @click="resolveConfirm(true)">
             {{ confirmOptions.confirmText ?? '确认' }}
-          </button>
+          </el-button>
         </div>
       </div>
     </div>

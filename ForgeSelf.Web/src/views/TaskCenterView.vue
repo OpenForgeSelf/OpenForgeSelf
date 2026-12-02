@@ -84,9 +84,9 @@ function confirmDestructive(): void {
     <PageHead eyebrow="Runtime · 运行实况" :title="board.loadedOnce ? `运行实况 · ${blocking}` : '运行实况'">
       <template #actions>
         <span class="rs-hint">只查找已登记项目目录下的进程，不启动、不停止</span>
-        <button class="rs-btn" type="button" :disabled="board.scanning" @click="board.scan()">
+        <el-button size="small" class="rs-btn" :disabled="board.scanning" @click="board.scan()">
           {{ board.scanning ? '正在扫描' : '重新扫描' }}
-        </button>
+        </el-button>
       </template>
     </PageHead>
 
@@ -114,18 +114,25 @@ function confirmDestructive(): void {
             <p v-if="card.note" class="rs-note">{{ card.note }}</p>
             <p v-if="board.results[card.id]" class="rs-result">{{ board.results[card.id] }}</p>
             <div v-else-if="card.decide" class="rs-actions">
-              <button
+              <el-button
+                size="small"
                 class="rs-btn"
                 :class="card.id === firstUrgentId ? 'rs-btn-gold' : ''"
-                type="button"
+                
                 :disabled="board.acting[card.id]"
                 @click="onApprove(card)"
               >
                 {{ card.once ? '只放行这一次' : '同意' }}
-              </button>
-              <button class="rs-btn rs-btn-quiet" type="button" :disabled="board.acting[card.id]" @click="board.decide(card, false)">
+              </el-button>
+              <el-button
+                text
+                size="small"
+                class="rs-btn rs-btn-quiet"
+                :disabled="board.acting[card.id]"
+                @click="board.decide(card, false)"
+              >
                 拒绝
-              </button>
+              </el-button>
             </div>
           </article>
         </div>
@@ -142,7 +149,7 @@ function confirmDestructive(): void {
         </button>
         <p v-if="board.results[card.id]" class="rs-result">{{ board.results[card.id] }}</p>
         <div v-else class="rs-actions">
-          <button class="rs-btn" type="button" :disabled="board.acting[card.id]" @click="board.decide(card, true)">继续</button>
+          <el-button size="small" class="rs-btn" :disabled="board.acting[card.id]" @click="board.decide(card, true)">继续</el-button>
         </div>
       </article>
     </section>
@@ -158,9 +165,15 @@ function confirmDestructive(): void {
               <span class="rs-title">{{ card.title }}</span>
               <span class="rs-detail">{{ card.detail }}</span>
             </button>
-            <button v-if="card.secondaryLink" class="rs-link" type="button" @click="openSecondary(card)">
+            <el-button
+              v-if="card.secondaryLink"
+              text
+              size="small"
+              class="rs-link"
+              @click="openSecondary(card)"
+            >
               {{ card.secondaryLink.label }}
-            </button>
+            </el-button>
           </article>
         </div>
       </div>
@@ -187,7 +200,7 @@ function confirmDestructive(): void {
         </button>
         <p v-if="board.results[card.id]" class="rs-result">{{ board.results[card.id] }}</p>
         <div v-else class="rs-actions">
-          <button class="rs-btn" type="button" :disabled="board.acting[card.id]" @click="board.decide(card, true)">立即运行</button>
+          <el-button size="small" class="rs-btn" :disabled="board.acting[card.id]" @click="board.decide(card, true)">立即运行</el-button>
         </div>
       </article>
     </section>
@@ -197,8 +210,8 @@ function confirmDestructive(): void {
         <h3 id="rs-confirm-title">这条会破坏数据</h3>
         <p>{{ confirmCard.title }}</p>
         <div class="rs-actions">
-          <button class="rs-btn" type="button" @click="confirmCard = null">取消</button>
-          <button class="rs-btn rs-btn-danger" type="button" @click="confirmDestructive">批准</button>
+          <el-button size="small" class="rs-btn" @click="confirmCard = null">取消</el-button>
+          <el-button type="danger" size="small" class="rs-btn rs-btn-danger" @click="confirmDestructive">批准</el-button>
         </div>
       </div>
     </div>

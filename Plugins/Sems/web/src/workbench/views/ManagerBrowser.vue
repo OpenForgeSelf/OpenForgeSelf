@@ -84,8 +84,8 @@ watch(() => props.mode, () => { void browse() })
   <div class="manager-body">
     <div class="browser">
       <div class="breadcrumb">
-        <button v-for="(c, i) in crumbs" :key="c + i" class="crumb" :class="{ last: i === crumbs.length - 1 }"
-                @click="browse(crumbPath(i))">{{ c }}</button>
+        <el-button text size="small" v-for="(c, i) in crumbs" :key="c + i" class="crumb" :class="{ last: i === crumbs.length - 1 }"
+                @click="browse(crumbPath(i))">{{ c }}</el-button>
         <template v-if="crumbs.length > 1">
           <span class="text-muted">/</span>
         </template>
@@ -93,22 +93,22 @@ watch(() => props.mode, () => { void browse() })
       <div class="wb-toolbar" style="justify-content:space-between;margin-bottom:12px">
         <div class="browser-path">{{ cwdPath() }}</div>
         <div class="wb-toolbar">
-          <button class="btn btn-secondary" :disabled="!store.folder.parent" @click="up()">
+          <el-button class="btn btn-secondary" :disabled="!store.folder.parent" @click="up()">
             <span v-html="ic('back', 'sm')"></span>上一级
-          </button>
-          <button class="btn btn-secondary" :disabled="store.folder.loading" @click="browse(store.folder.cwd)">
+          </el-button>
+          <el-button class="btn btn-secondary" :disabled="store.folder.loading" @click="browse(store.folder.cwd)">
             <span v-html="ic('refresh', 'sm')"></span>刷新
-          </button>
-          <button class="btn btn-secondary" @click="picking = true">
+          </el-button>
+          <el-button class="btn btn-secondary" @click="picking = true">
             <span v-html="ic('folder', 'sm')"></span>目录选择器
-          </button>
+          </el-button>
         </div>
       </div>
 
       <div v-if="store.folder.loading" class="folder-empty"><span class="wb-spin"></span> 正在读取目录…</div>
       <div v-else-if="store.folder.error" class="folder-empty">
         目录读取失败：{{ store.folder.error }}
-        <button class="btn btn-secondary" style="margin-left:8px" @click="browse(store.folder.cwd)">重试</button>
+        <el-button class="btn btn-secondary" style="margin-left:8px" @click="browse(store.folder.cwd)">重试</el-button>
       </div>
       <div v-else-if="!store.folder.directories.length" class="folder-empty">此目录为空（可直接作为项目根目录）</div>
       <div v-else class="folder-grid">
@@ -118,12 +118,12 @@ watch(() => props.mode, () => { void browse() })
       </div>
 
       <div class="browser-actions">
-        <button v-if="isCreate" class="btn btn-primary btn-lg" :disabled="busy" @click="startWizard()">
+        <el-button type="primary" v-if="isCreate" class="btn btn-primary btn-lg" :disabled="busy" @click="startWizard()">
           <span v-html="ic('plus')"></span>在此登记项目
-        </button>
-        <button v-else class="btn btn-primary btn-lg" :disabled="busy" @click="importHere()">
+        </el-button>
+        <el-button type="primary" v-else class="btn btn-primary btn-lg" :disabled="busy" @click="importHere()">
           <span v-html="ic('download')"></span>导入此文件夹
-        </button>
+        </el-button>
       </div>
 
       <p class="wb-hint">

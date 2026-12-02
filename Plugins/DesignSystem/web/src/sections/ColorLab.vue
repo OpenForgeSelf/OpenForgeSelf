@@ -17,6 +17,7 @@ import { ApiError } from '../http'
 import { currentProject, effective, effectiveState, lastError, loadEffective, meta, setTheme, themeCode, themes, unauthorized } from '../state'
 import { aliasTarget, colorFamilies, isColorTheme, rampSteps, ratioText, wcagBadge } from '../design/derive'
 import PanelState from '../components/PanelState.vue'
+import { ElButton } from 'element-plus'
 
 /** 别名链最多追 8 跳（后端上限是 16 层，界面只展示前 8 跳并注明截断） */
 const MAX_HOPS = 8
@@ -221,8 +222,8 @@ onMounted(async () => {
           </label>
           <span class="ds-micro">
             配色主题
-            <button v-for="t in colorThemes" :key="t.code" class="ds-link" type="button" @click="pickTheme(t.code)">{{ t.code }}</button>
-            · <button class="ds-link" type="button" @click="refresh">刷新</button>
+            <el-button text v-for="t in colorThemes" :key="t.code" class="ds-link"  @click="pickTheme(t.code)">{{ t.code }}</el-button>
+            · <el-button text class="ds-link"  @click="refresh">刷新</el-button>
           </span>
         </div>
         <p v-if="compareBusy" class="ds-small">正在读取对照主题的令牌…</p>
@@ -308,7 +309,7 @@ onMounted(async () => {
           <span class="ds-micro">彩度 0~0.37</span>
           <input v-model="chroma" class="ds-input ds-input--narrow" type="number" min="0" max="0.37" step="0.01" />
         </label>
-        <button class="ds-btn" type="button" :disabled="busy" @click="runPreview">{{ busy ? '试算中…' : '试算' }}</button>
+        <el-button class="ds-btn"  :disabled="busy" @click="runPreview">{{ busy ? '试算中…' : '试算' }}</el-button>
       </div>
       <p v-if="busy" class="ds-small">后端计算中…</p>
       <p v-if="previewError" class="cl__error" role="alert">{{ previewError }}</p>

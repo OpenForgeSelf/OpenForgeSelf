@@ -137,7 +137,7 @@ function handleExport(): void {
         <ForgeCard class="sidebar" :padding="0">
           <div class="sidebar-header">
             <span class="sidebar-title">提示词库</span>
-            <button class="btn-new-prompts" aria-label="新建提示词">
+            <el-button type="primary" class="btn-new-prompts" aria-label="新建提示词">
               <svg
                 width="12"
                 height="12"
@@ -152,7 +152,7 @@ function handleExport(): void {
                 <line x1="5" y1="12" x2="19" y2="12" />
               </svg>
               新建提示词
-            </button>
+            </el-button>
           </div>
 
           <div class="prompt-list">

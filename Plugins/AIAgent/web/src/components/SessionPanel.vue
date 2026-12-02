@@ -9,11 +9,11 @@
 
       <div class="sess__name-row">
         <span class="sess__name" :title="sessionId">{{ sessionShort }}</span>
-        <button type="button" class="sess__icon-btn" aria-label="新会话" @click="$emit('new-session')">
+        <el-button text class="sess__icon-btn" aria-label="新会话" @click="$emit('new-session')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
           </svg>
-        </button>
+        </el-button>
       </div>
 
       <div class="sess__stats">
@@ -32,13 +32,10 @@
     <!-- 分组：历史会话（默认收起；点击切换一律回传全 id，杜绝 T3 前缀 bug） -->
     <div class="sess__grp">
       <div class="sess__head">
-        <button
-          type="button"
-          class="sess__head-toggle"
+        <el-button text class="sess__head-toggle"
           :aria-expanded="!historyCollapsed"
           :title="historyCollapsed ? '展开历史会话' : '收起历史会话'"
-          @click="historyCollapsed = !historyCollapsed"
-        >
+          @click="historyCollapsed = !historyCollapsed">
           <svg
             class="sess__chevron"
             :class="{ 'sess__chevron--collapsed': historyCollapsed }"
@@ -49,7 +46,7 @@
           >
             <path d="M6 9l6 6 6-6" />
           </svg>
-        </button>
+        </el-button>
         <ChatRound class="sess__head-icon" :size="14" />
         <span class="sess__title">历史会话</span>
         <span class="sess__count">{{ sessions.length }}</span>
@@ -69,13 +66,10 @@
             <span class="sess__item-title">{{ s.title }}</span>
             <span class="sess__item-meta">{{ fmtTime(s.lastTime) }} · {{ s.messageCount }} 条</span>
           </span>
-          <button
-            type="button"
-            class="sess__item-archive"
+          <el-button type="danger" text class="sess__item-archive"
             title="归档会话"
             aria-label="归档会话"
-            @click.stop="$emit('archive-session', s.sessionId)"
-          >
+            @click.stop="$emit('archive-session', s.sessionId)">
             <!-- 归档图标：内联 SVG（不引入新图标名，避免依赖宿主图标桥白名单） -->
             <svg
               viewBox="0 0 24 24"
@@ -89,7 +83,7 @@
               <path d="M5 10h14v10H5z" />
               <path d="M10 14h4" />
             </svg>
-          </button>
+          </el-button>
         </button>
         <EmptyHint v-if="sessions.length === 0" text="暂无历史会话" />
       </template>
@@ -122,17 +116,14 @@
       <div class="sess__head">
         <Cpu class="sess__head-icon" :size="14" />
         <span class="sess__title">Agent 列表</span>
-        <button
-          type="button"
-          class="sess__add"
+        <el-button text circle class="sess__add"
           title="新建 Agent"
           aria-label="新建 Agent"
-          @click="$emit('new-agent')"
-        >
+          @click="$emit('new-agent')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M12 5v14M5 12h14" />
           </svg>
-        </button>
+        </el-button>
       </div>
 
       <button
@@ -147,14 +138,11 @@
         <span class="sess__agent-dot"></span>
         <span class="sess__agent-name">{{ agent.avatar ? agent.avatar + ' ' : '' }}{{ agent.name }}</span>
         <span v-if="agent.id === activeAgentId" class="sess__agent-tag">当前</span>
-        <button
-          type="button"
-          class="sess__agent-edit"
+        <el-button text circle class="sess__agent-edit"
           title="编辑/管理 Agent"
-          @click.stop="$emit('edit-agent', agent)"
-        >
+          @click.stop="$emit('edit-agent', agent)">
           <Tools :size="12" />
-        </button>
+        </el-button>
       </button>
       <EmptyHint v-if="agents.length === 0" text="暂无 Agent" />
     </div>
@@ -174,6 +162,7 @@ import { computed, ref } from 'vue'
 import { ChatDotRound, ChatRound, Cpu, PieChart, Tools } from '@element-plus/icons-vue'
 import type { AgentDefinition, SessionSummary } from '../types'
 import EmptyHint from './EmptyHint.vue'
+import { ElButton } from 'element-plus'
 
 const props = defineProps<{
   /** 当前会话 id。 */

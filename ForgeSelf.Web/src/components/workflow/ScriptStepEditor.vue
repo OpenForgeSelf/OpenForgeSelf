@@ -99,20 +99,22 @@ watch(() => props.step, (newStep) => {
     <div class="editor-section">
       <div class="section-title">脚本模式</div>
       <div class="mode-switch">
-        <button
+        <el-button
+          size="small"
           class="mode-btn"
           :class="{ active: scriptMode === 'reference' }"
           @click="scriptMode = 'reference'"
         >
           引用脚本库
-        </button>
-        <button
+        </el-button>
+        <el-button
+          size="small"
           class="mode-btn"
           :class="{ active: scriptMode === 'inline' }"
           @click="scriptMode = 'inline'"
         >
           嵌入代码
-        </button>
+        </el-button>
       </div>
     </div>
 
@@ -165,13 +167,19 @@ watch(() => props.step, (newStep) => {
             placeholder="变量表达式 (如 {{var.name}})"
             class="variable-expr"
           />
-          <button class="remove-btn" title="删除" @click="removeParameterMapping(index)">
+          <el-button
+            size="small"
+            type="danger"
+            class="remove-btn"
+            title="删除"
+            @click="removeParameterMapping(index)"
+          >
             ✕
-          </button>
+          </el-button>
         </div>
-        <button class="add-param-btn" @click="addParameterMapping">
+        <el-button text size="small" class="add-param-btn" @click="addParameterMapping">
           + 添加参数映射
-        </button>
+        </el-button>
       </div>
       <div v-if="variableSuggestions.length > 0" class="variable-suggestions">
         <span class="hint-label">可用变量:</span>

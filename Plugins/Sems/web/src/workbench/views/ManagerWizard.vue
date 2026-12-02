@@ -84,9 +84,9 @@ async function next() {
           <div class="form-inline">
             <input :value="root" class="form-control" aria-label="项目目录" readonly
                    placeholder="尚未选择目录" />
-            <button class="btn-icon" aria-label="重选目录" @click="go('/create')">
+            <el-button text class="btn-icon" aria-label="重选目录" @click="go('/create')">
               <span v-html="ic('pencil', 'sm')"></span>
-            </button>
+            </el-button>
           </div>
           <div class="form-hint">目录必须已存在；Sems 只登记档案，不创建目录或脚手架。</div>
           <p v-if="!hasRoot" class="wb-hint" style="color:var(--el-color-error)">
@@ -130,13 +130,13 @@ async function next() {
       </template>
 
       <div class="form-actions">
-        <button class="btn btn-secondary btn-lg" :disabled="busy" @click="back()">
+        <el-button class="btn btn-secondary btn-lg" :disabled="busy" @click="back()">
           <span v-html="ic('close')"></span>{{ w.step === 0 ? '取消' : '上一步' }}
-        </button>
-        <button class="btn btn-primary btn-lg" :disabled="busy || (w.step === 0 && !hasRoot)" @click="next()">
+        </el-button>
+        <el-button type="primary" class="btn btn-primary btn-lg" :disabled="busy || (w.step === 0 && !hasRoot)" @click="next()">
           {{ busy ? '登记中…' : w.step === 1 ? '登记项目' : '下一步' }}
           <span v-html="ic(w.step === 1 ? 'check' : 'back', 'sm')"></span>
-        </button>
+        </el-button>
       </div>
     </div>
   </div>

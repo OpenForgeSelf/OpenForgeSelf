@@ -284,7 +284,8 @@ onMounted(() => {
     <!-- 工具栏：视图切换 + 新建 -->
     <div class="pp-toolbar">
       <div class="pp-seg" role="tablist" aria-label="权限策略视图">
-        <button
+        <el-button
+          size="small"
           class="pp-seg-btn"
           :class="{ 'pp-seg-btn--active': view === 'policy' }"
           role="tab"
@@ -292,8 +293,9 @@ onMounted(() => {
           @click="view = 'policy'"
         >
           策略配置
-        </button>
-        <button
+        </el-button>
+        <el-button
+          size="small"
           class="pp-seg-btn"
           :class="{ 'pp-seg-btn--active': view === 'audit' }"
           role="tab"
@@ -301,7 +303,7 @@ onMounted(() => {
           @click="view = 'audit'"
         >
           审计日志
-        </button>
+        </el-button>
       </div>
       <el-button
         v-if="view === 'policy'"
@@ -433,9 +435,11 @@ onMounted(() => {
               <div class="pp-rule-row">
                 <span class="pp-rule-name" :title="rule.toolName">{{ rule.toolName === '*' ? '兜底（其余工具）' : rule.toolName }}</span>
                 <div class="pp-rule-seg" role="radiogroup" :aria-label="`工具 ${rule.toolName} 决策`">
-                  <button
+                  <el-button
                     v-for="e in EFFECTS"
                     :key="e"
+                    text
+                    :type="rule.effect === e ? 'primary' : ''"
                     class="pp-rule-seg-btn"
                     :class="{ 'pp-rule-seg-btn--active': rule.effect === e }"
                     role="radio"
@@ -443,7 +447,7 @@ onMounted(() => {
                     @click="rule.effect = e"
                   >
                     {{ EFFECT_LABEL[e] }}
-                  </button>
+                  </el-button>
                 </div>
                 <el-button
                   v-if="rule.toolName !== '*'"

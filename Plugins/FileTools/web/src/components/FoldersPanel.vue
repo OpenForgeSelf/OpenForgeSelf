@@ -10,6 +10,7 @@ import {
   pickEmptyState
 } from './foldersModel'
 import { SCAN_STATE_NAME, type FolderSizeRow } from '../types/fileTools'
+import { ElButton } from 'element-plus'
 
 const store = useFolderScanStore()
 
@@ -105,17 +106,15 @@ function barWidth(row: FolderSizeRow, maxBytes?: number): string {
           <option v-for="n in topOptions" :key="n" :value="n">{{ n }}</option>
         </select>
       </label>
-      <button class="btn primary" :disabled="store.busy || store.isScanning" @click="store.startScan()">
+      <el-button type="primary" class="btn primary" :disabled="store.busy || store.isScanning" @click="store.startScan()">
         {{ store.isScanning ? '扫描中…' : '扫描' }}
-      </button>
-      <button class="btn" :disabled="!store.isScanning" @click="cancelScan()">取消</button>
-      <button
-        class="btn"
+      </el-button>
+      <el-button class="btn" :disabled="!store.isScanning" @click="cancelScan()">取消</el-button>
+      <el-button class="btn"
         :disabled="!store.hasResult || store.isScanning || !store.scanId"
-        @click="saveSnapshot()"
-      >
+        @click="saveSnapshot()">
         保存快照
-      </button>
+      </el-button>
       <input
         v-model="snapshotNote"
         class="note-input"
@@ -128,7 +127,7 @@ function barWidth(row: FolderSizeRow, maxBytes?: number): string {
     <div v-if="store.error" class="error-detail" role="alert">
       <div class="error-title">操作失败（原因留痕，不会一闪而过）</div>
       <pre class="error-text">{{ store.error }}</pre>
-      <button class="link-btn" @click="store.clearError()">清除</button>
+      <el-button text size="small" class="link-btn" @click="store.clearError()">清除</el-button>
     </div>
 
     <div v-if="store.view" class="summary">
@@ -185,14 +184,12 @@ function barWidth(row: FolderSizeRow, maxBytes?: number): string {
             <td class="col-num">{{ row.fileCount }}</td>
             <td class="col-num">{{ row.dirCount }}</td>
             <td class="col-op">
-              <button
-                v-if="row.relativePath && !row.isOther"
+              <el-button text size="small" v-if="row.relativePath && !row.isOther"
                 class="link-btn"
                 title="以该目录为新根重新扫描"
-                @click="store.drillInto(row)"
-              >
+                @click="store.drillInto(row)">
                 钻取
-              </button>
+              </el-button>
             </td>
           </tr>
         </tbody>
@@ -205,7 +202,7 @@ function barWidth(row: FolderSizeRow, maxBytes?: number): string {
     <div class="snapshots">
       <div class="section-head">
         <h2>快照</h2>
-        <button class="link-btn" @click="store.loadSnapshots()">刷新列表</button>
+        <el-button text size="small" class="link-btn" @click="store.loadSnapshots()">刷新列表</el-button>
       </div>
       <div v-if="store.snapshots.length === 0" class="empty small">
         暂无快照。完成一次扫描后点「保存快照」，之后可在这里做占用趋势对比。
@@ -231,10 +228,10 @@ function barWidth(row: FolderSizeRow, maxBytes?: number): string {
             <td class="col-num">{{ s.rootTotalFormatted }}</td>
             <td class="col-num">{{ s.top }}</td>
             <td class="col-op">
-              <button class="link-btn" @click="store.openSnapshot(s.id)">查看</button>
-              <button class="link-btn" @click="compareFrom = s.id">设为起点</button>
-              <button class="link-btn" @click="compareTo = s.id">设为终点</button>
-              <button class="link-btn danger" @click="removeSnapshot(s.id, s.rootPath)">删除</button>
+              <el-button text size="small" class="link-btn" @click="store.openSnapshot(s.id)">查看</el-button>
+              <el-button text size="small" class="link-btn" @click="compareFrom = s.id">设为起点</el-button>
+              <el-button text size="small" class="link-btn" @click="compareTo = s.id">设为终点</el-button>
+              <el-button type="danger" text size="small" class="link-btn danger" @click="removeSnapshot(s.id, s.rootPath)">删除</el-button>
             </td>
           </tr>
         </tbody>
@@ -242,7 +239,7 @@ function barWidth(row: FolderSizeRow, maxBytes?: number): string {
 
       <div v-if="store.snapshots.length >= 2" class="compare-bar">
         <span>趋势对比：起点 #{{ compareFrom ?? '未选' }} → 终点 #{{ compareTo ?? '未选' }}</span>
-        <button class="btn" :disabled="compareFrom === null || compareTo === null" @click="doCompare()">对比</button>
+        <el-button class="btn" :disabled="compareFrom === null || compareTo === null" @click="doCompare()">对比</el-button>
       </div>
       <p v-if="store.compareNote" class="hint">{{ store.compareNote }}</p>
       <table v-if="store.compareRows.length > 0" class="rank-table">
@@ -276,7 +273,7 @@ function barWidth(row: FolderSizeRow, maxBytes?: number): string {
     <div v-if="store.detail" class="snap-detail">
       <div class="section-head">
         <h2>快照 #{{ store.detail.snapshot.id }} 明细</h2>
-        <button class="link-btn" @click="store.detail = null">收起</button>
+        <el-button text size="small" class="link-btn" @click="store.detail = null">收起</el-button>
       </div>
       <table class="rank-table">
         <tbody>

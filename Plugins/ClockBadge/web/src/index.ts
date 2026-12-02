@@ -10,6 +10,7 @@
  */
 
 import ClockBadgeView from './ClockBadgeView.vue'
+import 'element-plus/es/components/button/style/css'
 
 export { ClockBadgeView }
 export default ClockBadgeView

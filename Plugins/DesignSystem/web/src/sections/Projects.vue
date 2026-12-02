@@ -32,6 +32,7 @@ import {
   unauthorized,
 } from '../state'
 import PanelState from '../components/PanelState.vue'
+import { ElButton } from 'element-plus'
 
 /** 与后端 `DesignProject.Kind` 的注释取值一致（product|console|brand|marketing|system，默认 product） */
 const KINDS = ['product', 'console', 'brand', 'marketing', 'system']
@@ -363,7 +364,7 @@ const previewThemeEntries = computed(() => Object.entries(previewData.value?.the
             <h4 class="ds-h4">项目清单</h4>
             <span class="ds-micro">
               {{ projects.length }} 个
-              <button class="ds-link" type="button" @click="reloadList">{{ listBusy ? '读取中…' : '重新读取' }}</button>
+              <el-button text class="ds-link"  @click="reloadList">{{ listBusy ? '读取中…' : '重新读取' }}</el-button>
             </span>
           </div>
 
@@ -400,10 +401,10 @@ const previewThemeEntries = computed(() => Object.entries(previewData.value?.the
                 <td class="ds-num pj__num">{{ p.componentCount }}</td>
                 <td class="ds-small">{{ shortTime(p.publishedAt) }}</td>
                 <td class="pj__ops">
-                  <button class="ds-mini" type="button" :disabled="p.id === currentProject?.id" @click="pick(p)">
+                  <el-button size="small" class="ds-mini"  :disabled="p.id === currentProject?.id" @click="pick(p)">
                     {{ p.id === currentProject?.id ? '当前' : '选为工作项目' }}
-                  </button>
-                  <button class="ds-mini ds-mini--danger" type="button" @click="archive(p)">归档</button>
+                  </el-button>
+                  <el-button type="danger" size="small" class="ds-mini ds-mini--danger"  @click="archive(p)">归档</el-button>
                 </td>
               </tr>
             </tbody>
@@ -433,7 +434,7 @@ const previewThemeEntries = computed(() => Object.entries(previewData.value?.the
             <span class="ds-micro">seedText（项目种子文本，可空）</span>
             <textarea v-model="seedText" class="ds-input pj__area" rows="2" placeholder="一句这个项目是什么；生成时它只作为参数线索，不参与判色"></textarea>
           </label>
-          <button class="ds-btn" type="submit" :disabled="!canCreate">{{ creating ? '创建中…' : '创建项目' }}</button>
+          <el-button class="ds-btn"  :disabled="!canCreate">{{ creating ? '创建中…' : '创建项目' }}</el-button>
           <p v-if="createHint" class="pj__hint">{{ createHint }}</p>
           <p v-if="createError" class="pj__error" role="alert">后端原文：{{ createError }}</p>
         </form>
@@ -534,12 +535,12 @@ const previewThemeEntries = computed(() => Object.entries(previewData.value?.the
           <p v-if="paramProblem" class="pj__error" role="alert">{{ paramProblem }}</p>
 
           <div class="pj__acts ds-row ds-wrap ds-gap-3">
-            <button class="ds-btn" type="button" :disabled="!canPreview" @click="runPreview">
+            <el-button class="ds-btn"  :disabled="!canPreview" @click="runPreview">
               {{ previewBusy ? '计算中…' : '① 预览（不落库）' }}
-            </button>
-            <button class="ds-btn ds-btn--primary" type="button" :disabled="!canGenerate" @click="runGenerate">
+            </el-button>
+            <el-button type="primary" class="ds-btn ds-btn--primary"  :disabled="!canGenerate" @click="runGenerate">
               {{ genBusy ? '写入中…' : '② 确认写入（generate）' }}
-            </button>
+            </el-button>
             <label class="pj__check pj__check--risk">
               <input v-model="overwrite" type="checkbox" />
               <span>overwrite=true</span>
@@ -637,8 +638,8 @@ const previewThemeEntries = computed(() => Object.entries(previewData.value?.the
           </label>
         </div>
         <div class="ds-row ds-wrap ds-gap-3">
-          <button class="ds-btn" type="button" :disabled="saving" @click="saveProject">{{ saving ? '保存中…' : '保存（PUT projects/{id}）' }}</button>
-          <button class="ds-mini ds-mini--danger" type="button" @click="archiveCurrent">归档本项目</button>
+          <el-button class="ds-btn"  :disabled="saving" @click="saveProject">{{ saving ? '保存中…' : '保存（PUT projects/{id}）' }}</el-button>
+          <el-button type="danger" size="small" class="ds-mini ds-mini--danger"  @click="archiveCurrent">归档本项目</el-button>
           <span class="ds-micro pj__note">status 三态 draft|published|archived；archived 是软删 —— 令牌与审计行都还在，随时可改回 draft。</span>
         </div>
         <p v-if="writeHint" class="pj__hint">{{ writeHint }}</p>

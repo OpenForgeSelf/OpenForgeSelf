@@ -7,6 +7,7 @@ import AppLogo from './AppLogo.vue'
 import { useFileToolsStore } from '../stores/fileTools'
 import { fileToolsApi } from '../services/fileToolsApi'
 import type { CleanupFilterType } from '../types/fileTools'
+import { ElButton } from 'element-plus'
 
 const store = useFileToolsStore()
 const showConfirmDialog = ref(false)
@@ -101,9 +102,9 @@ function getConditionOptions(filterType: CleanupFilterType): { value: string; la
               placeholder="选择或输入目录路径"
               @input="(e) => store.setSelectedDirectory((e.target as HTMLInputElement).value)"
             />
-            <button class="btn btn-sm btn-secondary" @click="setDemoDirectory">
+            <el-button size="small" class="btn btn-sm btn-secondary" @click="setDemoDirectory">
               示例
-            </button>
+            </el-button>
           </div>
         </div>
 
@@ -144,21 +145,17 @@ function getConditionOptions(filterType: CleanupFilterType): { value: string; la
                 {{ getFilterLabel(rule.filterType) }}
               </div>
               <div class="rule-actions">
-                <button
-                  class="icon-btn toggle-btn"
+                <el-button text size="small" class="icon-btn toggle-btn"
                   :class="{ active: rule.enabled }"
                   aria-label="启用/禁用"
-                  @click="store.updateCleanupRule(rule.id, { enabled: !rule.enabled })"
-                >
+                  @click="store.updateCleanupRule(rule.id, { enabled: !rule.enabled })">
                   {{ rule.enabled ? '✓' : '○' }}
-                </button>
-                <button
-                  class="icon-btn delete-btn"
+                </el-button>
+                <el-button type="danger" text size="small" class="icon-btn delete-btn"
                   aria-label="删除"
-                  @click="store.removeCleanupRule(rule.id)"
-                >
+                  @click="store.removeCleanupRule(rule.id)">
                   🗑️
-                </button>
+                </el-button>
               </div>
             </div>
 
@@ -310,20 +307,16 @@ function getConditionOptions(filterType: CleanupFilterType): { value: string; la
     </div>
 
     <div class="action-bar">
-      <button
-        class="btn btn-primary"
+      <el-button type="primary" class="btn btn-primary"
         :disabled="!store.selectedDirectory || store.isProcessing"
-        @click="store.previewCleanup()"
-      >
+        @click="store.previewCleanup()">
         🔍 预览清理
-      </button>
-      <button
-        class="btn btn-danger"
+      </el-button>
+      <el-button type="danger" class="btn btn-danger"
         :disabled="selectedCount === 0 || store.isProcessing"
-        @click="handleExecute"
-      >
+        @click="handleExecute">
         🗑️ 执行清理
-      </button>
+      </el-button>
     </div>
 
     <el-dialog
@@ -359,8 +352,8 @@ function getConditionOptions(filterType: CleanupFilterType): { value: string; la
         </p>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" @click="cancelExecute">取消</button>
-        <button class="btn btn-danger" @click="confirmExecute">确认删除</button>
+        <el-button class="btn btn-secondary" @click="cancelExecute">取消</el-button>
+        <el-button type="danger" class="btn btn-danger" @click="confirmExecute">确认删除</el-button>
       </div>
     </el-dialog>
   </div>

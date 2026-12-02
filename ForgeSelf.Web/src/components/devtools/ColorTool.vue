@@ -143,30 +143,33 @@ onMounted(() => {
 <template>
   <div class="color-tool">
     <div class="color-tabs">
-      <button
+      <el-button
+        text
         class="color-tab"
         :class="{ active: activeTab === 'convert' }"
         @click="activeTab = 'convert'"
       >
         <i class="fa-solid fa-arrows-rotate" />
         颜色转换
-      </button>
-      <button
+      </el-button>
+      <el-button
+        text
         class="color-tab"
         :class="{ active: activeTab === 'palette' }"
         @click="activeTab = 'palette'"
       >
         <i class="fa-solid fa-palette" />
         调色板
-      </button>
-      <button
+      </el-button>
+      <el-button
+        text
         class="color-tab"
         :class="{ active: activeTab === 'contrast' }"
         @click="activeTab = 'contrast'"
       >
         <i class="fa-solid fa-circle-half-stroke" />
         对比度
-      </button>
+      </el-button>
     </div>
 
     <div v-if="activeTab === 'convert'" class="convert-section">
@@ -199,10 +202,10 @@ onMounted(() => {
         <div class="format-section">
           <div class="section-header">
             <span class="section-title">HEX</span>
-            <button class="copy-btn-sm" @click="copyToClipboard(colorResult?.hex || '')">
+            <el-button size="small" class="copy-btn-sm" @click="copyToClipboard(colorResult?.hex || '')">
               <i class="fa-regular fa-copy" />
               复制
-            </button>
+            </el-button>
           </div>
           <div class="hex-input-row">
             <span class="hash-symbol">#</span>
@@ -225,10 +228,10 @@ onMounted(() => {
         <div class="format-section">
           <div class="section-header">
             <span class="section-title">RGB</span>
-            <button class="copy-btn-sm" @click="copyToClipboard(colorResult?.rgbString || '')">
+            <el-button size="small" class="copy-btn-sm" @click="copyToClipboard(colorResult?.rgbString || '')">
               <i class="fa-regular fa-copy" />
               复制
-            </button>
+            </el-button>
           </div>
           <div class="rgb-inputs">
             <div class="rgb-input-group">
@@ -268,10 +271,10 @@ onMounted(() => {
         <div class="format-section">
           <div class="section-header">
             <span class="section-title">HSL</span>
-            <button class="copy-btn-sm" @click="copyToClipboard(colorResult?.hslString || '')">
+            <el-button size="small" class="copy-btn-sm" @click="copyToClipboard(colorResult?.hslString || '')">
               <i class="fa-regular fa-copy" />
               复制
-            </button>
+            </el-button>
           </div>
           <div class="hsl-inputs">
             <div class="hsl-input-group">
@@ -336,9 +339,10 @@ onMounted(() => {
         <div class="control-group">
           <label class="control-label">配色方案</label>
           <div class="scheme-buttons">
-            <button
+            <el-button
               v-for="scheme in colorSchemes"
               :key="scheme.value"
+              size="small"
               class="scheme-btn"
               :class="{ active: paletteScheme === scheme.value }"
               :title="scheme.label"
@@ -346,7 +350,7 @@ onMounted(() => {
             >
               <i :class="['fa-solid', scheme.icon]" />
               <span>{{ scheme.label }}</span>
-            </button>
+            </el-button>
           </div>
         </div>
 
@@ -374,15 +378,15 @@ onMounted(() => {
               :style="{ background: color }"
             >
               <div class="palette-color-actions">
-                <button class="action-btn" title="复制" @click="copyToClipboard(color)">
+                <el-button class="action-btn" title="复制" @click="copyToClipboard(color)">
                   <i class="fa-regular fa-copy" />
-                </button>
-                <button class="action-btn" title="设为前景色" @click="useAsForeground(color)">
+                </el-button>
+                <el-button class="action-btn" title="设为前景色" @click="useAsForeground(color)">
                   <i class="fa-solid fa-font" />
-                </button>
-                <button class="action-btn" title="设为背景色" @click="useAsBackground(color)">
+                </el-button>
+                <el-button class="action-btn" title="设为背景色" @click="useAsBackground(color)">
                   <i class="fa-solid fa-paint-roller" />
-                </button>
+                </el-button>
               </div>
             </div>
             <div class="palette-color-info">

@@ -180,10 +180,10 @@ const brainIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
           <span class="stat-chip">总计 <strong>{{ total }}</strong></span>
           <span class="stat-chip">今日 <strong>{{ stats?.todayAccessed || 0 }}</strong></span>
           <span class="stat-chip">本周 <strong>{{ stats?.weekAccessed || 0 }}</strong></span>
-          <button class="btn btn-primary" @click="showAddMemory = true">
+          <el-button type="primary" class="btn btn-primary" @click="showAddMemory = true">
             <i class="fa-solid fa-plus" />
             新建记忆
-          </button>
+          </el-button>
         </template>
       </PageHead>
 
@@ -193,9 +193,9 @@ const brainIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
           <div class="sidebar-section">
             <div class="sidebar-header">
               <span>分类</span>
-              <button class="btn-icon" title="添加分类" @click="showAddCategory = true">
+              <el-button text class="btn-icon" title="添加分类" @click="showAddCategory = true">
                 <i class="fa-solid fa-plus" />
-              </button>
+              </el-button>
             </div>
             <div class="category-list">
               <div
@@ -334,30 +334,32 @@ const brainIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
               sub="0 KB · 尚未沉淀任何记忆"
             >
               <template #action>
-                <button class="btn btn-primary" @click="showAddMemory = true">
+                <el-button type="primary" class="btn btn-primary" @click="showAddMemory = true">
                   <i class="fa-solid fa-plus" />
                   新建记忆
-                </button>
+                </el-button>
               </template>
             </EmptyState>
           </div>
 
           <div v-if="total > pageSize" class="pagination">
-            <button
+            <el-button
+              size="small"
               class="btn-page"
               :disabled="currentPage <= 1"
               @click="changePage(currentPage - 1)"
             >
               <i class="fa-solid fa-chevron-left" />
-            </button>
+            </el-button>
             <span class="page-info">第 {{ currentPage }} / {{ Math.ceil(total / pageSize) }} 页</span>
-            <button
+            <el-button
+              size="small"
               class="btn-page"
               :disabled="currentPage >= Math.ceil(total / pageSize)"
               @click="changePage(currentPage + 1)"
             >
               <i class="fa-solid fa-chevron-right" />
-            </button>
+            </el-button>
           </div>
         </div>
       </div>
@@ -377,9 +379,9 @@ const brainIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
             <AppLogo :size="26" />
             <h3>新建记忆</h3>
           </div>
-          <button class="btn-icon" @click="showAddMemory = false">
+          <el-button text class="btn-icon" @click="showAddMemory = false">
             <i class="fa-solid fa-xmark" />
-          </button>
+          </el-button>
         </div>
       </template>
       <div class="modal-body">
@@ -426,10 +428,10 @@ const brainIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn" @click="showAddMemory = false">取消</button>
-        <button class="btn btn-primary" :disabled="!newMemory.title || !newMemory.content" @click="handleAddMemory">
+        <el-button class="btn" @click="showAddMemory = false">取消</el-button>
+        <el-button type="primary" class="btn btn-primary" :disabled="!newMemory.title || !newMemory.content" @click="handleAddMemory">
           保存
-        </button>
+        </el-button>
       </div>
     </el-dialog>
 
@@ -446,9 +448,9 @@ const brainIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
             <AppLogo :size="26" />
             <h3>新建分类</h3>
           </div>
-          <button class="btn-icon" @click="showAddCategory = false">
+          <el-button text class="btn-icon" @click="showAddCategory = false">
             <i class="fa-solid fa-xmark" />
-          </button>
+          </el-button>
         </div>
       </template>
       <div class="modal-body">
@@ -466,10 +468,10 @@ const brainIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn" @click="showAddCategory = false">取消</button>
-        <button class="btn btn-primary" :disabled="!newCategory.name" @click="handleAddCategory">
+        <el-button class="btn" @click="showAddCategory = false">取消</el-button>
+        <el-button type="primary" class="btn btn-primary" :disabled="!newCategory.name" @click="handleAddCategory">
           创建
-        </button>
+        </el-button>
       </div>
     </el-dialog>
 
@@ -477,9 +479,9 @@ const brainIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
     <div v-if="selectedMemory" class="memory-detail-drawer" :class="{ open: showDetail }">
       <div class="drawer-header">
         <h3>{{ selectedMemory.title }}</h3>
-        <button class="btn-icon" @click="showDetail = false">
+        <el-button text class="btn-icon" @click="showDetail = false">
           <i class="fa-solid fa-xmark" />
-        </button>
+        </el-button>
       </div>
       <div class="drawer-body">
         <div class="detail-meta">
@@ -512,10 +514,10 @@ const brainIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
         </div>
       </div>
       <div class="drawer-footer">
-        <button class="btn btn-danger" @click="handleDeleteMemory">
+        <el-button type="danger" class="btn btn-danger" @click="handleDeleteMemory">
           <i class="fa-solid fa-trash" />
           删除
-        </button>
+        </el-button>
       </div>
     </div>
   </div>

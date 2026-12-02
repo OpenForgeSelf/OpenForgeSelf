@@ -231,7 +231,7 @@ onUnmounted(() => {
   <div class="script-runner">
     <PageHead eyebrow="Script Runner · 脚本运行器" title="脚本库 · 编辑器 · 输出">
       <template #actions>
-        <button class="btn-new" @click="handleCreate">
+        <el-button type="primary" class="btn-new" @click="handleCreate">
           <svg
             width="12"
             height="12"
@@ -245,7 +245,7 @@ onUnmounted(() => {
             <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
           </svg>
           新建
-        </button>
+        </el-button>
       </template>
     </PageHead>
 
@@ -254,15 +254,16 @@ onUnmounted(() => {
       <aside class="sidebar">
         <!-- Language Filter -->
         <div class="lang-filters">
-          <button
+          <el-button
             v-for="filter in langFilters"
             :key="filter"
+            text
+            :type="activeLangFilter === filter ? 'primary' : ''"
             class="lang-pill"
-            :data-active="activeLangFilter === filter"
             @click="activeLangFilter = filter"
           >
             {{ filter }}
-          </button>
+          </el-button>
         </div>
 
         <!-- Script List -->
@@ -316,7 +317,7 @@ onUnmounted(() => {
               </svg>
             </template>
             <template #action>
-              <button class="btn-new btn-new--large" @click="handleCreate">
+              <el-button type="primary" class="btn-new btn-new--large" @click="handleCreate">
                 <svg
                   width="14"
                   height="14"
@@ -330,7 +331,7 @@ onUnmounted(() => {
                   <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
                 </svg>
                 新建脚本
-              </button>
+              </el-button>
             </template>
           </EmptyState>
         </div>
@@ -344,7 +345,7 @@ onUnmounted(() => {
               <span v-if="activeScript" class="lang-badge" :class="langBadgeClass(activeScript.language)">{{ langBadgeLabel(activeScript.language) }}</span>
             </div>
             <div class="toolbar-actions">
-              <button class="btn-action btn-action--run" @click="activeScript && handleEditorRun(activeScript)">
+              <el-button type="primary" class="btn-action btn-action--run" @click="activeScript && handleEditorRun(activeScript)">
                 <svg
                   width="14"
                   height="14"
@@ -358,8 +359,8 @@ onUnmounted(() => {
                   <polygon points="5 3 19 12 5 21 5 3" />
                 </svg>
                 运行
-              </button>
-              <button class="btn-action btn-action--stop" :disabled="!showConsole" @click="handleConsoleCancel">
+              </el-button>
+              <el-button type="danger" class="btn-action btn-action--stop" :disabled="!showConsole" @click="handleConsoleCancel">
                 <svg
                   width="14"
                   height="14"
@@ -373,8 +374,8 @@ onUnmounted(() => {
                   <rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" />
                 </svg>
                 停止
-              </button>
-              <button class="btn-action btn-action--ghost">
+              </el-button>
+              <el-button text class="btn-action btn-action--ghost">
                 <svg
                   width="14"
                   height="14"
@@ -388,8 +389,8 @@ onUnmounted(() => {
                   <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z" />
                 </svg>
                 AI 生成
-              </button>
-              <button class="btn-action btn-action--ghost" @click="handleCodeSave">
+              </el-button>
+              <el-button text class="btn-action btn-action--ghost" @click="handleCodeSave">
                 <svg
                   width="14"
                   height="14"
@@ -403,7 +404,7 @@ onUnmounted(() => {
                   <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><polyline points="17 21 17 13 7 13 7 21" /><polyline points="7 3 7 8 15 8" />
                 </svg>
                 保存
-              </button>
+              </el-button>
             </div>
           </div>
 
@@ -424,7 +425,7 @@ onUnmounted(() => {
           <div class="output-panel">
             <div class="output-header">
               <span class="output-title">输出</span>
-              <button class="btn-action btn-action--ghost btn-action--sm" @click="handleClearOutput">
+              <el-button text size="small" class="btn-action btn-action--ghost btn-action--sm" @click="handleClearOutput">
                 <svg
                   width="12"
                   height="12"
@@ -438,7 +439,7 @@ onUnmounted(() => {
                   <path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
                 </svg>
                 清除
-              </button>
+              </el-button>
             </div>
             <div class="output-content">
               <pre class="output-text"><span
@@ -471,7 +472,13 @@ onUnmounted(() => {
             <AppLogo :size="26" />
             <h3>配置参数</h3>
           </div>
-          <button class="modal-close" aria-label="关闭" @click="handleParameterFormCancel">
+          <el-button
+            text
+            circle
+            class="modal-close"
+            aria-label="关闭"
+            @click="handleParameterFormCancel"
+          >
             <svg
               width="16"
               height="16"
@@ -484,7 +491,7 @@ onUnmounted(() => {
             >
               <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
             </svg>
-          </button>
+          </el-button>
         </div>
       </template>
       <div class="modal-body">

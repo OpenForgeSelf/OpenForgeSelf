@@ -16,6 +16,7 @@ import { matchTrigger } from '../utils/trigger'
 import { getAuth } from '../utils/auth'
 import { useRemote } from '../composables/useRemote'
 import { formatWhen } from '../utils/sessions'
+import { ElButton } from 'element-plus'
 
 const props = defineProps({
   config: { type: Object, required: true },
@@ -819,17 +820,15 @@ defineExpose({
     :style="rootStyle"
   >
     <!-- 启动按钮（内联模式不渲染：面板常驻、无悬浮球） -->
-    <button
-      v-if="!config.inline"
+    <el-button circle v-if="!config.inline"
       ref="launcherEl"
       class="aiw-launcher"
-      type="button"
+      
       aria-haspopup="dialog"
       :aria-controls="panelId"
       :aria-label="isOpen ? '收起助手' : '打开助手'"
       :aria-expanded="isOpen ? 'true' : 'false'"
-      @click="toggle"
-    >
+      @click="toggle">
       <span v-if="!isOpen" class="aiw-launcher__glow"></span>
       <svg v-if="!isOpen" viewBox="0 0 24 24" aria-hidden="true">
         <path
@@ -847,7 +846,7 @@ defineExpose({
         />
       </svg>
       <span v-if="unread > 0 && !isOpen" class="aiw-launcher__badge">{{ unread > 99 ? '99+' : unread }}</span>
-    </button>
+    </el-button>
 
     <!-- 对话面板 -->
     <Transition name="aiw-pop">
@@ -887,52 +886,49 @@ defineExpose({
                 :class="{ 'is-stale': isStale }"
                 :title="isStale ? '数据可能已过期' : ''"
               >{{ freshnessText }}{{ isStale ? ' · 可能已过期' : '' }}</span>
-              <button
-                v-if="remoteEnabled"
+              <el-button text v-if="remoteEnabled"
                 class="aiw-remote"
                 :class="`is-${remoteState}`"
-                type="button"
+                
                 :title="showPair ? '收起配对信息' : '手机遥控配对'"
-                @click="showPair = !showPair"
-              >
+                @click="showPair = !showPair">
                 <i class="aiw-remote__dot"></i>{{ remoteLabel }}
-              </button>
+              </el-button>
             </div>
           </div>
           <div class="aiw-header__actions">
-            <button
-              v-if="historyOn()"
+            <el-button text v-if="historyOn()"
               ref="historyBtnEl"
               class="aiw-history-toggle"
-              type="button"
+              
               :title="showHistory ? '收起会话历史' : '会话历史'"
               :aria-label="showHistory ? '收起会话历史' : '会话历史'"
               :aria-expanded="showHistory ? 'true' : 'false'"
               :aria-controls="historyId"
-              @click="toggleHistory"
-            >
+              @click="toggleHistory">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 3a9 9 0 1 0 8.5 12h-2.2A6.8 6.8 0 1 1 12 5.2c1.9 0 3.6.8 4.8 2H14v2h6V3h-2v2.3A9 9 0 0 0 12 3Zm-1 4v6l5 3 1-1.7-4-2.4V7h-2Z" fill="currentColor" />
               </svg>
-            </button>
-            <button
-              type="button"
+            </el-button>
+            <el-button
+              text
+              circle
               :title="historyOn() ? '新建会话' : '清空对话'"
               :aria-label="historyOn() ? '新建会话' : '清空对话'"
               @click="handleReset"
-            >
+              >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   d="M9.5 3h5l.8 2H20v2H4V5h4.7l.8-2ZM6.2 9h11.6l-.9 11.1A2 2 0 0 1 14.9 22H9.1a2 2 0 0 1-2-1.9L6.2 9Zm3.3 2.4v7.2h1.6v-7.2H9.5Zm3.4 0v7.2h1.6v-7.2h-1.6Z"
                   fill="currentColor"
                 />
               </svg>
-            </button>
-            <button v-if="!config.inline" type="button" title="收起" aria-label="收起助手" @click="close">
+            </el-button>
+            <el-button v-if="!config.inline" text circle title="收起" aria-label="收起助手" @click="close">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M5 11h14v2H5z" fill="currentColor" />
               </svg>
-            </button>
+            </el-button>
           </div>
         </header>
 
@@ -948,8 +944,8 @@ defineExpose({
         >
           <div class="aiw-history__head">
             <span class="aiw-history__h">会话历史</span>
-            <button type="button" class="aiw-history__new" @click="onNewSession">新建</button>
-            <button type="button" class="aiw-history__x" aria-label="收起会话历史" @click="closeHistory">×</button>
+            <el-button type="primary" size="small" class="aiw-history__new" @click="onNewSession">新建</el-button>
+            <el-button text circle class="aiw-history__x" aria-label="收起会话历史" @click="closeHistory">×</el-button>
           </div>
           <ul class="aiw-history__list">
             <li
@@ -967,21 +963,18 @@ defineExpose({
                 <span class="aiw-history__title">{{ s.title }}</span>
                 <span class="aiw-history__meta">{{ s.count }} 条 · {{ whenText(s.updatedAt) }}</span>
               </button>
-              <button
-                type="button"
-                class="aiw-history__del"
+              <el-button type="danger" text circle class="aiw-history__del"
                 :aria-label="'删除会话：' + s.title"
-                @click="onRemoveSession(s.id)"
-              >×</button>
+                @click="onRemoveSession(s.id)">×</el-button>
             </li>
           </ul>
           <div class="aiw-history__foot">
             <span>共 {{ sessions.length }} 个</span>
-            <button type="button" class="aiw-history__clear" @click="onClearSessions">
+            <el-button type="danger" text size="small" class="aiw-history__clear" @click="onClearSessions">
               {{ clearArmed ? '确认清空？' : '清空全部' }}
-            </button>
-            <button type="button" class="aiw-history__dl" title="导出当前会话为 Markdown" @click="onExportSession">导出</button>
-            <button type="button" class="aiw-history__dl" title="导出全部会话为 Markdown" @click="onExportAll">全部</button>
+            </el-button>
+            <el-button text size="small" class="aiw-history__dl" title="导出当前会话为 Markdown" @click="onExportSession">导出</el-button>
+            <el-button text size="small" class="aiw-history__dl" title="导出全部会话为 Markdown" @click="onExportAll">全部</el-button>
           </div>
         </div>
 
@@ -1017,7 +1010,7 @@ defineExpose({
             <div v-if="remoteEnabled && showPair" class="aiw-pair">
               <div class="aiw-pair__head">
                 <span>手机遥控</span>
-                <button type="button" class="aiw-pair__x" aria-label="收起" @click="showPair = false">×</button>
+                <el-button text circle class="aiw-pair__x" aria-label="收起" @click="showPair = false">×</el-button>
               </div>
               <div v-if="remoteState === 'expired'" class="aiw-pair__expired">配对码已过期，请点击「换一个码」重新配对</div>
               <img v-if="remoteQrSrc" class="aiw-pair__qr" :src="remoteQrSrc" alt="遥控配对二维码" />
@@ -1025,8 +1018,8 @@ defineExpose({
               <div class="aiw-pair__url">{{ pairUrl }}</div>
               <div class="aiw-pair__foot">
                 <span>已接收 {{ remoteCount }} 条</span>
-                <button type="button" @click="remoteRotate()">换一个码</button>
-                <button type="button" @click="remoteUnpair()">断开</button>
+                <el-button text size="small" @click="remoteRotate()">换一个码</el-button>
+                <el-button text size="small" @click="remoteUnpair()">断开</el-button>
               </div>
             </div>
             <!-- 状态矩阵：加载中 / 空状态。
@@ -1070,75 +1063,64 @@ defineExpose({
         <!-- FR-218 用户消息刻度条：一条输入一条刻度，悬浮看内容，点击跳过去。
              少于 2 条输入不显示 —— 一条刻度说明不了任何事，只会让人以为坏了。 -->
         <div v-if="userTicks.length > 1" class="aiw-rail" role="navigation" aria-label="用户消息导航">
-          <button
-            v-for="(t, i) in userTicks"
+          <el-button text v-for="(t, i) in userTicks"
             :key="t.id"
-            type="button"
+            
             class="aiw-rail__t"
             :class="{ 'is-on': i === activeTick }"
             :aria-current="i === activeTick ? 'true' : null"
             :aria-label="'跳到第 ' + (i + 1) + ' 条输入：' + t.text"
-            @click="jumpToMessage(t.id)"
-          >
+            @click="jumpToMessage(t.id)">
             <span class="aiw-rail__tip">{{ t.text }}</span>
-          </button>
+          </el-button>
         </div>
         </div>
 
         <!-- FR-217 回到底部：只在内容不在最底下时出现。
              挂在零高度锚点上 —— 输入区多高、提示条有没有，都不影响它的位置。 -->
         <div class="aiw-jumpwrap">
-          <button
-            v-if="!atBottom"
+          <el-button text circle v-if="!atBottom"
             class="aiw-jump"
-            type="button"
+            
             title="回到最新消息"
             aria-label="回到最新消息"
-            @click="jumpToBottom"
-          >
+            @click="jumpToBottom">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 16.2 6 10.2l1.4-1.4L12 13.4l4.6-4.6L18 10.2Z" fill="currentColor" />
               <path d="M11 4h2v8h-2z" fill="currentColor" />
             </svg>
             <span v-if="belowCount" class="aiw-jump__n">{{ belowCount > 9 ? '9+' : belowCount }}</span>
-          </button>
+          </el-button>
         </div>
 
         <div v-if="showQuick" class="aiw-quick">
-          <button
-            v-for="q in config.quickReplies"
+          <el-button text size="small" v-for="q in config.quickReplies"
             :key="q"
             class="aiw-chip"
-            type="button"
-            @click="doSend(q)"
-          >
+            
+            @click="doSend(q)">
             {{ q }}
-          </button>
+          </el-button>
         </div>
 
         <!-- 计划 Run 贴流状态条：当前步骤 / 卡住 / 继续（不进 messages，与 aiw-status 同区）。 -->
         <div v-if="config.runStrip?.visible" class="aiw-runstrip" role="status" aria-live="polite">
           <div class="aiw-runstrip__row">
-            <button
-              type="button"
-              class="aiw-runstrip__main"
+            <el-button text class="aiw-runstrip__main"
               :aria-expanded="runStripExpanded ? 'true' : 'false'"
-              @click="runStripExpanded = !runStripExpanded"
-            >
+              @click="runStripExpanded = !runStripExpanded">
               <span class="aiw-runstrip__badge">{{ config.runStrip.statusLabel || '执行中' }}</span>
               <span v-if="config.runStrip.stepLabel" class="aiw-runstrip__step">{{ config.runStrip.stepLabel }}</span>
               <span v-if="config.runStrip.taskPreview" class="aiw-runstrip__task">{{ config.runStrip.taskPreview }}</span>
-            </button>
+            </el-button>
             <div class="aiw-runstrip__actions">
-              <button
-                v-if="config.runStrip.canResume"
-                type="button"
+              <el-button type="primary" size="small" v-if="config.runStrip.canResume"
+                
                 class="aiw-runstrip__btn aiw-runstrip__btn--primary"
-                @click="config.runStrip.onResume?.()"
-              >
+                @click="config.runStrip.onResume?.()">
                 继续
-              </button>
-              <button type="button" class="aiw-runstrip__btn" @click="config.runStrip.onOpenDetail?.()">详情</button>
+              </el-button>
+              <el-button text size="small" class="aiw-runstrip__btn" @click="config.runStrip.onOpenDetail?.()">详情</el-button>
             </div>
           </div>
           <p v-if="runStripExpanded && config.runStrip.hint" class="aiw-runstrip__hint">{{ config.runStrip.hint }}</p>
@@ -1151,13 +1133,13 @@ defineExpose({
           <div v-if="retrying" class="aiw-retry" role="status">
             <i class="aiw-retry__dot"></i>
             <span>连接失败，{{ retrying.delay }}ms 后重试（第 {{ retrying.attempt }}/{{ retrying.total }} 次）</span>
-            <button type="button" @click="abort">取消</button>
+            <el-button text size="small" @click="abort">取消</el-button>
           </div>
           <!-- Q-09 续传提示：让用户知道「在补」，而不是「卡住了」 -->
           <div v-if="reconnecting" class="aiw-reconnect" role="status">
             <i class="aiw-retry__dot"></i>
             <span>连接中断，正在续传（第 {{ reconnecting.attempt }}/{{ reconnecting.total }} 次）…</span>
-            <button type="button" @click="abort">取消</button>
+            <el-button text size="small" @click="abort">取消</el-button>
           </div>
           <div v-if="fellBackToMock" class="aiw-fallback" role="status">
             <i class="aiw-retry__dot"></i>
@@ -1165,7 +1147,7 @@ defineExpose({
           </div>
           <div v-if="error" class="aiw-error" role="alert">
             <span>{{ error }}</span>
-            <button v-if="canRetry" type="button" @click="retry">重试</button>
+            <el-button v-if="canRetry" text size="small" @click="retry">重试</el-button>
           </div>
         </div>
 
@@ -1239,22 +1221,20 @@ defineExpose({
             @access-change="(m) => props.config.contextBar.access?.onChange?.(m)"
           />
             </div>
-            <button
-              class="aiw-send"
+            <el-button type="primary" class="aiw-send"
               :class="{ 'is-stop': sending }"
-              type="button"
+              
               :disabled="!sending && !canSend"
               :title="sending ? '停止生成' : '发送 (Enter)'"
               :aria-label="sending ? '停止生成' : '发送'"
-              @click="sending ? stop() : doSend()"
-            >
+              @click="sending ? stop() : doSend()">
               <svg v-if="!sending" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M3.4 20.6 21.5 12 3.4 3.4l.02 6.7L15.3 12 3.42 13.9Z" fill="currentColor" />
               </svg>
               <svg v-else viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="7" y="7" width="10" height="10" rx="1.6" fill="currentColor" />
               </svg>
-            </button>
+            </el-button>
           </div>
           <div v-if="config.showFooterNote && config.footerNote" class="aiw-note">
             {{ config.footerNote }}

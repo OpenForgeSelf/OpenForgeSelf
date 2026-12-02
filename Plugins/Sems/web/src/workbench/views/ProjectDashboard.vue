@@ -4,6 +4,7 @@
  * 数值全部来自真实项目档案 / 运行命令 / 运行会话，不再用静态示例数字。
  */
 import { computed, onMounted, ref, watch } from 'vue'
+import { ElButton } from 'element-plus'
 import { ic } from '../icons'
 import {
   store, currentProject, go, projectPorts, refreshRunningCount,
@@ -46,12 +47,12 @@ watch(() => p.value?.id, () => loadOverviewStats())
       </div>
       <div class="proj-tools">
         <span class="badge muted">{{ p.source }}</span>
-        <button class="btn btn-secondary" @click="refreshRunningCount()">
+        <el-button class="btn btn-secondary" @click="refreshRunningCount()">
           <span v-html="ic('refresh', 'sm')"></span>刷新会话
-        </button>
-        <button class="btn btn-primary" @click="editing = true">
+        </el-button>
+        <el-button type="primary" @click="editing = true">
           <span v-html="ic('pencil', 'sm')"></span>编辑档案
-        </button>
+        </el-button>
       </div>
     </div>
 

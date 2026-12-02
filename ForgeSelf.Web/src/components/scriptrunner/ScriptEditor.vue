@@ -187,17 +187,18 @@ function handleUseTemplate(
     <div class="editor-header">
       <h2>{{ isEditing ? '编辑脚本' : '创建脚本' }}</h2>
       <div class="header-actions">
-        <button class="btn btn-secondary" @click="handleCancel">取消</button>
-        <button
+        <el-button class="btn btn-secondary" @click="handleCancel">取消</el-button>
+        <el-button
           v-if="isEditing"
+          type="success"
           class="btn btn-success"
           @click="handleRun"
         >
           ▶ 运行
-        </button>
-        <button class="btn btn-primary" :disabled="!name.trim()" @click="handleSave">
+        </el-button>
+        <el-button type="primary" class="btn btn-primary" :disabled="!name.trim()" @click="handleSave">
           {{ isEditing ? '保存' : '创建' }}
-        </button>
+        </el-button>
       </div>
     </div>
 
@@ -234,41 +235,44 @@ function handleUseTemplate(
       </div>
 
       <div class="editor-tabs">
-        <button
+        <el-button
+          text
           class="tab-btn"
           :class="{ active: activeTab === 'code' }"
           @click="activeTab = 'code'"
         >
           📝 代码
-        </button>
-        <button
+        </el-button>
+        <el-button
+          text
           class="tab-btn"
           :class="{ active: activeTab === 'parameters' }"
           @click="activeTab = 'parameters'"
         >
           ⚙️ 参数 ({{ parameters.length }})
-        </button>
-        <button
+        </el-button>
+        <el-button
+          text
           class="tab-btn"
           :class="{ active: activeTab === 'settings' }"
           @click="activeTab = 'settings'"
         >
           🔧 设置
-        </button>
+        </el-button>
       </div>
 
       <div v-if="activeTab === 'code'" class="code-section">
         <div class="code-toolbar">
           <div class="toolbar-left">
-            <button class="toolbar-btn" :class="{ active: aiPanel === 'generator' }" @click="openAIGenerator">
+            <el-button size="small" class="toolbar-btn" :class="{ active: aiPanel === 'generator' }" @click="openAIGenerator">
               ✨ AI 生成
-            </button>
-            <button class="toolbar-btn" :class="{ active: aiPanel === 'debugger' }" @click="openAIDebugger">
+            </el-button>
+            <el-button size="small" class="toolbar-btn" :class="{ active: aiPanel === 'debugger' }" @click="openAIDebugger">
               🔍 AI 调试
-            </button>
-            <button class="toolbar-btn" :class="{ active: aiPanel === 'templates' }" @click="openTemplates">
+            </el-button>
+            <el-button size="small" class="toolbar-btn" :class="{ active: aiPanel === 'templates' }" @click="openTemplates">
               📚 模板库
-            </button>
+            </el-button>
           </div>
         </div>
         <div class="code-content">

@@ -34,7 +34,7 @@ function retry() {
 <template>
   <div v-if="failed" class="aiw-error">
     <span>{{ label }}渲染失败：{{ errMsg }}</span>
-    <button type="button" @click="retry">重试</button>
+    <el-button text size="small" @click="retry">重试</el-button>
   </div>
   <slot v-else />
 </template>

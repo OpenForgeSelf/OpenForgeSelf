@@ -89,10 +89,10 @@ watch(
 <template>
   <div class="streaming-text">
     <div class="streaming-controls">
-      <button type="button" class="stream-btn" @click="toggle">
+      <el-button size="small" class="stream-btn" @click="toggle">
         {{ isPlaying ? '⏸ 暂停' : isDone ? '↻ 重新播放' : '▶ 播放' }}
-      </button>
-      <button v-if="!isDone" type="button" class="stream-btn" @click="skip">⏭ 立即显示</button>
+      </el-button>
+      <el-button v-if="!isDone" size="small" class="stream-btn" @click="skip">⏭ 立即显示</el-button>
       <span v-if="isPlaying" class="stream-state">流式回放中…</span>
       <span v-else-if="isDone" class="stream-state done">已显示全文</span>
     </div>

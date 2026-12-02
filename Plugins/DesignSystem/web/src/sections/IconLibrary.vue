@@ -16,6 +16,7 @@ import { ApiError } from '../http'
 import { currentProject, unauthorized } from '../state'
 import { matchesKeyword } from '../design/derive'
 import PanelState from '../components/PanelState.vue'
+import { ElButton } from 'element-plus'
 
 /** 内置图标库的项目 ID 哨兵（与后端 DesignSystemConstants.BuiltinProjectId 一致） */
 const BUILTIN_PROJECT_ID = 0
@@ -116,7 +117,7 @@ onMounted(() => void load())
       </div>
       <div class="ds-micro il__count">
         内置 <strong>{{ visibleBuiltin.length }}</strong> · 项目 <strong>{{ visibleProject.length }}</strong>
-        · <button class="ds-link" type="button" @click="load">刷新</button>
+        · <el-button text class="ds-link"  @click="load">刷新</el-button>
       </div>
     </header>
 
@@ -220,7 +221,7 @@ onMounted(() => void load())
           <p v-if="saveErr" class="il__err" role="alert">{{ saveErr }}</p>
           <p v-if="saveHint" class="il__hint">{{ saveHint }}</p>
           <div class="il__form-ops">
-            <button class="ds-mini ds-mini--primary" :disabled="saving" @click="submit">{{ saving ? '写入中…' : '保存到项目' }}</button>
+            <el-button type="primary" size="small" class="ds-mini ds-mini--primary" :disabled="saving" @click="submit">{{ saving ? '写入中…' : '保存到项目' }}</el-button>
             <span class="ds-micro il__hint-readonly">内置库（id={{ BUILTIN_PROJECT_ID }}）只读——若把 collection 改成内置集合并试图回写，后端将拒绝并在此显示原文。</span>
           </div>
         </div>

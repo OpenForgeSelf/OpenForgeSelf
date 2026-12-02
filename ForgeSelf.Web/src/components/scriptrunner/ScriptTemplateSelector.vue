@@ -109,7 +109,7 @@ function handleClosePreview(): void {
   <div class="script-template-selector">
     <div class="selector-header">
       <h3>📚 脚本模板库</h3>
-      <button class="btn-close" @click="handleClose">×</button>
+      <el-button text circle class="btn-close" @click="handleClose">×</el-button>
     </div>
 
     <div class="selector-body">
@@ -174,7 +174,7 @@ function handleClosePreview(): void {
       <div class="preview-panel">
         <div class="preview-header">
           <h4>{{ categoryIcon(selectedTemplate.category) }} {{ selectedTemplate.name }}</h4>
-          <button class="btn-close" @click="handleClosePreview">×</button>
+          <el-button text circle class="btn-close" @click="handleClosePreview">×</el-button>
         </div>
 
         <div class="preview-body">
@@ -215,10 +215,10 @@ function handleClosePreview(): void {
         </div>
 
         <div class="preview-footer">
-          <button class="btn btn-secondary" @click="handleClosePreview">关闭</button>
-          <button class="btn btn-primary" @click="handleUseTemplate">
+          <el-button class="btn btn-secondary" @click="handleClosePreview">关闭</el-button>
+          <el-button type="primary" class="btn btn-primary" @click="handleUseTemplate">
             使用此模板
-          </button>
+          </el-button>
         </div>
       </div>
     </div>

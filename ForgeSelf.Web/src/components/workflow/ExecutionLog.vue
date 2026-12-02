@@ -63,14 +63,15 @@ function getLevelLabel(level: string): string {
     <div class="log-header">
       <h4>执行日志</h4>
       <div class="log-controls">
-        <button
+        <el-button
+          size="small"
           class="toggle-btn"
           :class="{ active: autoScrollEnabled }"
           :title="autoScrollEnabled ? '取消自动滚动' : '自动滚动到底部'"
           @click="autoScrollEnabled = !autoScrollEnabled"
         >
           {{ autoScrollEnabled ? '🔽 自动滚动' : '⏸ 已暂停' }}
-        </button>
+        </el-button>
       </div>
     </div>
     <div

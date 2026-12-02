@@ -183,10 +183,10 @@ function handleCancel(): void {
     </div>
 
     <div class="form-actions">
-      <button class="btn btn-secondary" @click="handleCancel">取消</button>
-      <button class="btn btn-primary" :disabled="!isValid" @click="handleSubmit">
+      <el-button class="btn btn-secondary" @click="handleCancel">取消</el-button>
+      <el-button type="primary" class="btn btn-primary" :disabled="!isValid" @click="handleSubmit">
         执行脚本
-      </button>
+      </el-button>
     </div>
   </div>
 </template>

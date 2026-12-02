@@ -6,6 +6,7 @@ import { ElDialog } from 'element-plus'
 import AppLogo from './AppLogo.vue'
 import { useFileToolsStore } from '../stores/fileTools'
 import type { RenameRuleType } from '../types/fileTools'
+import { ElButton } from 'element-plus'
 
 const store = useFileToolsStore()
 const isDragOver = ref(false)
@@ -93,9 +94,9 @@ function cancelExecute(): void {
       <div class="panel-section file-section">
         <div class="section-header">
           <h3 class="section-title">📁 选择文件</h3>
-          <button class="btn btn-sm btn-secondary" @click="addDemoFiles">
+          <el-button size="small" class="btn btn-sm btn-secondary" @click="addDemoFiles">
             添加示例
-          </button>
+          </el-button>
         </div>
 
         <div
@@ -121,9 +122,9 @@ function cancelExecute(): void {
         <div v-if="store.selectedFiles.length > 0" class="file-list">
           <div class="file-list-header">
             <span>已选文件 ({{ store.selectedFiles.length }})</span>
-            <button class="btn btn-link btn-sm" @click="store.clearFiles()">
+            <el-button text size="small" class="btn btn-link btn-sm" @click="store.clearFiles()">
               清空
-            </button>
+            </el-button>
           </div>
           <div class="file-list-content">
             <div
@@ -133,13 +134,11 @@ function cancelExecute(): void {
             >
               <span class="file-icon">📄</span>
               <span class="file-name">{{ file }}</span>
-              <button
-                class="file-remove"
+              <el-button type="danger" text size="small" class="file-remove"
                 aria-label="移除文件"
-                @click.stop="store.removeFile(file)"
-              >
+                @click.stop="store.removeFile(file)">
                 ✕
-              </button>
+              </el-button>
             </div>
           </div>
         </div>
@@ -186,37 +185,29 @@ function cancelExecute(): void {
                 {{ getRuleLabel(rule.ruleType) }}
               </div>
               <div class="rule-actions">
-                <button
-                  class="icon-btn"
+                <el-button text class="icon-btn"
                   :disabled="index === 0"
                   aria-label="上移"
-                  @click="store.moveRenameRule(rule.id, 'up')"
-                >
+                  @click="store.moveRenameRule(rule.id, 'up')">
                   ↑
-                </button>
-                <button
-                  class="icon-btn"
+                </el-button>
+                <el-button text class="icon-btn"
                   :disabled="index === store.renameRules.length - 1"
                   aria-label="下移"
-                  @click="store.moveRenameRule(rule.id, 'down')"
-                >
+                  @click="store.moveRenameRule(rule.id, 'down')">
                   ↓
-                </button>
-                <button
-                  class="icon-btn toggle-btn"
+                </el-button>
+                <el-button text size="small" class="icon-btn toggle-btn"
                   :class="{ active: rule.enabled }"
                   aria-label="启用/禁用"
-                  @click="store.toggleRenameRule(rule.id)"
-                >
+                  @click="store.toggleRenameRule(rule.id)">
                   {{ rule.enabled ? '✓' : '○' }}
-                </button>
-                <button
-                  class="icon-btn delete-btn"
+                </el-button>
+                <el-button type="danger" text size="small" class="icon-btn delete-btn"
                   aria-label="删除"
-                  @click="store.removeRenameRule(rule.id)"
-                >
+                  @click="store.removeRenameRule(rule.id)">
                   🗑️
-                </button>
+                </el-button>
               </div>
             </div>
 
@@ -421,13 +412,11 @@ function cancelExecute(): void {
     </div>
 
     <div class="action-bar">
-      <button
-        class="btn btn-primary"
+      <el-button type="primary" class="btn btn-primary"
         :disabled="store.selectedFiles.length === 0 || store.isProcessing"
-        @click="store.previewRename()"
-      >
+        @click="store.previewRename()">
         👁️ 预览重命名
-      </button>
+      </el-button>
       <button
         class="btn btn-success"
         :disabled="store.renamePreview.length === 0 || store.validPreviewCount === 0 || store.isProcessing"
@@ -494,8 +483,8 @@ function cancelExecute(): void {
         <p class="modal-warning">⚠️ 此操作不可撤销，请确认预览结果无误。</p>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" @click="cancelExecute">取消</button>
-        <button class="btn btn-primary" @click="confirmExecute">确认执行</button>
+        <el-button class="btn btn-secondary" @click="cancelExecute">取消</el-button>
+        <el-button type="primary" class="btn btn-primary" @click="confirmExecute">确认执行</el-button>
       </div>
     </el-dialog>
   </div>

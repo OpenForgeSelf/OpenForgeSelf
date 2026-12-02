@@ -49,14 +49,14 @@ function toggleExpand() {
 
     <!-- 超长内容：复制按钮旁加「展开/收起」 -->
     <div v-if="isLong" class="action-row">
-      <button class="act-btn" type="button" @click="toggleExpand">
+      <el-button size="small" class="act-btn" @click="toggleExpand">
         <i :class="expanded ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down'" />
         {{ expanded ? '收起' : '展开' }}
-      </button>
-      <button class="act-btn" type="button" @click="copyFullContent">
+      </el-button>
+      <el-button size="small" class="act-btn" @click="copyFullContent">
         <i class="fa-regular fa-copy" />
         复制完整内容
-      </button>
+      </el-button>
       <span v-if="copied" class="copy-success">已复制!</span>
     </div>
   </div>

@@ -3,13 +3,13 @@
     <div class="editor-header">
       <h3>{{ isEditing ? '编辑代码片段' : '新建代码片段' }}</h3>
       <div class="editor-actions">
-        <button class="btn btn-secondary" @click="$emit('cancel')">
+        <el-button class="btn btn-secondary" @click="$emit('cancel')">
           取消
-        </button>
-        <button class="btn btn-primary" :disabled="isSaving || !canSave" @click="onSave">
+        </el-button>
+        <el-button type="primary" class="btn btn-primary" :disabled="isSaving || !canSave" @click="onSave">
           <i v-if="isSaving" class="fa-solid fa-spinner fa-spin" />
           {{ isSaving ? '保存中...' : '保存' }}
-        </button>
+        </el-button>
       </div>
     </div>
 

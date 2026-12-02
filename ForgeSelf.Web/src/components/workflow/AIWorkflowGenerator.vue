@@ -82,7 +82,15 @@ function resetGenerator(): void {
         <h2>🤖 AI 工作流生成</h2>
         <p>用自然语言描述你的需求，AI 将自动生成工作流</p>
       </div>
-      <button class="close-btn" aria-label="关闭" @click="handleClose">✕</button>
+      <el-button
+        text
+        circle
+        class="close-btn"
+        aria-label="关闭"
+        @click="handleClose"
+      >
+        ✕
+      </el-button>
     </div>
 
     <div class="generator-body">
@@ -102,14 +110,15 @@ function resetGenerator(): void {
         </div>
 
         <div class="generate-btn-wrapper">
-          <button
+          <el-button
+            type="primary"
             class="btn btn-primary btn-large"
             :disabled="!canGenerate"
             @click="handleGenerate"
           >
             <span v-if="isGenerating" class="spinner" />
             {{ isGenerating ? 'AI 生成中...' : '✨ 生成工作流' }}
-          </button>
+          </el-button>
         </div>
 
         <div v-if="generationError" class="error-message">
@@ -140,9 +149,9 @@ function resetGenerator(): void {
               置信度: {{ (confidence * 100).toFixed(0) }}%
             </div>
           </div>
-          <button class="btn btn-text" @click="resetGenerator">
+          <el-button text class="btn btn-text" @click="resetGenerator">
             重新生成
-          </button>
+          </el-button>
         </div>
 
         <div class="workflow-preview">
@@ -180,12 +189,12 @@ function resetGenerator(): void {
         </div>
 
         <div class="confirm-actions">
-          <button class="btn btn-secondary" @click="resetGenerator">
+          <el-button class="btn btn-secondary" @click="resetGenerator">
             重新生成
-          </button>
-          <button class="btn btn-primary" @click="handleConfirm">
+          </el-button>
+          <el-button type="primary" class="btn btn-primary" @click="handleConfirm">
             ✓ 确认并保存
-          </button>
+          </el-button>
         </div>
       </div>
     </div>

@@ -724,12 +724,10 @@ onMounted(() => {
                   <div class="card-sub">
                     客户端须使用 /mcp 路径（根路径 404）
                   </div>
-                  <button
-                    class="btn-copy" :disabled="!mcpEndpointUrl"
-                    @click="copyMcpUrl"
-                  >
+                  <el-button text size="small" class="btn-copy" :disabled="!mcpEndpointUrl"
+                    @click="copyMcpUrl">
                     {{ configCopyHint ? '已复制 ✓' : '复制地址' }}
-                  </button>
+                  </el-button>
                 </div>
                 <div class="status-card">
                   <div class="card-label">运行状态</div>
@@ -952,12 +950,10 @@ onMounted(() => {
                   />
                 </div>
                 <div class="filter-tabs">
-                  <button
-                    v-for="cat in categories" :key="cat" class="filter-tab"
-                    :class="{ active: activeCategory === cat }" @click="activeCategory = cat"
-                  >
+                  <el-button text v-for="cat in categories" :key="cat" class="filter-tab"
+                    :class="{ active: activeCategory === cat }" @click="activeCategory = cat">
                     {{ cat }}
-                  </button>
+                  </el-button>
                 </div>
               </div>
 
@@ -973,7 +969,7 @@ onMounted(() => {
                 <div v-if="loading" class="table-empty">加载中...</div>
                 <div v-else-if="error" class="table-error">
                   {{ error }}
-                  <button class="btn-retry" @click="loadServers">重试</button>
+                  <el-button class="btn-retry" @click="loadServers">重试</el-button>
                 </div>
                 <div v-else-if="filteredTools.length === 0" class="table-empty">
                   暂无工具数据
@@ -1001,12 +997,10 @@ onMounted(() => {
                     />
                   </div>
                   <div class="col-actions">
-                    <button
-                      class="btn-test" :disabled="testLoading === tool.id"
-                      @click="handleTest(tool.id)"
-                    >
+                    <el-button class="btn-test" :disabled="testLoading === tool.id"
+                      @click="handleTest(tool.id)">
                       {{ testLoading === tool.id ? '测试中...' : '测试' }}
-                    </button>
+                    </el-button>
                   </div>
                 </div>
               </div>
@@ -1025,7 +1019,7 @@ onMounted(() => {
             <div class="toast-header">
               <span class="toast-icon">{{ testResult.result.success ? '✓' : '✗' }}</span>
               <span class="toast-title">{{ testResult.result.success ? '测试通过' : '测试失败' }}</span>
-              <button class="toast-close" @click="dismissTestResult">×</button>
+              <el-button text circle class="toast-close" @click="dismissTestResult">×</el-button>
             </div>
             <div class="toast-body">
               <p>{{ testResult.result.message }}</p>

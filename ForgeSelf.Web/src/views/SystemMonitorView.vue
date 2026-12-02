@@ -113,7 +113,7 @@ onUnmounted(() => {
       <!-- Error banner -->
       <div v-if="store.error" class="error-banner" role="alert">
         <span class="error-msg">{{ store.error }}</span>
-        <button class="error-close" @click="store.clearError()">✕</button>
+        <el-button text circle class="error-close" @click="store.clearError()">✕</el-button>
       </div>
 
       <!-- ===== TOP STATS ROW (4 cards) ===== -->
@@ -406,24 +406,24 @@ onUnmounted(() => {
             <thead>
               <tr>
                 <th style="width: 32%;">
-                  <button class="th-btn" @click="toggleSort('name')">
+                  <el-button text size="small" class="th-btn" @click="toggleSort('name')">
                     进程名 <span class="sort-icon">{{ sortIcon('name') }}</span>
-                  </button>
+                  </el-button>
                 </th>
                 <th style="width: 14%;">
-                  <button class="th-btn" @click="toggleSort('pid')">
+                  <el-button text size="small" class="th-btn" @click="toggleSort('pid')">
                     PID <span class="sort-icon">{{ sortIcon('pid') }}</span>
-                  </button>
+                  </el-button>
                 </th>
                 <th style="width: 14%;">
-                  <button class="th-btn" @click="toggleSort('cpuUsage')">
+                  <el-button text size="small" class="th-btn" @click="toggleSort('cpuUsage')">
                     CPU% <span class="sort-icon">{{ sortIcon('cpuUsage') }}</span>
-                  </button>
+                  </el-button>
                 </th>
                 <th style="width: 18%;">
-                  <button class="th-btn" @click="toggleSort('memoryUsage')">
+                  <el-button text size="small" class="th-btn" @click="toggleSort('memoryUsage')">
                     内存 <span class="sort-icon">{{ sortIcon('memoryUsage') }}</span>
-                  </button>
+                  </el-button>
                 </th>
                 <th style="width: 14%;">状态</th>
                 <th style="width: 8%;" />
@@ -442,13 +442,15 @@ onUnmounted(() => {
                   </span>
                 </td>
                 <td>
-                  <button
+                  <el-button
+                    size="small"
+                    type="danger"
                     class="kill-btn"
                     title="结束进程"
                     @click="handleKillProcess(proc.pid)"
                   >
                     ✕
-                  </button>
+                  </el-button>
                 </td>
               </tr>
               <tr v-if="filteredProcesses.length === 0">

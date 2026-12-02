@@ -307,12 +307,12 @@ async function removeCommand(cmd: RunCommandInfo) {
     </div>
     <div class="proj-tools">
       <span v-if="unreachable" class="wb-badge warn" :title="p?.path">不可达</span>
-      <button class="btn btn-secondary" :disabled="checking" @click="onCheck()">
+      <el-button class="btn btn-secondary" :disabled="checking" @click="onCheck()">
         <span v-html="ic('refresh', 'sm')"></span>{{ checking ? '检查中…' : '检查' }}
-      </button>
-      <button class="btn btn-secondary" :disabled="!hasCommands || unreachable" @click="onRunAll()">
+      </el-button>
+      <el-button class="btn btn-secondary" :disabled="!hasCommands || unreachable" @click="onRunAll()">
         <span v-html="ic('play', 'sm')"></span>启动全部
-      </button>
+      </el-button>
     </div>
   </div>
 
@@ -324,10 +324,10 @@ async function removeCommand(cmd: RunCommandInfo) {
             <span v-html="ic('search', 'sm')"></span>
             <input v-model="store.taskFilter" placeholder="搜索命令" aria-label="搜索命令" />
           </label>
-          <button class="btn btn-sm" :class="hasCommands ? 'btn-secondary' : 'btn-primary'"
+          <el-button size="small" class="btn btn-sm" :class="hasCommands ? 'btn-secondary' : 'btn-primary'"
                   :disabled="!p" @click="openAdd()">
             添加
-          </button>
+          </el-button>
         </div>
         <div class="task-list">
           <div v-if="!hasCommands && !extras.length" class="wb-empty-inline">
@@ -343,12 +343,12 @@ async function removeCommand(cmd: RunCommandInfo) {
               </div>
             </div>
             <div class="task-item-ops">
-              <button class="btn-icon" aria-label="编辑" @click.stop="openEdit(t.id)">
+              <el-button text class="btn-icon" aria-label="编辑" @click.stop="openEdit(t.id)">
                 <span v-html="ic('pencil', 'sm')"></span>
-              </button>
-              <button class="btn-icon danger" aria-label="删除" @click.stop="removeCommand(t)">
+              </el-button>
+              <el-button type="danger" text class="btn-icon danger" aria-label="删除" @click.stop="removeCommand(t)">
                 <span v-html="ic('close', 'sm')"></span>
-              </button>
+              </el-button>
             </div>
           </div>
           <div v-for="s in extras" :key="`pid-${s.pid}`" class="task-item" :class="{ sel: s.pid === selectedPid }"
@@ -374,12 +374,12 @@ async function removeCommand(cmd: RunCommandInfo) {
             <div class="task-detail-actions">
               <a v-if="selectedTask.url && status === 'running'" class="btn btn-secondary" :href="selectedTask.url"
                  target="_blank" rel="noopener">打开</a>
-              <button class="btn btn-primary" :disabled="status === 'running' || unreachable" @click="onRun()">
+              <el-button type="primary" class="btn btn-primary" :disabled="status === 'running' || unreachable" @click="onRun()">
                 <span v-html="ic('play', 'sm')"></span>{{ status === 'running' ? '运行中' : '启动' }}
-              </button>
-              <button class="btn btn-secondary" :disabled="stopping" @click="onStop()">
+              </el-button>
+              <el-button class="btn btn-secondary" :disabled="stopping" @click="onStop()">
                 <span v-html="ic('close', 'sm')"></span>{{ stopping ? '停止中…' : '停止' }}
-              </button>
+              </el-button>
             </div>
           </div>
           <div v-if="unreachable" class="task-unreachable" role="status">
@@ -404,9 +404,9 @@ async function removeCommand(cmd: RunCommandInfo) {
               <span class="task-time">PID {{ selectedExtra.pid }}</span>
             </div>
             <div class="task-detail-actions">
-              <button class="btn btn-secondary" :disabled="stopping" @click="onStop()">
+              <el-button class="btn btn-secondary" :disabled="stopping" @click="onStop()">
                 <span v-html="ic('close', 'sm')"></span>{{ stopping ? '停止中…' : '停止' }}
-              </button>
+              </el-button>
             </div>
           </div>
           <div class="wb-empty-inline">检查到的本机进程，读不到输出，只能停止</div>
@@ -438,10 +438,10 @@ async function removeCommand(cmd: RunCommandInfo) {
       </div>
       <p v-if="formError" class="wb-hint" style="color:var(--el-color-error)">{{ formError }}</p>
       <div class="cmd-dlg-actions">
-        <button class="btn btn-secondary" :disabled="saving" @click="dialogOpen = false">取消</button>
-        <button class="btn btn-primary" :disabled="!canSave" @click="saveCommand()">
+        <el-button class="btn btn-secondary" :disabled="saving" @click="dialogOpen = false">取消</el-button>
+        <el-button type="primary" class="btn btn-primary" :disabled="!canSave" @click="saveCommand()">
           {{ saving ? '保存中…' : '保存' }}
-        </button>
+        </el-button>
       </div>
     </div>
   </div>

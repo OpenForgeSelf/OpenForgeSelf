@@ -13,6 +13,7 @@ import LinkFormModal from './components/LinkFormModal.vue'
 import ToastHost from './components/ToastHost.vue'
 import ConfirmHost from './components/ConfirmHost.vue'
 import { apiGet } from './http'
+import { ElButton } from 'element-plus'
 
 const quickLinksStore = useQuickLinksStore()
 
@@ -229,16 +230,14 @@ onMounted(() => {
   <div class="quick-links-view">
     <header class="view-header">
       <div class="header-left">
-        <button
-          v-if="!showCategoryManager"
+        <el-button text circle v-if="!showCategoryManager"
           class="menu-btn"
           aria-label="显示分类"
-          @click="toggleCategoryManager"
-        >
+          @click="toggleCategoryManager">
           <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
             <path d="M2 4h12M2 8h12M2 12h12" />
           </svg>
-        </button>
+        </el-button>
         <h1 class="view-title">快捷链接</h1>
         <span v-if="version" class="version-badge">{{ version }}</span>
       </div>
@@ -262,16 +261,16 @@ onMounted(() => {
       </div>
 
       <div class="header-right">
-        <button class="action-btn import-btn" @click="triggerImport">
+        <el-button size="small" class="action-btn import-btn" @click="triggerImport">
           <span class="btn-text">导入</span>
-        </button>
-        <button class="action-btn export-btn" @click="handleExport">
+        </el-button>
+        <el-button size="small" class="action-btn export-btn" @click="handleExport">
           <span class="btn-text">导出</span>
-        </button>
-        <button class="action-btn add-btn" @click="openAddModal">
+        </el-button>
+        <el-button size="small" class="action-btn add-btn" @click="openAddModal">
           <span>+</span>
           <span class="btn-text">添加链接</span>
-        </button>
+        </el-button>
       </div>
     </header>
 
@@ -295,7 +294,7 @@ onMounted(() => {
             </svg>
           </span>
           <p>{{ quickLinksStore.error }}</p>
-          <button class="retry-btn" @click="loadData">重试</button>
+          <el-button size="small" class="retry-btn" @click="loadData">重试</el-button>
         </div>
 
         <div v-else-if="sortedLinks.length === 0" class="empty-state">
@@ -308,9 +307,9 @@ onMounted(() => {
           </span>
           <h3>暂无链接</h3>
           <p>点击"添加链接"按钮创建你的第一个快捷链接</p>
-          <button class="add-first-btn" @click="openAddModal">
+          <el-button type="primary" class="add-first-btn" @click="openAddModal">
             + 添加链接
-          </button>
+          </el-button>
         </div>
 
         <div v-else class="links-grid">
@@ -365,9 +364,9 @@ onMounted(() => {
             </span>
             <h2 class="modal-title">导入链接</h2>
           </div>
-          <button class="close-btn" aria-label="关闭" @click="closeImportModal">
+          <el-button text circle class="close-btn" aria-label="关闭" @click="closeImportModal">
             ×
-          </button>
+          </el-button>
         </div>
       </template>
 

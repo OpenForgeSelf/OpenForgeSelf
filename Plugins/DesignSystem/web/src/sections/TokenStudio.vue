@@ -13,6 +13,7 @@ import { ApiError } from '../http'
 import { currentProject, effective, effectiveState, invalidate, lastError, loadEffective, meta, themeCode, themes, unauthorized } from '../state'
 import { aliasTarget, groupByRoot, matchesKeyword, ratioText, severityClass, tierRank, valueSummary, wcagBadge } from '../design/derive'
 import PanelState from '../components/PanelState.vue'
+import { ElButton } from 'element-plus'
 
 const keyword = ref('')
 const tierFilter = ref('')
@@ -144,7 +145,7 @@ onMounted(() => {
       </div>
       <div class="ts__meta ds-micro">
         主题 <strong>{{ themeCode }}</strong> · 有效令牌 <strong>{{ items.length }}</strong>
-        · <button class="ds-link" type="button" @click="reload">刷新</button>
+        · <el-button text class="ds-link"  @click="reload">刷新</el-button>
       </div>
     </header>
 
@@ -180,8 +181,8 @@ onMounted(() => {
               <td>
                 <template v-if="editing && editing.path === t.path && editing.themeId === (rowOf(t.path)?.themeId ?? 0)">
                   <input v-model="editing.value" class="ds-input ts__editor" :disabled="busy" @keyup.esc="cancelEdit" @keyup.enter="save" />
-                  <button class="ds-mini" :disabled="busy" @click="save">{{ busy ? '保存中…' : '保存' }}</button>
-                  <button class="ds-mini" :disabled="busy" @click="cancelEdit">取消</button>
+                  <el-button size="small" class="ds-mini" :disabled="busy" @click="save">{{ busy ? '保存中…' : '保存' }}</el-button>
+                  <el-button size="small" class="ds-mini" :disabled="busy" @click="cancelEdit">取消</el-button>
                 </template>
                 <template v-else>
                   <span v-if="t.type === 'color' && (t.colorHex || t.value)" class="ts__swatch" :style="{ background: t.colorHex || t.value }" aria-hidden="true"></span>
@@ -189,7 +190,7 @@ onMounted(() => {
                 </template>
               </td>
               <td class="ds-micro">
-                <button v-if="aliasTarget(t)" class="ds-link" type="button" @click="followAlias(t)">→ {{ aliasTarget(t) }}</button>
+                <el-button text v-if="aliasTarget(t)" class="ds-link"  @click="followAlias(t)">→ {{ aliasTarget(t) }}</el-button>
                 <span v-else-if="t.sourcePath !== t.path">← {{ t.sourcePath }}</span>
                 <span v-else>字面值</span>
               </td>
@@ -203,8 +204,8 @@ onMounted(() => {
                 <span v-else class="tag tag--manual">人工</span>
               </td>
               <td class="ts__ops">
-                <button v-if="!editing || editing.path !== t.path" class="ds-mini" @click="startEdit(t)">改</button>
-                <button v-if="rowOf(t.path)" class="ds-mini ds-mini--danger" @click="retire(t)">退役</button>
+                <el-button size="small" v-if="!editing || editing.path !== t.path" class="ds-mini" @click="startEdit(t)">改</el-button>
+                <el-button type="danger" size="small" v-if="rowOf(t.path)" class="ds-mini ds-mini--danger" @click="retire(t)">退役</el-button>
               </td>
             </tr>
           </tbody>

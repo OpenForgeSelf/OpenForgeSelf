@@ -54,9 +54,9 @@
         </div>
         <div class="rrp__list-head">
           <span class="rrp__list-title">运行记录</span>
-          <button type="button" class="rrp__reload" title="刷新" @click="reloadList()">
+          <el-button text class="rrp__reload" title="刷新" @click="reloadList()">
             <Refresh :size="12" class="rrp__ico" />
-          </button>
+          </el-button>
         </div>
         <ElScrollbar class="rrp__list-body">
           <button
@@ -137,7 +137,7 @@
           <!-- B9-3：规划过程（plan:{runId} scratch 会话只读投影；自动生成徽标 / 规则回退徽标 / 原始日志切换） -->
           <div class="rrp__plan">
             <div class="rrp__plan-head">
-              <button type="button" class="rrp__plan-toggle" @click="planOpen = !planOpen">
+              <el-button text class="rrp__plan-toggle" @click="planOpen = !planOpen">
                 <span class="rrp__plan-title">规划过程</span>
                 <span
                   v-if="selected.status !== 1"
@@ -145,13 +145,11 @@
                   :class="planGenerated ? 'rrp__plan-badge--auto' : 'rrp__plan-badge--fallback'"
                 >{{ planGenerated ? '自动生成' : '规则回退' }}</span>
                 <span class="rrp__plan-arrow">{{ planOpen ? '▾' : '▸' }}</span>
-              </button>
-              <button
-                v-if="planEntries.length"
-                type="button"
+              </el-button>
+              <el-button text size="small" v-if="planEntries.length"
+                
                 class="rrp__plan-raw"
-                @click="showRaw = !showRaw"
-              >{{ showRaw ? '投影视图' : '查看原始日志' }}</button>
+                @click="showRaw = !showRaw">{{ showRaw ? '投影视图' : '查看原始日志' }}</el-button>
             </div>
             <ElScrollbar v-if="planOpen" class="rrp__plan-body">
               <p v-if="planLoading" class="rrp__empty">加载规划过程…</p>

@@ -102,9 +102,9 @@ function handleClose(): void {
   <div class="workflow-execution">
     <div class="execution-header">
       <div class="header-left">
-        <button class="back-btn" aria-label="返回" @click="handleClose">
+        <el-button text class="back-btn" aria-label="返回" @click="handleClose">
           ←
-        </button>
+        </el-button>
         <AppLogo :size="26" />
         <div class="header-info">
           <h2>{{ execution?.workflowName || '工作流执行' }}</h2>
@@ -118,27 +118,30 @@ function handleClose(): void {
         </div>
       </div>
       <div class="header-actions">
-        <button
+        <el-button
           v-if="canPause"
+          type="warning"
           class="btn btn-warning"
           @click="handlePause"
         >
           ⏸ 暂停
-        </button>
-        <button
+        </el-button>
+        <el-button
           v-if="canResume"
+          type="success"
           class="btn btn-success"
           @click="handleResume"
         >
           ▶ 继续
-        </button>
-        <button
+        </el-button>
+        <el-button
           v-if="canCancel"
+          type="danger"
           class="btn btn-danger"
           @click="handleCancel"
         >
           ⏹ 取消
-        </button>
+        </el-button>
       </div>
     </div>
 

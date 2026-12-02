@@ -12,7 +12,16 @@ const emit = defineEmits<{ close: [] }>()
   <div class="bg-panel glass-strong">
     <div class="head">
       <div class="t">背景 · 铸匣外观</div>
-      <button class="close" title="关闭" aria-label="关闭" @click="emit('close')">×</button>
+      <el-button
+        text
+        circle
+        class="close"
+        title="关闭"
+        aria-label="关闭"
+        @click="emit('close')"
+      >
+        ×
+      </el-button>
     </div>
     <BackgroundSettings />
   </div>

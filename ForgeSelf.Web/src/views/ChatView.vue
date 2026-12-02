@@ -103,7 +103,7 @@ function handleClearError() {
     <Transition name="error">
       <div v-if="chatStore.error && showError" class="error-banner">
         <span class="error-message">{{ chatStore.error }}</span>
-        <button class="error-close" @click="handleClearError">✕</button>
+        <el-button text circle class="error-close" @click="handleClearError">✕</el-button>
       </div>
     </Transition>
 
@@ -112,13 +112,13 @@ function handleClearError() {
       <div v-if="showSidebar" class="sidebar-overlay" @click="showSidebar = false">
         <aside class="sidebar" @click.stop>
           <div class="sidebar-header">
-            <button class="new-chat-button" @click="handleNewChat">
+            <el-button type="primary" class="new-chat-button" @click="handleNewChat">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <line x1="12" y1="5" x2="12" y2="19" />
                 <line x1="5" y1="12" x2="19" y2="12" />
               </svg>
               新对话
-            </button>
+            </el-button>
           </div>
           <div class="sidebar-content">
             <div
@@ -129,7 +129,8 @@ function handleClearError() {
               @click="handleSelectConversation(conversation.id)"
             >
               <span class="conversation-title">{{ conversation.title }}</span>
-              <button
+              <el-button
+                type="danger"
                 class="delete-button"
                 title="删除对话"
                 @click="handleDeleteConversation(conversation.id, $event)"
@@ -138,7 +139,7 @@ function handleClearError() {
                   <polyline points="3 6 5 6 21 6" />
                   <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
                 </svg>
-              </button>
+              </el-button>
             </div>
             <div v-if="chatStore.conversations.length === 0" class="empty-conversations">
               暂无对话记录
@@ -194,13 +195,19 @@ function handleClearError() {
     <section class="chat-anvil">
       <!-- Chat Header (in-anvil toolbar) -->
       <div class="chat-header">
-        <button class="menu-button" title="切换侧边栏" @click="toggleSidebar">
+        <el-button
+          text
+          circle
+          class="menu-button"
+          title="切换侧边栏"
+          @click="toggleSidebar"
+        >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="3" y1="12" x2="21" y2="12" />
             <line x1="3" y1="6" x2="21" y2="6" />
             <line x1="3" y1="18" x2="21" y2="18" />
           </svg>
-        </button>
+        </el-button>
         <span class="chat-agent-name">智能体</span>
       </div>
 

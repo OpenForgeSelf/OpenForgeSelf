@@ -12,8 +12,8 @@
         同一目录被 AI Agent 选为工作目录时也会自动登记，两者互不覆盖。
       </p>
       <div class="sems__toolbar">
-        <button class="sems__btn sems__btn--primary" @click="openPicker">添加项目</button>
-        <button class="sems__btn" :disabled="loading" @click="reloadProjects">刷新</button>
+        <el-button type="primary" class="sems__btn sems__btn--primary" @click="openPicker">添加项目</el-button>
+        <el-button class="sems__btn" :disabled="loading" @click="reloadProjects">刷新</el-button>
       </div>
     </header>
 
@@ -47,14 +47,14 @@
       <div v-if="loading && projects.length === 0" class="sems__empty">加载中…</div>
       <div v-else-if="error && projects.length === 0" class="sems__empty sems__empty--error">
         <p>加载失败：{{ error }}</p>
-        <button class="sems__btn" @click="reloadProjects">重试</button>
+        <el-button class="sems__btn" @click="reloadProjects">重试</el-button>
       </div>
       <div v-else-if="projects.length === 0" class="sems__empty">
         <p>还没有项目。</p>
         <p class="sems__empty-hint">
           点上方「添加项目」选择一个已存在的目录即可登记，无需经过其他页面。
         </p>
-        <button class="sems__btn sems__btn--primary" @click="openPicker">添加项目</button>
+        <el-button type="primary" class="sems__btn sems__btn--primary" @click="openPicker">添加项目</el-button>
       </div>
 
       <div v-else class="sems__grid">

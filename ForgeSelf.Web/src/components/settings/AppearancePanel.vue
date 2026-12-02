@@ -48,12 +48,14 @@ function setFollowSystem(enabled: boolean): void {
           <div class="flex items-center gap-2">
             <el-switch
               :model-value="themeStore.isFollowingSystem"
-              @update:model-value="setFollowSystem" />
+              @update:model-value="setFollowSystem"
+            />
             <span class="text-xs text-text-secondary">跟随系统</span>
           </div>
           <el-radio-group
             :model-value="themeStore.resolvedTheme"
-            @update:model-value="(val: ThemeMode) => setTheme(val)">
+            @update:model-value="(val: ThemeMode) => setTheme(val)"
+          >
             <el-radio-button value="light">浅色</el-radio-button>
             <el-radio-button value="dark">深色</el-radio-button>
           </el-radio-group>
@@ -74,7 +76,8 @@ function setFollowSystem(enabled: boolean): void {
             :class="accentColor === opt.key ? 'border-text scale-110' : 'border-transparent'"
             :style="{ background: opt.color }"
             :aria-label="opt.label"
-            @click="accentColor = opt.key" />
+            @click="accentColor = opt.key"
+          />
         </div>
       </div>
 

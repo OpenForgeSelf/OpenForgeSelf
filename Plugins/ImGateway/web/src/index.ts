@@ -9,6 +9,7 @@
  */
 import { createApp, h } from 'vue'
 import ImGatewayView from './ImGatewayView.vue'
+import 'element-plus/es/components/button/style/css'
 
 export { ImGatewayView }
 export default ImGatewayView

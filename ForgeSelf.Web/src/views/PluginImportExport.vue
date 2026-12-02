@@ -142,20 +142,22 @@ function downloadBlob(blob: Blob, fileName: string): void {
     />
 
     <div class="tabs-nav">
-      <button
+      <el-button
+        text
         class="tab-btn"
         :class="{ active: activeTab === 'import' }"
         @click="activeTab = 'import'"
       >
         导入插件
-      </button>
-      <button
+      </el-button>
+      <el-button
+        text
         class="tab-btn"
         :class="{ active: activeTab === 'export' }"
         @click="activeTab = 'export'"
       >
         导出插件
-      </button>
+      </el-button>
     </div>
 
     <div class="tab-content glass">
@@ -177,7 +179,16 @@ function downloadBlob(blob: Blob, fileName: string): void {
           />
           <div v-if="!selectedFile" class="drop-content">
             <div class="drop-icon">
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <svg
+                width="40"
+                height="40"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="M17 8 12 3 7 8" />
                 <line x1="12" y1="3" x2="12" y2="15" />
@@ -189,7 +200,16 @@ function downloadBlob(blob: Blob, fileName: string): void {
           </div>
           <div v-else class="file-info">
             <div class="file-icon">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <svg
+                width="32"
+                height="32"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                 <polyline points="M14 2 14 8 20 8" />
               </svg>
@@ -198,12 +218,14 @@ function downloadBlob(blob: Blob, fileName: string): void {
               <span class="file-name">{{ selectedFile.name }}</span>
               <span class="file-size">{{ (selectedFile.size / 1024).toFixed(1) }} KB</span>
             </div>
-            <button
+            <el-button
+              size="small"
+              type="danger"
               class="remove-btn"
               @click.stop="selectedFile = null; installResult = null"
             >
               ×
-            </button>
+            </el-button>
           </div>
         </div>
 
@@ -211,14 +233,15 @@ function downloadBlob(blob: Blob, fileName: string): void {
           {{ installResult.message }}
         </div>
 
-        <button
+        <el-button
+          type="primary"
           class="install-btn"
           :disabled="!selectedFile || isInstalling"
           @click="handleInstall"
         >
           <span v-if="isInstalling" class="btn-spinner" />
           {{ isInstalling ? '安装中...' : '安装插件' }}
-        </button>
+        </el-button>
       </div>
 
       <div v-else class="export-section">
@@ -232,20 +255,21 @@ function downloadBlob(blob: Blob, fileName: string): void {
             全选 ({{ selectedPluginIds.size }}/{{ pluginStore.plugins.length }})
           </label>
           <div class="export-actions">
-            <button
+            <el-button
               class="action-btn export-selected-btn"
               :disabled="selectedPluginIds.size === 0 || isPackaging"
               @click="handleExportSelected"
             >
               导出选中
-            </button>
-            <button
+            </el-button>
+            <el-button
+              type="primary"
               class="action-btn export-all-btn"
               :disabled="pluginStore.plugins.length === 0 || isPackaging"
               @click="handleExportAll"
             >
               导出全部
-            </button>
+            </el-button>
           </div>
         </div>
 
@@ -264,7 +288,16 @@ function downloadBlob(blob: Blob, fileName: string): void {
               @change="togglePluginSelection(plugin.id)"
             />
             <div class="plugin-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
                 <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
                 <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
                 <line x1="12" y1="22.08" x2="12" y2="12" />

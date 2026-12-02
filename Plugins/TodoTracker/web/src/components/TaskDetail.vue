@@ -20,6 +20,7 @@ import {
 } from '../actions'
 import type { ArtifactSet, TodoItem } from '../types'
 import type { TagType } from '../actions'
+import { ElButton } from 'element-plus'
 
 const props = defineProps<{ task: TodoItem }>()
 const s = store.state
@@ -390,25 +391,25 @@ onMounted(() => {
       </div>
       <p v-if="missingText" class="td-soft-hint" data-test="detail-soft-hint">
         下发前待补齐：{{ missingText }}
-        <button type="button" class="td-link" data-test="go-fill-workunit" @click="expandWorkUnitAndScroll">去补齐</button>
+        <el-button text class="td-link" data-test="go-fill-workunit" @click="expandWorkUnitAndScroll">去补齐</el-button>
       </p>
       <div class="td-head-actions">
         <input v-if="task.allowedTargets.includes('Blocked')" v-model="blockReason" class="td-input td-block-reason"
           aria-label="阻塞原因" placeholder="流转为阻塞时填写原因">
-        <button v-for="target in task.allowedTargets" :key="target" type="button" class="td-btn td-btn-sm"
+        <el-button size="small" v-for="target in task.allowedTargets" :key="target"  class="td-btn td-btn-sm"
           :class="{ 'is-primary': target === 'Done', 'is-danger': target === 'Cancelled' }"
-          :data-test="`stage-${target}`" @click="chooseStage(target)">{{ stageLabel(target) }}</button>
+          :data-test="`stage-${target}`" @click="chooseStage(target)">{{ stageLabel(target) }}</el-button>
       </div>
-      <button type="button" class="td-close" aria-label="关闭详情" data-test="drawer-close" @click="store.closeDetail()">×</button>
+      <el-button text circle class="td-close" aria-label="关闭详情" data-test="drawer-close" @click="store.closeDetail()">×</el-button>
     </header>
 
     <div class="td-scroll">
       <!-- 1 基本信息 -->
       <section class="td-section" data-test="section-basic">
-        <button type="button" class="td-section-head" :aria-expanded="openSections.basic" @click="toggleSection('basic')">
+        <el-button text class="td-section-head" :aria-expanded="openSections.basic" @click="toggleSection('basic')">
           <span class="td-section-title">基本信息</span>
           <span class="td-section-chevron" :class="{ 'is-open': openSections.basic }">▸</span>
-        </button>
+        </el-button>
         <div v-if="openSections.basic" class="td-section-body">
           <label class="td-label" for="td-remark">备注</label>
           <textarea id="td-remark" v-model="form.remark" class="td-input td-area" rows="2" maxlength="1000"
@@ -435,22 +436,22 @@ onMounted(() => {
 
       <!-- 2 项目关联 -->
       <section class="td-section" data-test="section-project">
-        <button type="button" class="td-section-head" :aria-expanded="openSections.project" @click="toggleSection('project')">
+        <el-button text class="td-section-head" :aria-expanded="openSections.project" @click="toggleSection('project')">
           <span class="td-section-title">项目关联</span>
           <span v-if="!task.projectId" class="td-section-badge">建议关联</span>
           <span class="td-section-chevron" :class="{ 'is-open': openSections.project }">▸</span>
-        </button>
+        </el-button>
         <div v-if="openSections.project" class="td-section-body">
           <div class="td-block-head">
             <span class="td-label td-strong">项目路径</span>
             <span v-if="!task.projectId" class="td-mode-switch">
-              <button type="button" class="td-link" :class="{ 'is-on': projectMode === 'select' }"
+              <el-button text class="td-link" :class="{ 'is-on': projectMode === 'select' }"
                 :title="store.state.projects.length ? '从宿主项目档案里选一个，自动带出项目地址' : '宿主还没有项目档案，可输入路径创建'"
                 @click="projectMode = projectMode === 'select' ? 'path' : 'select'">
                 {{ projectMode === 'select' ? '改用输入路径' : '选择项目' }}
-              </button>
+              </el-button>
             </span>
-            <button v-if="!projectEditing && task.projectId" type="button" class="td-link" @click="projectEditing = true">改</button>
+            <el-button text v-if="!projectEditing && task.projectId"  class="td-link" @click="projectEditing = true">改</el-button>
           </div>
           <template v-if="task.projectId">
             <p class="td-proj-line"><b>{{ projectLabel }}</b></p>
@@ -460,8 +461,8 @@ onMounted(() => {
             </p>
             <div v-if="projectEditing" class="td-row td-row-top">
               <input v-model="projectPath" class="td-input td-grow" placeholder="填写项目根目录路径">
-              <button type="button" class="td-btn is-primary" @click="saveProject">保存</button>
-              <button type="button" class="td-btn" @click="removeProject">解除</button>
+              <el-button type="primary" class="td-btn is-primary" @click="saveProject">保存</el-button>
+              <el-button class="td-btn" @click="removeProject">解除</el-button>
             </div>
           </template>
           <template v-else>
@@ -473,11 +474,11 @@ onMounted(() => {
                   {{ p.name || shortPath(p.root, 24) }} · {{ shortPath(p.root, 30) }}（{{ p.taskCount }} 任务）
                 </option>
               </select>
-              <button type="button" class="td-btn is-primary" :disabled="!selectedProjectId" @click="selectProject">关联</button>
+              <el-button type="primary" class="td-btn is-primary" :disabled="!selectedProjectId" @click="selectProject">关联</el-button>
             </div>
             <div v-else class="td-row td-row-top">
               <input v-model="projectPath" class="td-input td-grow" placeholder="填写项目根目录路径（任意本机写法，由服务端归一）">
-              <button type="button" class="td-btn is-primary" :disabled="!projectPath.trim()" @click="saveProject">关联</button>
+              <el-button type="primary" class="td-btn is-primary" :disabled="!projectPath.trim()" @click="saveProject">关联</el-button>
             </div>
             <p v-if="projectMode === 'select' && !store.state.projects.length" class="td-empty-line">
               宿主还没有项目档案 —— 可切回「输入路径」直接填目录创建。
@@ -488,12 +489,12 @@ onMounted(() => {
 
       <!-- 3 工作单元 · 下发必填 -->
       <section class="td-section" data-test="section-workunit">
-        <button type="button" class="td-section-head" :aria-expanded="openSections.workunit" @click="toggleSection('workunit')">
+        <el-button text class="td-section-head" :aria-expanded="openSections.workunit" @click="toggleSection('workunit')">
           <span class="td-section-title">工作单元 · 下发必填</span>
           <span v-if="missingText" class="td-section-badge">待补齐</span>
           <span v-else class="td-section-badge is-ok">齐备</span>
           <span class="td-section-chevron" :class="{ 'is-open': openSections.workunit }">▸</span>
-        </button>
+        </el-button>
         <div v-if="openSections.workunit" class="td-section-body">
           <div class="td-block-head">
             <span v-if="missingText" class="td-soft-inline" data-test="workunit-missing">下发前还缺：{{ missingText }}</span>
@@ -516,10 +517,10 @@ onMounted(() => {
 
       <!-- 4 范围与权限 -->
       <section class="td-section" data-test="section-scope">
-        <button type="button" class="td-section-head" :aria-expanded="openSections.scope" @click="toggleSection('scope')">
+        <el-button text class="td-section-head" :aria-expanded="openSections.scope" @click="toggleSection('scope')">
           <span class="td-section-title">范围与权限</span>
           <span class="td-section-chevron" :class="{ 'is-open': openSections.scope }">▸</span>
-        </button>
+        </el-button>
         <div v-if="openSections.scope" class="td-section-body">
           <div class="td-row">
             <div class="td-grow">
@@ -544,16 +545,16 @@ onMounted(() => {
 
       <!-- 5 下发与委派 -->
       <section class="td-section" data-test="section-dispatch">
-        <button type="button" class="td-section-head" :aria-expanded="openSections.dispatch" @click="toggleSection('dispatch')">
+        <el-button text class="td-section-head" :aria-expanded="openSections.dispatch" @click="toggleSection('dispatch')">
           <span class="td-section-title">下发与委派</span>
           <span class="td-section-chevron" :class="{ 'is-open': openSections.dispatch }">▸</span>
-        </button>
+        </el-button>
         <div v-if="openSections.dispatch" class="td-section-body">
           <div class="td-block-head">
             <span class="td-label td-strong">从工件导入</span>
-            <button type="button" class="td-link" :disabled="importBusy" @click="loadSets">
+            <el-button text class="td-link" :disabled="importBusy" @click="loadSets">
               {{ importBusy ? '读取中…' : '列目录' }}
-            </button>
+            </el-button>
           </div>
           <p v-if="setsError" class="td-empty-line">{{ setsError }}</p>
           <template v-else-if="sets.length">
@@ -572,10 +573,10 @@ onMounted(() => {
               </label>
             </div>
             <div class="td-row td-row-top">
-              <button type="button" class="td-btn is-primary"
+              <el-button type="primary" class="td-btn is-primary"
                 :disabled="importBusy || !chosenDir || !chosenFiles.length" @click="doImport(false)">
                 导入为正文（默认勾核心四件）
-              </button>
+              </el-button>
               <span class="td-dim">来源：<span class="td-mono">{{ task.artifactRef || '—' }}</span></span>
             </div>
           </template>
@@ -583,12 +584,12 @@ onMounted(() => {
 
           <div class="td-block-head" style="margin-top: 10px">
             <span class="td-label td-strong">下发</span>
-            <button type="button" class="td-link" :disabled="previewBusy" @click="openPreview">
+            <el-button text class="td-link" :disabled="previewBusy" @click="openPreview">
               {{ previewBusy ? '生成中…' : '生成提示词' }}
-            </button>
+            </el-button>
           </div>
           <div class="td-row td-row-top">
-            <button type="button" class="td-btn is-primary" data-test="dispatch-btn" @click="doDispatch">下发</button>
+            <el-button type="primary" class="td-btn is-primary" data-test="dispatch-btn" @click="doDispatch">下发</el-button>
           </div>
           <div class="td-row td-row-top" data-test="delegate-engine-row">
             <select v-model="engine" class="td-input" title="委派引擎" data-test="delegate-engine">
@@ -614,16 +615,16 @@ onMounted(() => {
                 {{ s.preview ? '暂无可用 agent（请先登记）' : '加载中…' }}
               </option>
             </select>
-            <button v-if="engine === 'builtin'" type="button" class="td-btn" :disabled="!canDelegateBuiltIn && !missingText"
-              :title="delegateHintBuiltIn" data-test="delegate-builtin" @click="doDelegate">交给本工具 AI Agent 执行</button>
-            <button v-else type="button" class="td-btn" :disabled="!canDelegate && !missingText"
-              :title="delegateHint" @click="doDelegate">交给 AgentHub 执行</button>
+            <el-button v-if="engine === 'builtin'"  class="td-btn" :disabled="!canDelegateBuiltIn && !missingText"
+              :title="delegateHintBuiltIn" data-test="delegate-builtin" @click="doDelegate">交给本工具 AI Agent 执行</el-button>
+            <el-button v-else  class="td-btn" :disabled="!canDelegate && !missingText"
+              :title="delegateHint" @click="doDelegate">交给 AgentHub 执行</el-button>
           </div>
           <p v-if="engine === 'agenthub' && !canDelegate" class="td-hint" data-test="delegate-hint">{{ delegateHint }}</p>
           <p v-if="engine === 'builtin' && !canDelegateBuiltIn" class="td-hint" data-test="delegate-hint-builtin">{{ delegateHintBuiltIn }}</p>
           <p v-if="agentsEmpty" class="td-hint">
             AgentHub 已就绪，但还没有可用 agent ——
-            <button type="button" class="td-link" data-test="go-register-agent" @click="goRegister">去 Agent 中枢登记本机 agent</button>
+            <el-button text class="td-link" data-test="go-register-agent" @click="goRegister">去 Agent 中枢登记本机 agent</el-button>
             （opencode / claude 等）。
           </p>
           <p v-if="s.preview && !s.preview.canDispatch" class="td-soft-inline">
@@ -636,7 +637,7 @@ onMounted(() => {
             <textarea class="td-input td-area td-area-code" rows="8" readonly :value="s.preview.promptMarkdown"
               aria-label="下发提示词"></textarea>
             <div class="td-row td-row-top">
-              <button type="button" class="td-btn" @click="copyPrompt">复制提示词</button>
+              <el-button class="td-btn" @click="copyPrompt">复制提示词</el-button>
               <span class="td-dim">回报：POST /api/todos/by-key/{{ task.taskKey }}/records</span>
             </div>
           </template>
@@ -649,15 +650,15 @@ onMounted(() => {
               </span>
               <span class="td-deleg-badge" :class="`tag-${agentBadge.type}`">{{ agentBadge.label || '读取中…' }}</span>
               <span v-if="terminalStatus && s.agent?.ok" class="td-dim">{{ terminalStatus }}</span>
-              <button type="button" class="td-link" @click="store.loadAgentStatus()">刷新</button>
-              <button type="button" class="td-btn td-btn-sm" @click="doRecord">记为执行记录</button>
-              <button type="button" class="td-link" @click="scrollToRecords">查看执行记录 ↓</button>
+              <el-button text class="td-link" @click="store.loadAgentStatus()">刷新</el-button>
+              <el-button size="small" class="td-btn td-btn-sm" @click="doRecord">记为执行记录</el-button>
+              <el-button text class="td-link" @click="scrollToRecords">查看执行记录 ↓</el-button>
             </div>
             <p v-if="s.agent?.error && !s.agent.ok" class="td-missing">{{ s.agent.error }}</p>
             <p v-if="s.agent?.resultSummary" class="td-result" :title="s.agent.resultSummary">{{ summaryPreview }}
-              <button v-if="summaryLong" type="button" class="td-link" @click="summaryOpen = !summaryOpen">
+              <el-button text v-if="summaryLong"  class="td-link" @click="summaryOpen = !summaryOpen">
                 {{ summaryOpen ? '收起' : '展开全文' }}
-              </button>
+              </el-button>
             </p>
             <p v-if="!s.agent?.ok && !s.agent?.error" class="td-dim">委派状态读取中…（每 15 秒自动刷新，结束会自动提示）</p>
           </template>
@@ -666,13 +667,13 @@ onMounted(() => {
 
       <!-- 6 执行记录 -->
       <section class="td-section" data-test="section-history">
-        <button type="button" class="td-section-head" :aria-expanded="openSections.history" @click="toggleSection('history')">
+        <el-button text class="td-section-head" :aria-expanded="openSections.history" @click="toggleSection('history')">
           <span class="td-section-title">执行记录</span>
           <span class="td-section-chevron" :class="{ 'is-open': openSections.history }">▸</span>
-        </button>
+        </el-button>
         <div v-if="openSections.history" class="td-section-body">
           <div class="td-block-head">
-            <button type="button" class="td-btn td-btn-sm is-danger" @click="store.removeTodo(task)">删除任务</button>
+            <el-button type="danger" size="small" class="td-btn td-btn-sm is-danger" @click="store.removeTodo(task)">删除任务</el-button>
           </div>
           <ExecutionTimeline :task="task" />
         </div>

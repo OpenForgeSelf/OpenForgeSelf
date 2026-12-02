@@ -39,7 +39,7 @@ watch(() => p.value?.id, (id) => { if (id != null) void loadEngineeringPlugins(i
     <div v-if="store.engineeringPluginsLoading" class="card">正在识别本项目插件…</div>
     <div v-else-if="store.engineeringPluginsError" class="card">
       <p>无法读取项目工程插件：{{ store.engineeringPluginsError }}</p>
-      <button type="button" class="btn btn-secondary" @click="p && loadEngineeringPlugins(p.id)">重试</button>
+      <el-button class="btn btn-secondary" @click="p && loadEngineeringPlugins(p.id)">重试</el-button>
     </div>
     <div v-else-if="empty" class="empty-state">
       <span v-html="ic('puzzle', 'lg')"></span>

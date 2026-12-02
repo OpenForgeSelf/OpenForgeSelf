@@ -4,6 +4,7 @@ import type { QuickLinkCategory } from '../types'
 import { useQuickLinksStore } from '../store'
 import { showToast } from '../toast'
 import { confirmAction } from '../confirm'
+import { ElButton } from 'element-plus'
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -186,9 +187,9 @@ function handleDragEnd(): void {
   <div class="category-manager">
     <div class="manager-header">
       <h3>分类管理</h3>
-      <button class="close-btn" aria-label="关闭" @click="emit('close')">
+      <el-button text circle class="close-btn" aria-label="关闭" @click="emit('close')">
         ×
-      </button>
+      </el-button>
     </div>
 
     <div class="category-list">
@@ -240,8 +241,8 @@ function handleDragEnd(): void {
               @keyup.enter="handleEdit"
               @keyup.esc="cancelEdit"
             />
-            <button class="save-btn" @click.stop="handleEdit">✓</button>
-            <button class="cancel-btn" @click.stop="cancelEdit">✕</button>
+            <el-button type="primary" size="small" class="save-btn" @click.stop="handleEdit">✓</el-button>
+            <el-button size="small" class="cancel-btn" @click.stop="cancelEdit">✕</el-button>
           </div>
         </template>
         <template v-else>
@@ -252,32 +253,28 @@ function handleDragEnd(): void {
             {{ quickLinksStore.links.filter(l => l.categoryId === category.id).length }}
           </span>
           <div class="category-actions">
-            <button
-              class="action-btn"
+            <el-button size="small" class="action-btn"
               aria-label="上移分类"
               :disabled="index === 0"
-              @click.stop="moveCategory(index, -1)"
-            >
+              @click.stop="moveCategory(index, -1)">
               ↑
-            </button>
-            <button
-              class="action-btn"
+            </el-button>
+            <el-button size="small" class="action-btn"
               aria-label="下移分类"
               :disabled="index === categories.length - 1"
-              @click.stop="moveCategory(index, 1)"
-            >
+              @click.stop="moveCategory(index, 1)">
               ↓
-            </button>
-            <button class="action-btn" aria-label="编辑分类" @click.stop="startEdit(category)">
+            </el-button>
+            <el-button size="small" class="action-btn" aria-label="编辑分类" @click.stop="startEdit(category)">
               <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M11 2.5 13.5 5 6 12.5H3.5V10L11 2.5Z" />
               </svg>
-            </button>
-            <button class="action-btn" aria-label="删除分类" @click.stop="handleDelete(category)">
+            </el-button>
+            <el-button size="small" class="action-btn" aria-label="删除分类" @click.stop="handleDelete(category)">
               <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9h6.6L12 4M6.5 7v4M9.5 7v4" />
               </svg>
-            </button>
+            </el-button>
           </div>
         </template>
       </div>
@@ -299,14 +296,14 @@ function handleDragEnd(): void {
         @keyup.enter="handleAdd"
         @keyup.esc="cancelAdd"
       />
-      <button class="save-btn" @click="handleAdd">✓</button>
-      <button class="cancel-btn" @click="cancelAdd">✕</button>
+      <el-button type="primary" size="small" class="save-btn" @click="handleAdd">✓</el-button>
+      <el-button size="small" class="cancel-btn" @click="cancelAdd">✕</el-button>
     </div>
 
-    <button v-else class="add-category-btn" @click="startAdd">
+    <el-button v-else type="primary" size="small" class="add-category-btn" @click="startAdd">
       <span class="add-icon">+</span>
       添加分类
-    </button>
+    </el-button>
   </div>
 </template>
 

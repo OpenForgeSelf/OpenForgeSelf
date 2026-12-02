@@ -2,14 +2,14 @@
   <section class="specs" data-sems="specs">
     <div class="specs__head">
       <span class="specs__title">规格（{{ specs.length }}）</span>
-      <button type="button" class="specs__btn specs__btn--primary" @click="openCreate">新建规格</button>
+      <el-button type="primary" class="specs__btn specs__btn--primary" @click="openCreate">新建规格</el-button>
     </div>
     <p class="specs__note">只追加版本，已有版本不会被覆盖。已登记只表示写下了用例标识，不表示用例已通过。</p>
 
     <div v-if="phase === 'loading'" class="specs__hint">加载规格中…</div>
     <div v-else-if="phase === 'error'" class="specs__hint specs__hint--error">
       <p>加载失败：{{ error }}</p>
-      <button type="button" class="specs__btn" @click="reload">重试</button>
+      <el-button class="specs__btn" @click="reload">重试</el-button>
     </div>
     <div v-else-if="phase === 'empty'" class="specs__hint specs__hint--empty">
       <svg class="specs__empty-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
@@ -61,22 +61,19 @@
         </ul>
 
         <div class="specs__ops">
-          <button type="button" class="specs__btn" @click="openVersion">追加版本</button>
-          <button type="button" class="specs__btn" @click="openLink">关联变更</button>
-          <button
-            type="button"
-            class="specs__btn"
+          <el-button class="specs__btn" @click="openVersion">追加版本</el-button>
+          <el-button class="specs__btn" @click="openLink">关联变更</el-button>
+          <el-button class="specs__btn"
             :disabled="!viewing.criteria || viewing.criteria.length === 0"
             :title="!viewing.criteria || viewing.criteria.length === 0 ? '这一版没有验收标准' : '登记用例标识'"
-            @click="openCase"
-          >登记用例</button>
+            @click="openCase">登记用例</el-button>
         </div>
         <div class="specs__ops">
           <label class="specs__ver">
             <span>读取版本号</span>
             <input v-model.trim="versionQuery" type="text" inputmode="numeric" placeholder="已有版本，如 1" aria-label="读取版本号" />
           </label>
-          <button type="button" class="specs__btn" @click="readVersion">读取该版本</button>
+          <el-button class="specs__btn" @click="readVersion">读取该版本</el-button>
           <span class="specs__hint">这里只按已有版本号打开旧版。新版本点「追加版本」，commit / PR / Issue 点「关联变更」。</span>
         </div>
       </template>
@@ -91,7 +88,7 @@
         <option value="Issue">Issue</option>
       </select>
       <input v-model.trim="findRef" type="text" aria-label="反查标识" placeholder="commit、PR 或 Issue 标识" />
-      <button type="submit" class="specs__btn" :disabled="finding || !findRef.trim()">{{ finding ? '查询中…' : '反查' }}</button>
+      <el-button class="specs__btn" :disabled="finding || !findRef.trim()">{{ finding ? '查询中…' : '反查' }}</el-button>
     </form>
     <p v-if="findError" class="specs__hint specs__hint--error">{{ findError }}</p>
     <p v-else-if="findHits && findHits.length === 0" class="specs__hint">没有匹配的关联。</p>
@@ -162,10 +159,10 @@
 
         <p v-if="formError" class="specdlg__err">{{ formError }}</p>
         <div class="specdlg__foot">
-          <button type="button" class="specs__btn" @click="closeDialog">取消</button>
-          <button type="button" class="specs__btn specs__btn--primary" :disabled="saving || !requiredFilled" @click="submit">
+          <el-button class="specs__btn" @click="closeDialog">取消</el-button>
+          <el-button type="primary" class="specs__btn specs__btn--primary" :disabled="saving || !requiredFilled" @click="submit">
             {{ saving ? '保存中…' : '保存' }}
-          </button>
+          </el-button>
         </div>
       </div>
     </div>

@@ -34,15 +34,12 @@
         <!-- 顶部条（v1.8.0 起由本页提供，组件自身标题栏已隐藏）：折叠 + 标题 + 版本徽标 + 状态 + 执行记录 -->
         <header class="chat__bar">
           <div class="chat__bar-left">
-            <button
-              type="button"
-              class="chat__fold"
+            <el-button text class="chat__fold"
               :title="leftCollapsed ? '展开左栏' : '收起左栏'"
-              @click="leftCollapsed = !leftCollapsed"
-            >
+              @click="leftCollapsed = !leftCollapsed">
               <!-- 收起/展开随栏状态自动切换：箭头语义暧昧，改用 EP Fold/Expand，点开/收起意图一目了然 -->
               <component :is="leftCollapsed ? Expand : Fold" class="chat__fold-ico" />
-            </button>
+            </el-button>
             <span class="chat__title">
               智能体
               <!-- 插件版本徽标：用户要求「标题后显示插件版本」；
@@ -57,22 +54,16 @@
 
           <div class="chat__bar-right">
             <!-- 执行记录（029 计划驱动）：打开 Run 列表/详情面板 -->
-            <button
-              type="button"
-              class="chat__fold"
+            <el-button text class="chat__fold"
               title="执行记录（计划驱动 Run 列表 / 详情 / 介入）"
-              @click="runPanelVisible = true"
-            >
+              @click="runPanelVisible = true">
               <List class="chat__fold-ico" />
-            </button>
-            <button
-              type="button"
-              class="chat__fold"
+            </el-button>
+            <el-button text class="chat__fold"
               :title="rightCollapsed ? '展开右栏' : '收起右栏'"
-              @click="rightCollapsed = !rightCollapsed"
-            >
+              @click="rightCollapsed = !rightCollapsed">
               <component :is="rightCollapsed ? Expand : Fold" class="chat__fold-ico" />
-            </button>
+            </el-button>
           </div>
         </header>
 

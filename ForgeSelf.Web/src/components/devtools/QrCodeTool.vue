@@ -131,38 +131,41 @@ onMounted(() => {
     <div class="tool-container">
       <div class="settings-panel">
         <div class="panel-tabs">
-          <button
+          <el-button
+            text
             class="panel-tab"
             :class="{ active: activeTab === 'generate' }"
             @click="activeTab = 'generate'"
           >
             <i class="fa-solid fa-qrcode" />
             生成二维码
-          </button>
-          <button
+          </el-button>
+          <el-button
+            text
             class="panel-tab"
             :class="{ active: activeTab === 'decode' }"
             @click="activeTab = 'decode'"
           >
             <i class="fa-solid fa-barcode-read" />
             解析二维码
-          </button>
+          </el-button>
         </div>
 
         <div v-if="activeTab === 'generate'" class="settings-content">
           <div class="input-group">
             <label class="input-label">内容类型</label>
             <div class="type-grid">
-              <button
+              <el-button
                 v-for="type in contentTypes"
                 :key="type.value"
+                size="small"
                 class="type-btn"
                 :class="{ active: contentType === type.value }"
                 @click="contentType = type.value"
               >
                 <i :class="type.icon" />
                 <span>{{ type.label }}</span>
-              </button>
+              </el-button>
             </div>
           </div>
 
@@ -293,15 +296,16 @@ onMounted(() => {
             <div class="input-group">
               <label class="input-label">容错级别</label>
               <div class="level-options">
-                <button
+                <el-button
                   v-for="level in errorLevels"
                   :key="level.value"
+                  size="small"
                   class="level-btn"
                   :class="{ active: errorLevel === level.value }"
                   @click="errorLevel = level.value"
                 >
                   {{ level.value }}
-                </button>
+                </el-button>
               </div>
             </div>
 
@@ -374,14 +378,14 @@ onMounted(() => {
         </div>
 
         <div v-if="qrResult" class="qr-actions">
-          <button class="action-btn primary" @click="downloadQrCode">
+          <el-button type="primary" class="action-btn primary" @click="downloadQrCode">
             <i class="fa-solid fa-download" />
             下载PNG
-          </button>
-          <button class="action-btn" @click="copyQrImage">
+          </el-button>
+          <el-button class="action-btn" @click="copyQrImage">
             <i class="fa-regular fa-copy" />
             复制图片
-          </button>
+          </el-button>
         </div>
 
         <div v-if="qrResult" class="qr-info">

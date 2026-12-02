@@ -17,6 +17,7 @@ import { meta } from '../state'
 import type { Mode } from '../shell/mode'
 import { DENSITY_OPTIONS, MOTION_OPTIONS, RADIUS_MAX, RADIUS_MIN, axisFields } from '../showroom/tune'
 import { SCENES, Wizard } from './wizard'
+import { ElButton } from 'element-plus'
 
 const emit = defineEmits<{ created: [code: string]; go: [mode: Mode] }>()
 
@@ -133,14 +134,12 @@ function submit(): void {
           <span class="ds-preset__tagline">{{ p.tagline }}</span>
         </button>
       </div>
-      <button
-        v-if="w.matches.length && !w.showAll"
-        type="button"
+      <el-button text size="small" v-if="w.matches.length && !w.showAll"
+        
         class="ds-link ds-small"
-        @click="w.toggleShowAll(true)"
-      >
+        @click="w.toggleShowAll(true)">
         看看全部风格
-      </button>
+      </el-button>
     </div>
 
     <!-- ③ 微调 -->
@@ -280,15 +279,12 @@ function submit(): void {
           />
         </label>
 
-        <button
-          type="button"
-          class="ds-link ds-small"
+        <el-button text size="small" class="ds-link ds-small"
           aria-label="高级设置"
           :aria-expanded="w.advancedOpen"
-          @click="w.advancedOpen = !w.advancedOpen"
-        >
+          @click="w.advancedOpen = !w.advancedOpen">
           {{ w.advancedOpen ? '收起高级设置' : '高级设置（项目代码）' }}
-        </button>
+        </el-button>
         <label v-if="w.advancedOpen" class="ds-field">
           <span class="ds-field__label">{{ term('quick-create') }}代码（留空自动生成）</span>
           <input
@@ -318,33 +314,29 @@ function submit(): void {
         </div>
         <p v-for="(msg, i) in w.warnings" :key="i" class="ds-alert">{{ msg }}</p>
         <div class="ds-row ds-wrap ds-gap-2">
-          <button type="button" class="ds-btn ds-btn--primary" @click="emit('go', 'showroom')">去展厅看看</button>
-          <button type="button" class="ds-btn" @click="emit('go', 'delivery')">去交付与接入</button>
-          <button type="button" class="ds-btn" @click="emit('go', 'workbench')">继续在工作台微调</button>
+          <el-button type="primary" class="ds-btn ds-btn--primary" @click="emit('go', 'showroom')">去展厅看看</el-button>
+          <el-button class="ds-btn" @click="emit('go', 'delivery')">去交付与接入</el-button>
+          <el-button class="ds-btn" @click="emit('go', 'workbench')">继续在工作台微调</el-button>
         </div>
       </div>
     </div>
 
     <div v-if="w.phase !== 'done'" class="ds-start__nav">
-      <button type="button" class="ds-btn" :disabled="w.step === 1 || w.phase === 'creating'" @click="w.back()">上一步</button>
-      <button
-        v-if="w.step < 4"
-        type="button"
+      <el-button class="ds-btn" :disabled="w.step === 1 || w.phase === 'creating'" @click="w.back()">上一步</el-button>
+      <el-button type="primary" v-if="w.step < 4"
+        
         class="ds-btn ds-btn--primary"
         :disabled="!w.canAdvance()"
-        @click="w.next()"
-      >
+        @click="w.next()">
         {{ nextLabel }}
-      </button>
-      <button
-        v-else
-        type="button"
+      </el-button>
+      <el-button type="primary" v-else
+        
         class="ds-btn ds-btn--primary"
         :disabled="!w.canSubmit() || w.phase === 'creating'"
-        @click="submit"
-      >
+        @click="submit">
         {{ w.phase === 'creating' ? '正在创建…' : '创建我的设计系统' }}
-      </button>
+      </el-button>
     </div>
 
   </section>

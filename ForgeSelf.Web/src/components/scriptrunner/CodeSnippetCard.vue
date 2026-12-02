@@ -2,9 +2,9 @@
   <div class="code-snippet-card" :class="{ 'is-favorite': snippet.isFavorite }">
     <div class="snippet-header">
       <h4 class="snippet-title" :title="snippet.title">{{ snippet.title }}</h4>
-      <button class="favorite-btn" @click.stop="toggleFavorite">
+      <el-button text circle class="favorite-btn" @click.stop="toggleFavorite">
         <i :class="snippet.isFavorite ? 'fa-solid fa-star' : 'fa-regular fa-star'" />
-      </button>
+      </el-button>
     </div>
 
     <p v-if="snippet.description" class="snippet-description" :title="snippet.description">

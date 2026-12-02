@@ -10,6 +10,7 @@ import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { renderMarkdown } from '../../utils/markdown'
 import { renderChart } from '../../utils/charts'
 import { getAuth } from '../../utils/auth'
+import { ElButton } from 'element-plus'
 
 const props = defineProps({
   block: { type: Object, required: true },
@@ -408,19 +409,17 @@ const inputId = 'aiw-blk-cf-' + uid
           <span :id="whyId" class="aiw-sr-only">未输入确认词 <code>{{ block.requireConfirmText }}</code> 前，批准按钮不可用</span>
         </div>
         <div class="aiw-appr__btns">
-          <button
-            class="aiw-appr__btn aiw-appr__btn--ok"
-            type="button"
+          <el-button type="primary" size="small" class="aiw-appr__btn aiw-appr__btn--ok"
+            
             :disabled="!typedOk"
             :aria-disabled="typedOk ? 'false' : 'true'"
             :aria-describedby="needTyping ? whyId : null"
-            @click="decide('approve')"
-          >
+            @click="decide('approve')">
             {{ block.approveText || '批准并执行' }}
-          </button>
-          <button class="aiw-appr__btn aiw-appr__btn--no" type="button" @click="decide('reject')">
+          </el-button>
+          <el-button type="danger" size="small" class="aiw-appr__btn aiw-appr__btn--no"  @click="decide('reject')">
             {{ block.rejectText || '拒绝' }}
-          </button>
+          </el-button>
         </div>
       </template>
       <div v-else class="aiw-appr__resolved">
@@ -511,7 +510,7 @@ const inputId = 'aiw-blk-cf-' + uid
   <div v-else-if="block.type === 'html'" class="aiw-html">
     <div class="aiw-html__bar">
       <span class="aiw-html__title">{{ block.title || 'HTML 预览' }}</span>
-      <button class="aiw-html__btn" type="button" :aria-expanded="showPreview ? 'true' : 'false'" :aria-controls="bodyId" @click="showPreview = !showPreview">{{ showPreview ? '收起' : '展开' }}</button>
+      <el-button text size="small" class="aiw-html__btn"  :aria-expanded="showPreview ? 'true' : 'false'" :aria-controls="bodyId" @click="showPreview = !showPreview">{{ showPreview ? '收起' : '展开' }}</el-button>
     </div>
     <iframe v-show="showPreview" :id="bodyId" class="aiw-html__frame" :srcdoc="srcDoc" :style="{ height: htmlHeight }" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy"></iframe>
   </div>
@@ -520,7 +519,7 @@ const inputId = 'aiw-blk-cf-' + uid
   <div v-else-if="block.type === 'code'" class="aiw-codeblk">
     <div class="aiw-codeblk__bar">
       <span>{{ block.lang || 'code' }}</span>
-      <button type="button" @click="copyCode">{{ copied ? '已复制' : '复制' }}</button>
+      <el-button text size="small" @click="copyCode">{{ copied ? '已复制' : '复制' }}</el-button>
     </div>
     <pre class="aiw-code"><code>{{ block.code }}</code></pre>
   </div>
@@ -530,7 +529,7 @@ const inputId = 'aiw-blk-cf-' + uid
 
   <div v-else-if="block.type === 'error'" class="aiw-error">
     <span>{{ block.message }}</span>
-    <button v-if="block.retryable !== false" type="button" @click="emit('retry')">重试</button>
+    <el-button v-if="block.retryable !== false" text size="small" @click="emit('retry')">重试</el-button>
   </div>
 
   <div v-else-if="block.type === 'skeleton'" class="aiw-skel"><span></span><span></span><span style="width: 55%"></span></div>

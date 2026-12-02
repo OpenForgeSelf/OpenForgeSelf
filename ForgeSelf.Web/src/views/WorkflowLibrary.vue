@@ -314,8 +314,10 @@ onMounted(() => {
               aria-label="搜索工作流"
               @input="handleSearchInput"
             />
-            <button
+            <el-button
               v-if="searchKeyword"
+              text
+              size="small"
               class="search-clear"
               aria-label="清除搜索"
               @click="searchKeyword = ''; loadWorkflows()"
@@ -333,9 +335,9 @@ onMounted(() => {
                 <line x1="18" y1="6" x2="6" y2="18" />
                 <line x1="6" y1="6" x2="18" y2="18" />
               </svg>
-            </button>
+            </el-button>
           </div>
-          <button class="btn-create" @click="handleCreateWorkflow">
+          <el-button type="primary" class="btn-create" @click="handleCreateWorkflow">
             <svg
               width="14"
               height="14"
@@ -350,21 +352,22 @@ onMounted(() => {
               <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
             创建工作流
-          </button>
+          </el-button>
         </template>
       </PageHead>
 
       <!-- ===== FILTER TABS ===== -->
       <nav class="filter-tabs" aria-label="工作流筛选">
-        <button
+        <el-button
           v-for="tab in filterTabs"
           :key="tab.key"
+          text
           class="filter-tab"
           :class="{ active: activeFilter === tab.key }"
           @click="handleFilterChange(tab.key)"
         >
           {{ tab.label }}
-        </button>
+        </el-button>
       </nav>
 
       <!-- ===== WORKFLOW LIST ===== -->
@@ -556,8 +559,9 @@ onMounted(() => {
               <span v-if="formatTimeInfo(workflow)" class="meta-time">{{ formatTimeInfo(workflow) }}</span>
             </div>
             <div class="card-actions">
-              <button class="btn-ghost" @click.stop="handleCardClick(workflow)">查看</button>
-              <button
+              <el-button text class="btn-ghost" @click.stop="handleCardClick(workflow)">查看</el-button>
+              <el-button
+                text
                 class="btn-ghost"
                 :class="{
                   'btn-action-run': getActionButton(workflow).variant === 'run',
@@ -570,7 +574,7 @@ onMounted(() => {
                 @click.stop="handlePauseResume(workflow)"
               >
                 {{ getActionButton(workflow).label }}
-              </button>
+              </el-button>
             </div>
           </div>
         </ForgeCard>
@@ -626,7 +630,7 @@ onMounted(() => {
           </template>
           <template #action>
             <div class="empty-actions">
-              <button class="btn-create" @click="handleCreateWorkflow">
+              <el-button type="primary" class="btn-create" @click="handleCreateWorkflow">
                 <svg
                   width="14"
                   height="14"
@@ -641,8 +645,8 @@ onMounted(() => {
                   <line x1="5" y1="12" x2="19" y2="12" />
                 </svg>
                 创建工作流
-              </button>
-              <button class="btn-ghost btn-ai-gen" @click="handleAIGenerate">
+              </el-button>
+              <el-button text class="btn-ghost btn-ai-gen" @click="handleAIGenerate">
                 <svg
                   width="14"
                   height="14"
@@ -656,7 +660,7 @@ onMounted(() => {
                   <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
                 </svg>
                 AI生成
-              </button>
+              </el-button>
             </div>
           </template>
         </EmptyState>

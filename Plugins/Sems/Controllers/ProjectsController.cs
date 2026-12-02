@@ -18,11 +18,13 @@ public class ProjectsController : ControllerBase
 {
     private readonly IProjectService _projects;
     private readonly IGitStatusService _git;
+    private readonly IGitBranchService _branches;
 
-    public ProjectsController(IProjectService projects, IGitStatusService git)
+    public ProjectsController(IProjectService projects, IGitStatusService git, IGitBranchService branches)
     {
         _projects = projects;
         _git = git;
+        _branches = branches;
     }
 
     /// <summary>项目列表（按最近活动倒序，含每项目命令概要）。</summary>
@@ -117,6 +119,65 @@ public class ProjectsController : ControllerBase
 
         return Ok(new { success = true, data = result.Data });
     }
+
+    /// <summary>
+    /// 本地分支列表（需求 04-git-branches）：标识当前分支；空仓库返回空列表。
+    /// 非 git 仓库 / 未装 git / 超时仍是设计内不可用：HTTP 200 + success=false + 可读原因。
+    /// </summary>
+    [HttpGet("{id:int}/git/branches")]
+    public ActionResult<object> GetGitBranches(int id)
+    {
+        return BranchResult(_branches.ListBranches(id));
+    }
+
+    /// <summary>创建本地分支（可选 checkout=true 创建后立即切换）。成功返回刷新后的分支列表。</summary>
+    [HttpPost("{id:int}/git/branches")]
+    public ActionResult<object> CreateGitBranch(int id, [FromBody] GitBranchCreateRequest? request)
+    {
+        return BranchResult(_branches.CreateBranch(id, request?.Name ?? string.Empty, request?.Checkout ?? false));
+    }
+
+    /// <summary>切换分支（git switch）。成功返回刷新后的分支列表。</summary>
+    [HttpPost("{id:int}/git/branches/switch")]
+    public ActionResult<object> SwitchGitBranch(int id, [FromBody] GitBranchSwitchRequest? request)
+    {
+        return BranchResult(_branches.SwitchBranch(id, request?.Name ?? string.Empty));
+    }
+
+    /// <summary>
+    /// 删除本地分支（git branch -d，安全删除；当前分支与未合并分支会被拒绝并给中文原因）。
+    /// 分支名可含 <c>/</c>（如 feature/x），故走 query 参数而非路由段。
+    /// </summary>
+    [HttpDelete("{id:int}/git/branches")]
+    public ActionResult<object> DeleteGitBranch(int id, [FromQuery] string? name)
+    {
+        return BranchResult(_branches.DeleteBranch(id, name ?? string.Empty));
+    }
+
+    private ActionResult<object> BranchResult(SemsResult<GitBranchListData> result)
+    {
+        if (!result.Success)
+            return StatusCode(result.StatusCode, new { success = false, message = result.Error });
+
+        return Ok(new { success = true, data = result.Data });
+    }
+}
+
+/// <summary>分支创建请求（需求 04-git-branches）。</summary>
+public class GitBranchCreateRequest
+{
+    /// <summary>新分支名（服务端做 check-ref-format 子集校验）。</summary>
+    public string? Name { get; set; }
+
+    /// <summary>true = 创建后立即切换到该分支。</summary>
+    public bool? Checkout { get; set; }
+}
+
+/// <summary>分支切换请求。</summary>
+public class GitBranchSwitchRequest
+{
+    /// <summary>目标分支名（必须已存在）。</summary>
+    public string? Name { get; set; }
 }
 
 /// <summary>项目登记请求（sems 内部添加项目）。</summary>

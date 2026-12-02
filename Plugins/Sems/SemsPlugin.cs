@@ -26,6 +26,8 @@ public class SemsPlugin : IPlugin
         services?.AddScoped<IEngineeringPluginService, EngineeringPluginService>();
         // Git 状态只读服务（需求 03-git-panel）：经 git CLI 取工作区状态，零写操作
         services?.AddScoped<IGitStatusService, GitStatusService>();
+        // Git 分支管理（需求 04-git-branches）：列表/创建/切换/删除，经 git CLI 参数列表传递
+        services?.AddScoped<IGitBranchService, GitBranchService>();
 
         RegisterMenuExtensions(pluginId);
         RegisterToolExtensions(pluginId, ctx);

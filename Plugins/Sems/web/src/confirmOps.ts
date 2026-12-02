@@ -70,6 +70,18 @@ export function deleteCommandMessage(name: string): string {
   return `确认删除命令「${name}」？只删这条命令记录，不影响磁盘文件与已在运行的进程，且不可恢复。`
 }
 
+/**
+ * 删除分支的确认文案（需求 04-git-branches）：必须写明「安全删除、未合并会被 git 拒绝」，
+ * 否则用户会以为像 -D 一样强删提交。
+ */
+export function deleteBranchMessage(name: string): string {
+  return (
+    `确认删除本地分支「${name}」？\n\n` +
+    '走 git 安全删除（branch -d）：分支上如有未合并到其他分支的提交，git 会拒绝并保留分支；' +
+    '不会删除工作区文件，也不影响远端分支（如有）。'
+  )
+}
+
 /** 停止本面板启动的会话的确认文案。 */
 export function stopSessionMessage(projectName: string, commandName: string, pid: number): string {
   return `确认停止「${projectName} / ${commandName}」（PID ${pid}）？将强制结束该进程树，不可恢复。`

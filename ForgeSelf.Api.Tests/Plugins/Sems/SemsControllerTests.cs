@@ -54,7 +54,7 @@ public class SemsControllerTests
         _runner.Setup(r => r.Current()).Returns(new List<RunSession>());
 
         var service = new ProjectService(ctx.Object, _runner.Object);
-        _projects = new ProjectsController(service, new Mock<IGitStatusService>().Object);
+        _projects = new ProjectsController(service, new Mock<IGitStatusService>().Object, new Mock<IGitBranchService>().Object);
         _commands = new ProjectCommandsController(service, _runner.Object);
         _runs = new RunsController(_runner.Object);
     }
@@ -369,11 +369,46 @@ public class SemsControllerTests
     }
 
     [Fact]
+    public void GitBranch_Endpoints_Map_Service_Results()
+    {
+        // 需求 04-git-branches 端点矩阵：成功 200+data；Conflict 409；Invalid 400；
+        // GitUnavailable 设计内不可用 → 200 + success=false（同状态栏口径）
+        var branches = new Mock<IGitBranchService>();
+        var controller = new ProjectsController(
+            new Mock<IProjectService>().Object, new Mock<IGitStatusService>().Object, branches.Object);
+
+        branches.Setup(b => b.ListBranches(1)).Returns(SemsResult<GitBranchListData>.Ok(
+            new GitBranchListData
+            {
+                Branches = [new GitBranchInfo { Name = "main", Current = true, Head = "abc1234" }],
+            }));
+        var list = Decode(controller.GetGitBranches(1).Result);
+        list.Status.Should().Be(200);
+        list.Body.GetProperty("success").GetBoolean().Should().BeTrue();
+        list.Body.GetProperty("data").GetProperty("branches")[0].GetProperty("name").GetString().Should().Be("main");
+
+        branches.Setup(b => b.CreateBranch(1, "dup", It.IsAny<bool>()))
+            .Returns(SemsResult<GitBranchListData>.Fail(SemsOpStatus.Conflict, "分支已存在：创建分支失败，目标分支名已被占用。"));
+        Decode(controller.CreateGitBranch(1, new GitBranchCreateRequest { Name = "dup" }).Result)
+            .Status.Should().Be(409);
+
+        branches.Setup(b => b.DeleteBranch(1, ""))
+            .Returns(SemsResult<GitBranchListData>.Fail(SemsOpStatus.Invalid, "分支名不能为空"));
+        Decode(controller.DeleteGitBranch(1, "").Result).Status.Should().Be(400);
+
+        branches.Setup(b => b.SwitchBranch(1, "x"))
+            .Returns(SemsResult<GitBranchListData>.Fail(SemsOpStatus.GitUnavailable, "该目录不是 Git 仓库，无法查看变更。"));
+        var unavail = Decode(controller.SwitchGitBranch(1, new GitBranchSwitchRequest { Name = "x" }).Result);
+        unavail.Status.Should().Be(200);
+        unavail.Body.GetProperty("success").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
     public void All_Endpoints_Return_503_When_Seam_Unavailable()
     {
         var emptyCtx = new Mock<IContext>();
         var service = new ProjectService(emptyCtx.Object, _runner.Object);
-        var controller = new ProjectsController(service, new Mock<IGitStatusService>().Object);
+        var controller = new ProjectsController(service, new Mock<IGitStatusService>().Object, new Mock<IGitBranchService>().Object);
         var commandController = new ProjectCommandsController(service, _runner.Object);
 
         Decode(controller.Register(new ProjectRegisterRequest { Root = CreateProjectDir("deg") }).Result!)

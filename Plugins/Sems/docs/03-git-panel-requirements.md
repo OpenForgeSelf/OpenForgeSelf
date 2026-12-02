@@ -207,7 +207,7 @@ plugin_version_at_writing: 1.3.0
 - 不展示 diff 内容、不做文件对比视图。
 - 不提供树/列表切换（本期固定树）。
 - 不提供按文件名搜索过滤。
-- 不展示提交历史、分支列表、远端 ahead/behind。
+- 不展示提交历史、分支列表、远端 ahead/behind。（2026-12-02 更新：分支列表/创建/切换/安全删除已由 [04-git-branches-requirements.md](./04-git-branches-requirements.md) 落地为「分支管理」页签；提交历史与远端信息仍是非目标。）
 - 不新增除 `sems_git_status` 以外的 `sems_*` 工具，不改现有 22 个工具契约。
 - `sems_git_status` 不接收任意未登记目录（必须命中档案），不执行写操作。
 - 本需求文档阶段不改代码（含 e2e 工具枚举断言 13→14）；实现获批后在 pilot 中处理。

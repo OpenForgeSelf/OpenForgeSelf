@@ -1,15 +1,21 @@
 <script setup lang="ts">
 /**
- * Git 状态栏（第六栏，只读，需求 03-git-panel）。
- * 恰两组（更改 / 暂存的更改）+ 各自目录树（G-AC1.1）；目录节点显示 count（G-AC3.1）、
+ * Git 视图（第六栏，需求 03-git-panel + 04-git-branches）：页签形式。
+ * 「改动」页签（默认）：恰两组（更改 / 暂存的更改）+ 各自目录树（G-AC1.1）；目录节点显示 count（G-AC3.1）、
  * 首层默认展开（G-AC3.3）；非 git 仓库 / 未装 git / 超时是设计内结果：展示可读原因，不是报错
- * （G-AC1.2）；超上限 500 显示截断提示（G-AC9.4）。无任何写操作（G-AC2）。
+ * （G-AC1.2）；超上限 500 显示截断提示（G-AC9.4）。
+ * 「分支管理」页签：本地分支列表（标识当前）+ 创建 / 切换 / 安全删除（GitBranchesView）。
  */
 import { computed, ref, watch } from 'vue'
 import { ic } from '../icons'
 import { currentProject, go } from '../workbenchStore'
 import { getGitStatus, type GitStatusData, type GitTreeNode } from '../../gitApi'
+import GitBranchesView from './GitBranchesView.vue'
 import { ElButton } from 'element-plus'
+
+type GitTab = 'changes' | 'branches'
+/** 默认显示「改动」页签（需求 04-git-branches B-FR1）。 */
+const tab = ref<GitTab>('changes')
 
 const p = computed(() => currentProject())
 const loading = ref(false)
@@ -17,6 +23,7 @@ const loadError = ref<string | null>(null)
 const unavailable = ref<string | null>(null)
 const data = ref<GitStatusData | null>(null)
 const expanded = ref<Set<string>>(new Set())
+const branchesView = ref<InstanceType<typeof GitBranchesView> | null>(null)
 
 const unstaged = computed(() => data.value?.groups.find((g) => g.key === 'unstaged') ?? null)
 const staged = computed(() => data.value?.groups.find((g) => g.key === 'staged') ?? null)
@@ -87,6 +94,15 @@ async function refresh() {
   }
 }
 
+/** 顶栏刷新按当前页签派发（改动页签刷新状态；分支页签委托子组件刷新列表）。 */
+function refreshActive() {
+  if (tab.value === 'changes') void refresh()
+  else branchesView.value?.refresh()
+}
+
+const activeLoading = computed(() =>
+  tab.value === 'changes' ? loading.value : branchesView.value?.loading === true)
+
 watch(() => p.value?.id, () => { void refresh() }, { immediate: true })
 
 const truncNote = computed(() =>
@@ -102,8 +118,8 @@ const truncNote = computed(() =>
       <h2>Git</h2>
     </div>
     <div class="proj-tools">
-      <el-button text class="btn-icon" aria-label="刷新" :disabled="loading" @click="refresh()">
-        <span v-html="ic('refresh', loading ? 'spin' : '')"></span>
+      <el-button text class="btn-icon" aria-label="刷新" :disabled="activeLoading" @click="refreshActive()">
+        <span v-html="ic('refresh', activeLoading ? 'spin' : '')"></span>
       </el-button>
       <a class="link-btn" href="#/dashboard" @click.prevent="go('/dashboard')">
         返回概览 <span v-html="ic('external', 'sm')"></span>
@@ -111,7 +127,19 @@ const truncNote = computed(() =>
     </div>
   </div>
 
-  <div class="proj-canvas">
+  <!-- 页签：改动（默认）/ 分支管理 -->
+  <div class="git-tabs" role="tablist" aria-label="Git 视图页签">
+    <button class="git-tab" :class="{ selected: tab === 'changes' }" role="tab" data-test="git-tab-changes"
+            :aria-selected="tab === 'changes'" @click="tab = 'changes'">
+      改动
+    </button>
+    <button class="git-tab" :class="{ selected: tab === 'branches' }" role="tab" data-test="git-tab-branches"
+            :aria-selected="tab === 'branches'" @click="tab = 'branches'">
+      分支管理
+    </button>
+  </div>
+
+  <div v-if="tab === 'changes'" class="proj-canvas">
     <div v-if="loading && !data" class="git-empty">读取 Git 状态中…</div>
     <div v-else-if="loadError" class="git-empty git-warn">读取失败：{{ loadError }}</div>
     <div v-else-if="unavailable" class="git-empty">{{ unavailable }}</div>
@@ -155,10 +183,26 @@ const truncNote = computed(() =>
       </div>
     </template>
   </div>
+
+  <GitBranchesView v-else ref="branchesView" />
 </template>
 
 <style scoped>
 .proj-tools { display: flex; align-items: center; gap: 8px; }
+.git-tabs {
+  display: flex; gap: 2px; padding: 0 24px; background: var(--el-bg-color);
+  border-bottom: 1px solid var(--el-border-color);
+}
+.git-tab {
+  appearance: none; background: none; border: none; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--el-text-color-secondary);
+  padding: 8px 12px; border-radius: var(--el-border-radius-small) var(--el-border-radius-small) 0 0;
+}
+.git-tab:hover { background: var(--gold-tint); color: var(--el-text-color-primary); }
+.git-tab.selected {
+  color: var(--el-color-primary); background: var(--gold-tint); font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--el-color-primary);
+}
 .git-empty { color: var(--el-text-color-primary); opacity: .65; padding: 14px 0; }
 .git-empty--inset { padding: 8px 0; }
 .git-warn { color: var(--el-color-danger); opacity: 1; }

@@ -114,31 +114,36 @@ Write-Host ("release-local: Version={0} -> release={1} OutputRoot={2}" -f $Versi
 
 $t0 = Get-Date
 
+# 子脚本成败判据统一用 $?（2026-12-01，R1 实证）：
+# ① $LASTEXITCODE 由原生命令惰性创建，StrictMode(Latest) 下若本轮没有任何原生命令运行过，
+#    引用即抛「未设置该变量」——build-frontend 全 [skip]（纯 PS 早退）时此处必炸；
+# ② 子脚本内部 throw 不更新 $LASTEXITCODE，陈旧值可能假绿放行半成品。
+# $? 恒已定义，同时覆盖「子脚本 exit N≠0」「子脚本 throw」「原生命令非零退出」三类失败。
 if (-not $SkipFrontend) {
     & (Join-Path $PSScriptRoot 'build-frontend.ps1') -RepoRoot $repoRoot
-    if ($LASTEXITCODE -ne 0) { throw 'build-frontend failed' }
+    if (-not $?) { throw 'build-frontend failed' }
 }
 else {
     Write-Host 'SKIPPED build-frontend (-SkipFrontend): using existing wwwroot / plugin dists.'
 }
 
 & (Join-Path $PSScriptRoot 'publish-host.ps1') -RepoRoot $repoRoot -Version $ver -OutputDir $publishDir
-if ($LASTEXITCODE -ne 0) { throw 'publish-host failed' }
+if (-not $?) { throw 'publish-host failed' }
 
 & (Join-Path $PSScriptRoot 'publish-bootstrapper.ps1') -RepoRoot $repoRoot -Version $ver -OutputDir $bootDir
-if ($LASTEXITCODE -ne 0) { throw 'publish-bootstrapper failed' }
+if (-not $?) { throw 'publish-bootstrapper failed' }
 
 # 2026-11-21 输入15：原生更新代理单点发布（FDD 单文件 + 体积断言防误打自包含）
 $agentDir = Join-Path $OutputRoot 'updateagent'
 & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'publish-updateagent.ps1') -Configuration Release -OutputDir $agentDir
-if ($LASTEXITCODE -ne 0) { throw 'publish-updateagent failed' }
+if (-not $?) { throw 'publish-updateagent failed' }
 
 & (Join-Path $PSScriptRoot 'package-release.ps1') -RepoRoot $repoRoot -Version $ver `
     -PublishDir $publishDir -BootDir $bootDir -AgentDir $agentDir -LayoutDir $layoutDir -OutputDir $releaseDir -Sign:$Sign
-if ($LASTEXITCODE -ne 0) { throw 'package-release failed' }
+if (-not $?) { throw 'package-release failed' }
 
 & (Join-Path $PSScriptRoot 'make-release-notes.ps1') -RepoRoot $repoRoot -Version $ver -OutFile (Join-Path $releaseDir ("RELEASE-NOTES-{0}.md" -f $ver))
-if ($LASTEXITCODE -ne 0) { throw 'make-release-notes failed' }
+if (-not $?) { throw 'make-release-notes failed' }
 
 # 本地目录更新源（2026-09-27）：-UpdateDir <目录> 时把 zip + SHA256SUMS + 更新说明拷到该目录，
 # 宿主设置页把「更新地址」填为该目录即可在页面点「检查更新 → 下载 → 重启并更新」（离线/内网更新）。

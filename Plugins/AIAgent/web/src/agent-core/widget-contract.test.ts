@@ -21,20 +21,23 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const cssPath = join(here, 'styles/widget.css')
 const componentsDir = join(here, 'components')
-const blocksDir = join(here, 'components/blocks')
 const css = readFileSync(cssPath, 'utf8')
 
-/** 收集目录下所有 .vue 的模板文本 */
-function readVueTemplates(dir: string): string[] {
-  return readdirSync(dir)
-    .filter((f) => f.endsWith('.vue'))
-    .map((f) => readFileSync(join(dir, f), 'utf8'))
+/** 递归收集目录（含子目录）下所有 .vue 模板，带文件名 */
+function readVueFiles(dir: string): { name: string; text: string }[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = join(dir, e.name)
+    if (e.isDirectory()) return readVueFiles(p)
+    if (!e.name.endsWith('.vue')) return []
+    return [{ name: e.name, text: readFileSync(p, 'utf8') }]
+  })
 }
 
 /** 从模板里抽出所有 <button> 上挂的类名。
-    按钮是多行书写的（class 在下一行），所以按 <button 起手向后取 3 行再捞 class。 */
+    按钮是多行书写的（class 在下一行），所以按 <button 起手向后取 3 行再捞 class。
+    DisclosureHead.vue 的根按钮没有静态 class（class 由调用方透传），因此不在这里出现。 */
 function collectButtonClasses(): string[] {
-  const templates = [...readVueTemplates(componentsDir), ...readVueTemplates(blocksDir)]
+  const templates = readVueFiles(componentsDir).map((f) => f.text)
   const out = new Set<string>()
   for (const tpl of templates) {
     const lines = tpl.split(/\r?\n/)
@@ -53,10 +56,25 @@ function collectButtonClasses(): string[] {
 
 /** 这些类名是**容器/图标/徽标**，自身不可点，不承担交互态 */
 const NON_INTERACTIVE = new Set([
-  'aiw-think__spark', 'aiw-think__label', 'aiw-tool__icon', 'aiw-tool__name',
+  'aiw-ico', 'aiw-think__spark', 'aiw-think__label', 'aiw-tool__icon', 'aiw-tool__name',
   'aiw-history__list', 'aiw-fallback', 'aiw-pair__expired', 'aiw-grp__title',
   'aiw-grp__badge', 'aiw-html__frame', 'aiw-code', 'aiw-ask__ico',
 ])
+
+/** 折叠行行首：唯一还保留原生 <button> 的组件（见 DisclosureHead.vue 头注释） */
+const NATIVE_BUTTON_FILE = 'DisclosureHead.vue'
+
+/** 仍允许原生 <button> 的文件：都是「承担列表项/菜单项等非普通按钮语义」的结构性控件 */
+const NATIVE_BUTTON_ALLOWLIST = new Map([
+  [NATIVE_BUTTON_FILE, '折叠行行首的图标槽版式（el-button 必包一层 span）'],
+  ['ChatWidget.vue', '历史会话列表项：aria-current 的 listitem 语义'],
+  ['ComposeTrigger.vue', '补全浮层选项：role=option + combobox 键盘导航'],
+  ['ContextBar.vue', '菜单行：role=menuitemradio / 复选行，内部含原生输入控件'],
+  ['ContextChips.vue', '上下文标签的删除 ×：嵌在 chip 内部，不需要按钮盒模型'],
+])
+
+/** 三个折叠行行首的类名：样式仍由 blocks.css 里这三条规则负责 */
+const DISCLOSURE_HEAD_CLASSES = ['aiw-think__head', 'aiw-tool__head', 'aiw-grp__head']
 
 /** CSS 中带某伪类选择器的类名集合（支持 .a:hover 与 .a--b:hover 两种写法） */
 function selectorsWith(pseudo: string): Set<string> {
@@ -172,29 +190,54 @@ describe('设计 token：无限动画受控', () => {
   })
 })
 
-describe('交互规格：每个按钮都要有 hover 与键盘焦点环', () => {
+describe('交互规格：折叠行行首收敛，其余控件一律 el-button', () => {
+  const files = readVueFiles(componentsDir)
   const buttons = collectButtonClasses().filter((c) => !NON_INTERACTIVE.has(c))
   const hoverSel = selectorsWith(':hover')
   const focusSel = selectorsWith(':focus-visible')
 
-  it('能抽到按钮类（防测试自身写空）', () => {
-    // 2026-12-02 按钮组件化后，绝大多数控件改为 Element Plus <el-button>（hover/焦点环由组件库提供），
-    // 只剩折叠行行首等保留原生 <button> 的结构性控件；这里只守住「扫描器没空转」。
-    expect(buttons.length).toBeGreaterThan(0)
+  it('原生 <button> 只允许出现在登记过的结构性控件里', () => {
+    const owners = files.filter((f) => f.text.includes('<button')).map((f) => f.name)
+    const unregistered = owners.filter((n) => !NATIVE_BUTTON_ALLOWLIST.has(n))
+    expect(
+      unregistered,
+      `这些文件里还有手写 <button>：${unregistered.join(', ')}；除登记的结构性控件外一律改用 <el-button>`
+    ).toEqual([])
+    // 登记项必须真的还在用原生按钮，否则白名单会变成僵尸豁免
+    const stale = [...NATIVE_BUTTON_ALLOWLIST.keys()].filter((n) => !owners.includes(n))
+    expect(stale, `这些白名单文件已经不用原生按钮，请把它从白名单删掉：${stale.join(', ')}`).toEqual([])
   })
 
-  it('手绘按钮已收敛为 el-button（迁移后不再整体回退）', () => {
-    const tpls = [...readVueTemplates(componentsDir), ...readVueTemplates(blocksDir)].join('\n')
+  it('DisclosureHead 仍是原生按钮（行首图标槽的版式契约需要它，不能被 el-button 顶掉）', () => {
+    const head = files.find((f) => f.name === NATIVE_BUTTON_FILE)
+    expect(head, 'DisclosureHead.vue 不见了').toBeTruthy()
+    expect(head!.text).toContain('<button')
+    expect(head!.text, '图标与箭头必须同格叠加，不能拆成两个元素').toContain('aiw-ico__chev')
+  })
+
+  it('模板主体仍以 el-button 为主（迁移未整体回退）', () => {
+    const tpls = files.map((f) => f.text).join('\n')
     const elButtons = tpls.match(/<el-button/g)?.length ?? 0
     expect(elButtons).toBeGreaterThan(20)
   })
 
-  it('每个按钮类都要有 hover 反馈', () => {
+  it('三个折叠行行首都要有 hover 反馈', () => {
+    const missing = DISCLOSURE_HEAD_CLASSES.filter((c) => !hoverSel.has(c))
+    expect(missing, `这些折叠行行首没有任何 hover 反馈：\n  ${missing.join('\n  ')}`).toEqual([])
+  })
+
+  it('三个折叠行行首都要有键盘焦点环', () => {
+    const hasGeneric = /\.aiw-root\s+button:focus-visible/.test(css)
+    const missing = DISCLOSURE_HEAD_CLASSES.filter((c) => !focusSel.has(c) && !hasGeneric)
+    expect(missing, `这些折叠行行首键盘聚焦时看不到焦点：${missing.join(', ')}`).toEqual([])
+  })
+
+  it('登记过的原生按钮类都要有 hover 反馈', () => {
     const missing = buttons.filter((c) => !hoverSel.has(c))
     expect(missing, `这些可点元素没有任何 hover 反馈：\n  ${missing.join('\n  ')}`).toEqual([])
   })
 
-  it('每个按钮类都要有键盘焦点环（含通用兜底规则）', () => {
+  it('登记过的原生按钮类都要有键盘焦点环（含通用兜底规则）', () => {
     const hasGeneric = /\.aiw-root\s+button:focus-visible/.test(css)
     const missing = buttons.filter((c) => !focusSel.has(c) && !hasGeneric)
     expect(missing, `这些按钮键盘聚焦时看不到焦点：${missing.join(', ')}`).toEqual([])

@@ -4,14 +4,10 @@ import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import { fileURLToPath, URL } from 'node:url'
-
 /**
- * 宿主 node_modules 的绝对路径。
- * 插件前端的**组件测试**（如 AIAgent 的 SessionPanel.test.ts）位于宿主 root 之外，
- * 而插件自身不安装这些包（插件构建把它们全部 external，运行期由宿主 import map 提供），
- * 且宿主与插件是兄弟目录、Node 向上查找到不了宿主 node_modules —— 故测试期显式指向宿主这一份。
+ * 插件前端的组件测试位于宿主 root 之外，插件自身不安装框架依赖（全仓唯一一份 Vue/EP，
+ * 见 scripts/check-shared-deps.mjs 门禁），resolve.dedupe 把这些裸模块钉到宿主 root 解析。
  */
-const hostModules = fileURLToPath(new URL('./node_modules', import.meta.url))
 
 export default defineConfig({
   plugins: [
@@ -54,16 +50,19 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
-      // 仅测试期生效的四个裸模块名 → 宿主同一份实例（避免插件再装一份、避免 Vue 双实例）。
-      // 注意：Vite 的字符串 alias 按「整体相等或后接 /」匹配，'vue' 不会误吃 'vue-router'。
-      vue: `${hostModules}/vue`,
-      '@vue/test-utils': `${hostModules}/@vue/test-utils`,
-      '@element-plus/icons-vue': `${hostModules}/@element-plus/icons-vue`,
-      // element-plus 必须一并指向宿主：插件组件改为 el-button 后，若从插件自己的 node_modules
-      // 解析 element-plus，它作为外部化依赖会用插件那份 Vue（版本可能不同）渲染插槽，
-      // 与宿主的 Vue 组成双实例，组件树渲染即抛 "Cannot read properties of null (reading 'ce')"。
-      'element-plus': `${hostModules}/element-plus`,
-    }
+    },
+    // 插件已不再声明任何框架依赖（门禁 check:shared-deps 保证），插件测试文件里的
+    // vue / element-plus 等裸模块名由 dedupe 统一从宿主 root 解析 —— 全仓物理上只有
+    // 一份 Vue 和一份 Element Plus，不再需要按包名逐个 alias 的兼容层。
+    dedupe: [
+      'vue',
+      'vue-router',
+      'pinia',
+      'element-plus',
+      '@element-plus/icons-vue',
+      '@vue/test-utils',
+      '@vue/runtime-core',
+    ],
   },
   server: {
     fs: {

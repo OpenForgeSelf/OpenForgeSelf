@@ -5,17 +5,7 @@
   "type": "module",
   "description": "sems 软件工程管理系统插件界面：项目工作台（11 屏）+ 原经典视图；构建为 ESM 由宿主加载",
   "scripts": {
-    "build": "vite build",
-    "dev": "vite build --watch",
-    "test": "vitest run",
-    "test:watch": "vitest"
-  },
-  "devDependencies": {
-    "@vitejs/plugin-vue": "^5.2.1",
-    "element-plus": "2.9.5",
-    "vite": "^6.2.4",
-    "vitest": "^3.2.4",
-    "vue": "3.5.42"
+    "test": "pnpm -C ../../../ForgeSelf.Web exec vitest run ../Plugins/Sems/web/src"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

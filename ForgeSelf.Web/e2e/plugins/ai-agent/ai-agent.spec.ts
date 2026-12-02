@@ -1,38 +1,19 @@
 import { test, expect, type Page, type Response } from '@playwright/test'
+import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { injectRealApiKey } from '../../helpers/real-auth'
 
-/**
- * 统一 e2e（插件层）样例：ai-agent 插件界面远程加载（真实后端，零 mock）。
- * 复用 globalSetup 拉起的整套环境（宿主 7102 + 前端 dev 7002，临时数据目录全新）。
- *
- * 铁律：零 mock，全部对接真实后端（vite 代理 → 7102）。本文件只验证与取证，不改业务代码。
- * 覆盖点：
- * 1. /plugin-view/ai-agent 路由下插件根节点 .agent 是否渲染
- * 2. /plugins/ai-agent/web/dist/index.js 是否 200 且 MIME 为 JS
- * 3. 三栏结构（左 .sess / 中 .chat / 右 .ctx）是否齐全（2026-09-09 布局重构：左右两栏互换——
- *    会话/Agent 列表居左对齐 ChatGPT/Claude 侧栏，AI 上下文居右对齐 Cursor 上下文面板）
- * 4. 版本徽标 .chat__version 是否显示（动态读取 plugin.json 的 version）
- * 5. 控制台是否出现 Failed to resolve component / export 缺失等致命报错
- * 6. 截图 + 读图视觉检查（重点：左上角已知问题——图标/间距/对齐/遮挡/溢出）
- *
- * 路由说明：ai-agent 的 plugin.json.frontend.route=/ai-agent，前端 dynamicPlugins 按此直接注册
- * （仅与宿主静态路由冲突才回退 /plugin-view/<id>）。本样例与 sems 一致动态读取 frontend.route，
- * 避免硬编码 /plugin-view 命名空间（实测 /plugin-view/ai-agent 在当前 app 未注册、main 为空）。
- */
-/** 动态读取插件清单，避免硬编码与 plugin.json 漂移不同步。 */
+// 通过隔离宿主加载真实插件包，检查页面和三种外观。
 const PLUGIN_MANIFEST = JSON.parse(
   readFileSync(
     fileURLToPath(new URL('../../../../Plugins/AIAgent/plugin.json', import.meta.url)),
     'utf-8',
   ).replace(/^\uFEFF/, ''),
-) as { version?: string; Version?: string; frontend: { route: string } }
+) as { frontend: { route: string } }
 /** 路由取 plugin.json.frontend.route（ai-agent=/ai-agent）；前端 dynamicPlugins 按此直接注册，仅与静态路由冲突才回退 /plugin-view/<id>。 */
 const PLUGIN_ROUTE = PLUGIN_MANIFEST.frontend.route
-/** 兼容 plugin.json 版本键大小写差异：sems 用 `version`，ai-agent 用 `Version`（PascalCase）。 */
-const EXPECTED_VERSION = `v${PLUGIN_MANIFEST.version ?? PLUGIN_MANIFEST.Version ?? ''}`
 
 /** 远程入口 JS（清单 entry=web/dist/index.js）。 */
 const ENTRY_RE = /\/plugins\/ai-agent\/web\/dist\/index\.js(\?|\s|$)/
@@ -118,143 +99,64 @@ function dumpEvidence(name: string, evidence: Evidence, extra: string[]): void {
   console.log(`\n[evidence] ${file}\n${body}\n`)
 }
 
-/** 取某元素的计算样式 + 文本摘要，用于左上角视觉诊断。 */
-async function describeEl(page: Page, selector: string): Promise<string> {
-  return page.evaluate((sel: string) => {
-    const el = document.querySelector(sel) as Element | null
-    if (!el) return `(no element: ${sel})`
-    const s = getComputedStyle(el)
-    const box = el.getBoundingClientRect()
-    const fontEl = (el.matches('[class]') ? el : el.firstElementChild) as Element
-    const fs = getComputedStyle(fontEl)
-    return [
-      `sel=${sel}`,
-      `tag=${el.tagName}`,
-      `cls=${el.className}`,
-      `text=${(el.textContent ?? '').trim().slice(0, 80)}`,
-      `box=x${Math.round(box.x)} y${Math.round(box.y)} w${Math.round(box.width)} h${Math.round(box.height)}`,
-      `color=${s.color} bg=${s.backgroundColor} border=${s.border} display=${s.display}`,
-      `font=${fs.fontSize}/${fs.fontWeight} family=${fs.fontFamily.slice(0, 40)}`,
-      `padding=${s.padding} margin=${s.margin}`,
-    ].join(' | ')
-  }, selector)
-}
-
 test.describe('统一 e2e（插件层）：ai-agent 界面远程加载（真实后端，零 mock）', () => {
-  test('远程插件界面渲染 + 入口 JS 200 + 三栏 + 版本徽标 + 左上角诊断', async ({ page }) => {
+  test('远程插件界面、执行记录与三种外观', async ({ page }) => {
+    test.setTimeout(120_000)
     mkdirSync(OUT_DIR, { recursive: true })
     const evidence = attachCollectors(page)
-
     await injectRealApiKey(page)
-    await page.goto(PLUGIN_ROUTE)
 
-    // 三态之一必须出现：插件根节点 / 加载失败占位 / 加载中占位
-    const pluginRoot = page.locator('.agent')
-    const errorPanel = page.locator('.plugin-view-state--error')
-    const loadingPanel = page.locator('.plugin-view-state--loading')
+    const entryPromise = page.waitForResponse((response) => ENTRY_RE.test(response.url()))
+    await page.goto(PLUGIN_ROUTE, { waitUntil: 'domcontentloaded' })
+    const entry = await entryPromise
+    expect(entry.status()).toBe(200)
+    expect(entry.headers()['content-type']).toContain('javascript')
+    const expectedBundle = readFileSync(new URL('../../../../Plugins/AIAgent/web/dist/index.js', import.meta.url))
+    const digest = (buffer: Buffer) => createHash('sha256').update(buffer).digest('hex')
+    expect(digest(await entry.body())).toBe(digest(expectedBundle))
 
-    await expect(pluginRoot.or(errorPanel).or(loadingPanel)).toBeVisible({ timeout: 30000 })
-    await expect(pluginRoot.or(errorPanel)).toBeVisible({ timeout: 30000 })
+    const assistant = page.getByTestId('agent-assistant').and(page.locator('[data-layout="page"]'))
+    const layouts = [
+      { name: 'light', theme: 'light', background: '' },
+      { name: 'dark', theme: 'dark', background: '' },
+      { name: 'image', theme: 'dark', background: '/backgrounds/mountain-mist.jpg' },
+    ]
 
-    const rendered = (await pluginRoot.count()) > 0
-    const errorText = rendered ? '(未渲染错误占位)' : await errorPanel.innerText()
-
-    await page.screenshot({ path: path.join(OUT_DIR, 'ai-agent.png'), fullPage: true })
-
-    // ---- 左上角专项诊断（已知问题区域）----
-    // 整页顶部截图无法聚焦，单独裁出左上角矩形，并 dump 全局顶栏与左栏头部结构，供子代理读图定位。
-    await page.screenshot({
-      path: path.join(OUT_DIR, 'ai-agent-topleft.png'),
-      clip: { x: 0, y: 0, width: 560, height: 460 },
-    })
-    const topLeftReport: string[] = []
-    // 全局顶栏（若有）：nav/header
-    for (const sel of ['header', '.app-header', '.navbar', 'nav.el-menu']) {
-      const exists = await page.evaluate((s) => !!document.querySelector(s), sel)
-      if (exists) topLeftReport.push(`[顶栏] ${await describeEl(page, sel)}`)
-    }
-    // 左栏（布局重构后 = SessionPanel .sess，会话与统计）头部
-    if (await page.evaluate(() => !!document.querySelector('.sess'))) {
-      topLeftReport.push(`[左栏] ${await describeEl(page, '.sess')}`)
-      const sessHeader = '.sess__head, .sess .panel-header, .sess h3, .sess .card-header'
-      if (await page.evaluate((s) => !!document.querySelector(s), sessHeader)) {
-        topLeftReport.push(`[左栏头部] ${await describeEl(page, sessHeader)}`)
+    for (const { name, theme, background } of layouts) {
+      await page.evaluate(({ theme, background }) => {
+        localStorage.setItem('forgeself.theme.mode', theme)
+        localStorage.setItem('forgeself.theme.followSystem', 'false')
+        localStorage.setItem('forgeself:bg', JSON.stringify({
+          mode: background ? 'image' : 'solid',
+          solid: theme === 'light' ? '#F4EEDF' : '#0B0908',
+          image: background,
+          overlay: 55,
+        }))
+      }, { theme, background })
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      if (background) {
+        await expect(page.locator('.app-layout')).toHaveClass(/has-bg-image/)
+        await expect.poll(() => page.locator('img.app-bg').evaluate((image: HTMLImageElement) => image.naturalWidth))
+          .toBeGreaterThan(0)
+      } else {
+        await expect(page.locator('.app-layout')).not.toHaveClass(/has-bg-image/)
       }
+      await expect(assistant.getByRole('complementary').filter({ hasText: '会话' })).toBeVisible()
+      await expect(assistant.getByRole('heading', { name: '新会话', exact: true })).toBeVisible()
+      await expect(assistant.getByRole('textbox', { name: /说明你要做的事/ })).toBeVisible()
+      await expect(assistant.getByRole('heading', { name: '打开面板', exact: true })).toBeVisible()
+      await assistant.getByRole('button', { name: /^执行记录 / }).click()
+      await expect(assistant.getByText('执行记录', { exact: true })).toBeVisible()
+      await page.screenshot({ path: path.join(OUT_DIR, 'workspace-' + name + '.png'), animations: 'disabled' })
     }
-    // 版本徽标（位于中栏顶部，常是「左上角」视觉焦点）
-    if (await page.evaluate(() => !!document.querySelector('.chat__version'))) {
-      topLeftReport.push(`[版本徽标] ${await describeEl(page, '.chat__version')}`)
-    }
 
-    const rootStyle = await page.evaluate(() => {
-      const el = document.querySelector('.agent')
-      if (!el) return '(no plugin root)'
-      const s = getComputedStyle(el as Element)
-      return `background=${s.backgroundColor} color=${s.color}`
-    })
-
-    const extra = [
-      `渲染状态: ${rendered ? '插件根节点已渲染' : '渲染失败占位'}`,
-      `错误占位内容: ${errorText.replace(/\n/g, ' | ')}`,
-      `插件根节点计算样式: ${rootStyle}`,
-      ...topLeftReport,
-    ]
-    dumpEvidence('ai-agent', evidence, extra)
-
-    // ---- 断言 1：插件界面根节点真的渲染出来 ----
-    expect(rendered, `插件界面未渲染，错误占位内容：${errorText}`).toBe(true)
-
-    // ---- 断言 2：远程入口 JS 200 且 MIME 为 JS ----
-    const entryHit = await expect
-      .poll(() => evidence.network.find((l) => ENTRY_RE.test(l)) ?? '', {
-        message: '未捕获到 /plugins/ai-agent/web/dist/index.js 请求',
-        timeout: 15000,
-      })
-      .toMatch(/^200 /)
-      .then(() => evidence.network.find((l) => ENTRY_RE.test(l)) as string)
-    expect(entryHit).toContain('javascript')
-
-    // ---- 断言 3：三栏结构全部渲染（对齐设计原型的左/中/右三栏）----
-    await expect(page.locator('.sess'), '左栏「会话统计」未渲染').toBeVisible({ timeout: 15000 })
-    await expect(page.locator('.chat'), '中栏「聊天区」未渲染').toBeVisible({ timeout: 15000 })
-    await expect(page.locator('.ctx'), '右栏「AI 上下文」未渲染').toBeVisible({ timeout: 15000 })
-
-    // ---- 断言 3b：agent-core 聊天组件已渲染（v1.8.0 替换 ChatPanel）----
-    await expect(page.locator('.aiw-panel'), 'agent-core 聊天面板（.aiw-panel）未渲染').toBeVisible({ timeout: 15000 })
-    await expect(page.locator('.aiw-input textarea'), 'agent-core 输入框（.aiw-input textarea）未渲染').toBeVisible({ timeout: 15000 })
-
-    // ---- 断言 4：版本徽标（动态读取 plugin.json 的 version）----
-    await expect(page.locator('.chat__version')).toHaveText(EXPECTED_VERSION, { timeout: 15000 })
-
-    // ---- 断言 5：无模块解析 / 组件解析 / 导出缺失类报错 ----
-    const fatalPatterns = [
-      /Failed to resolve component/i,
-      /does not provide an export named/i,
-      /Failed to (fetch|resolve) dynamically imported module/i,
-      /Failed to load module script/i,
-      /is not defined/i,
-    ]
-    const fatal = evidence.consoleErrors.filter((line) => fatalPatterns.some((re) => re.test(line)))
-    expect(fatal, `控制台出现致命报错：\n${fatal.join('\n')}`).toEqual([])
-
-    // ---- 断言 6：ai-agent 自有 API 不得出现 5xx（验证 PluginAwareControllerActivator scope 修复）----
-    // 回归保护：此前宿主原生控制器（AIModelController/ChatController）因 activator fallback 用 root provider
-    // 解析 scoped 服务而 500；修复后这些端点必须返回 2xx。
-    // 2026-10-14：过滤 KNOWN_BASELINE_5XX（全新 e2e 宿主 Data 下 AIAgent 记忆/历史 SQL logic error 基线，
-    // 见常量注释；其余 5xx 仍拦截）。
-    expect(
-      filterBaselineServerErrors(evidence.serverErrors),
-      `发现服务端 5xx（疑似 PluginAwareControllerActivator scope 问题）：\n${evidence.serverErrors.join('\n')}`,
-    ).toEqual([])
-
-    // ---- 截图读图视觉检查（常规化）----
-    // 自动化代理：根节点真实渲染（有可见尺寸、非空白占位）。
-    // 左上角/配色/对齐等主观质量请人工（或子代理）读取 screenshots/e2e/ai-agent/*.png 核对。
-    const box = await page.locator('.agent').boundingBox()
-    expect(box, '插件根节点未渲染出可见尺寸').not.toBeNull()
-    expect(box && box.width > 0 && box.height > 0, '插件根节点尺寸为 0，疑似未真正渲染').toBe(true)
-
-    await page.screenshot({ path: path.join(OUT_DIR, 'ai-agent-after.png'), fullPage: true })
+    dumpEvidence('ai-agent', evidence, ['入口脚本与本地构建的 SHA-256 一致，浅色、深色、背景图均已截图'])
+    const fatal = evidence.consoleAll.filter((line) =>
+      /\[pageerror\]|Failed to resolve component|does not provide an export named|Failed to (fetch|resolve) dynamically imported module|Failed to load module script/i.test(line),
+    )
+    expect(fatal).toEqual([])
+    expect(filterBaselineServerErrors(evidence.serverErrors)).toEqual([])
   })
 
   test('流式聊天端点返回结构化 SSE（前端已接通插件自带后端 /api/ai-agent/chat/stream）', async ({ page }) => {

@@ -10,6 +10,7 @@
  * 现在任何块抛错都会就地降级成一条可见的错误提示，并且不影响同消息内的其它块。
  */
 import { ref, onErrorCaptured } from 'vue'
+import { ElButton } from 'element-plus'
 
 const props = defineProps({
   label: { type: String, default: '内容块' },

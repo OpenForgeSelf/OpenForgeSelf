@@ -11,6 +11,7 @@ import { renderMarkdown } from '../../utils/markdown'
 import { renderChart } from '../../utils/charts'
 import { getAuth } from '../../utils/auth'
 import { ElButton } from 'element-plus'
+import DisclosureHead from '../DisclosureHead.vue'
 
 const props = defineProps({
   block: { type: Object, required: true },
@@ -321,15 +322,17 @@ const inputId = 'aiw-blk-cf-' + uid
   <div v-else-if="block.type === 'thinking'" class="aiw-think" :class="{ 'aiw-think--done': block.done }">
     <!-- 行首是一个图标槽：默认显块类型图标，悬浮/聚焦/展开时**同一格**换成折叠箭头。
          箭头不再作为独立元素参与排版 —— 那会让图标整体右移一格，一列消息的左缘就对不齐。 -->
-    <button class="aiw-think__head" type="button" :aria-expanded="open ? 'true' : 'false'" :aria-controls="bodyId" @click="open = !open">
-      <span class="aiw-ico" :class="{ 'is-open': open }">
-        <span class="aiw-ico__glyph aiw-think__spark" :class="{ 'is-live': !block.done }"></span>
-        <svg class="aiw-ico__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z" fill="currentColor"/></svg>
-      </span>
+    <DisclosureHead
+      class="aiw-think__head"
+      :open="open"
+      :controls="bodyId"
+      :glyph-class="['aiw-think__spark', { 'is-live': !block.done }]"
+      @toggle="open = !open"
+    >
       <span class="aiw-think__label">{{ block.label || '思考' }}</span>
       <span v-if="thinkPreview" class="aiw-row__sep">·</span>
       <span v-if="thinkPreview" class="aiw-think__peek">{{ thinkPreview }}</span>
-    </button>
+    </DisclosureHead>
     <div v-show="open" :id="bodyId" class="aiw-think__body">
       <div v-if="thinkMeta" class="aiw-think__meta">{{ thinkMeta }}</div>
       <div class="aiw-think__text">{{ block.text }}</div>
@@ -346,11 +349,8 @@ const inputId = 'aiw-blk-cf-' + uid
          展开后才在下方生出卡片，装着「输入 / 输出」。
          成功态不显示状态词 —— 一次调用成功了就没有可读信息，写出来只是噪声；
          执行中 / 失败保留，那是唯一需要不展开就能看见的状态。 -->
-    <button class="aiw-tool__head" type="button" :aria-expanded="open ? 'true' : 'false'" :aria-controls="bodyId" @click="open = !open">
-      <span class="aiw-ico" :class="{ 'is-open': open }">
-        <span class="aiw-ico__glyph aiw-tool__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="toolIcon" fill="currentColor"/></svg></span>
-        <svg class="aiw-ico__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z" fill="currentColor"/></svg>
-      </span>
+    <DisclosureHead class="aiw-tool__head" :open="open" :controls="bodyId" glyph-class="aiw-tool__icon" @toggle="open = !open">
+      <template #glyph><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="toolIcon" fill="currentColor"/></svg></template>
       <span class="aiw-tool__label">工具调用</span>
       <span class="aiw-row__sep">·</span>
       <span class="aiw-tool__name">{{ block.name }}</span>
@@ -361,7 +361,7 @@ const inputId = 'aiw-blk-cf-' + uid
       <span v-if="block.dangerous" class="aiw-tool__danger">写操作</span>
       <span v-if="block.status && block.status !== 'ok'" class="aiw-tool__status">{{ statusText }}</span>
       <span v-if="durationText" class="aiw-tool__dur">{{ durationText }}</span>
-    </button>
+    </DisclosureHead>
     <div v-show="open" :id="bodyId" class="aiw-tool__body">
       <div v-if="argsText" class="aiw-tool__section">
         <div class="aiw-tool__k">输入</div>
@@ -431,14 +431,11 @@ const inputId = 'aiw-blk-cf-' + uid
 
   <!-- ============ 步骤分组（可折叠，内部递归渲染） ============ -->
   <div v-else-if="block.type === 'group'" class="aiw-grp" :class="[`aiw-grp--${block.status || 'done'}`, `aiw-grp--d${depth}`]">
-    <button class="aiw-grp__head" type="button" :aria-expanded="open ? 'true' : 'false'" :aria-controls="bodyId" @click="open = !open">
-      <span class="aiw-ico" :class="{ 'is-open': open }">
-        <span class="aiw-ico__glyph aiw-grp__badge">{{ (block.blocks || []).length }}</span>
-        <svg class="aiw-ico__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z" fill="currentColor"/></svg>
-      </span>
+    <DisclosureHead class="aiw-grp__head" :open="open" :controls="bodyId" glyph-class="aiw-grp__badge" @toggle="open = !open">
+      <template #glyph>{{ (block.blocks || []).length }}</template>
       <span class="aiw-grp__title">{{ block.title || '执行过程' }}</span>
       <span class="aiw-grp__summary">{{ groupSummary }}</span>
-    </button>
+    </DisclosureHead>
     <div v-show="open" :id="bodyId" class="aiw-grp__body">
       <BlockRenderer
         v-for="(b, i) in block.blocks || []"

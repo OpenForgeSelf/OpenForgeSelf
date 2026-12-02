@@ -1524,13 +1524,11 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
         >
           {{ permissionMode === 'Auto' ? 'Auto · 写自动' : 'AskWrite · 写询问' }}
         </button>
-        <button
-          v-if="pendingApprovals.length"
+        <el-button type="warning" v-if="pendingApprovals.length"
           class="btn warn"
           data-testid="pending-approvals"
-          @click="openPending"
-        >待审批 {{ pendingApprovals.length }}</button>
-        <button class="btn" data-testid="open-audit" :disabled="unauthorized" @click="openAudit">审计</button>
+          @click="openPending">待审批 {{ pendingApprovals.length }}</el-button>
+        <el-button class="btn" data-testid="open-audit" :disabled="unauthorized" @click="openAudit">审计</el-button>
       </div>
     </header>
 
@@ -1548,7 +1546,7 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
     <div v-if="!unauthorized" class="body">
       <!-- 左栏：连接 + schema 树 -->
       <aside class="side" data-testid="conn-tree">
-        <button class="btn primary block" data-testid="new-connection" @click="openNewConnection">+ 新建连接</button>
+        <el-button type="primary" class="btn primary block" data-testid="new-connection" @click="openNewConnection">+ 新建连接</el-button>
 
         <div v-if="loading" class="skeleton" data-testid="tree-skeleton">
           <div v-for="i in 5" :key="i" class="sk-line" :style="{ width: `${90 - i * 9}%` }" />
@@ -1601,7 +1599,7 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
           <div class="group-title">我的连接</div>
           <div v-if="userConns.length === 0" class="empty-guide" data-testid="empty-guide">
             <p>还没有自建连接。</p>
-            <button class="btn primary" data-testid="empty-new-connection" @click="openNewConnection">+ 新建连接</button>
+            <el-button type="primary" class="btn primary" data-testid="empty-new-connection" @click="openNewConnection">+ 新建连接</el-button>
             <p class="muted">支持 SQLite 文件，或 MySQL / PostgreSQL / SQL Server（未实测）。</p>
           </div>
           <template v-for="c in shownUser" :key="c.id">
@@ -1616,9 +1614,9 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
               <span class="name">{{ c.name }}</span>
               <span v-if="c.readonly" class="lock" title="只读连接">🔒</span>
               <span class="node-actions">
-                <button class="icon" title="刷新" :data-testid="`refresh-${c.id}`" @click.stop="refreshConnection(c.id)">↻</button>
-                <button class="icon" title="编辑连接" :data-testid="`edit-${c.id}`" @click.stop="openEditConnection(c)">✎</button>
-                <button class="icon danger" title="删除连接（仅删配置，不删库文件）" :data-testid="`delete-${c.id}`" @click.stop="askDelete(c)">✕</button>
+                <el-button text class="icon" title="刷新" :data-testid="`refresh-${c.id}`" @click.stop="refreshConnection(c.id)">↻</el-button>
+                <el-button text class="icon" title="编辑连接" :data-testid="`edit-${c.id}`" @click.stop="openEditConnection(c)">✎</el-button>
+                <el-button type="danger" text class="icon danger" title="删除连接（仅删配置，不删库文件）" :data-testid="`delete-${c.id}`" @click.stop="askDelete(c)">✕</el-button>
               </span>
             </div>
             <template v-if="expanded.has(`c:${c.id}`)">
@@ -1628,11 +1626,11 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
                 </div>
                 <div v-else-if="databaseErrors[c.id]" class="node dba-db" :data-testid="`databases-error-${c.id}`">
                   <span class="name">{{ databaseErrors[c.id] }}</span>
-                  <button class="btn" type="button" @click.stop="loadDatabases(c.id, true)">重试</button>
+                  <el-button class="btn"  @click.stop="loadDatabases(c.id, true)">重试</el-button>
                 </div>
                 <div v-else-if="(databases[c.id] ?? []).length === 0" class="node dba-db muted" :data-testid="`databases-empty-${c.id}`">
                   未枚举到数据库
-                  <button class="btn" type="button" @click.stop="loadDatabases(c.id, true)">重试</button>
+                  <el-button class="btn"  @click.stop="loadDatabases(c.id, true)">重试</el-button>
                 </div>
                 <div v-else-if="visibleDbs(c).length === 0" class="node dba-db muted" data-testid="db-filter-empty">无匹配库</div>
                 <template v-else>
@@ -1654,7 +1652,7 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
                       </div>
                       <div v-else-if="tableErrors[tablesCacheKey(c.id, db.name)]" class="node dba-under-db">
                         <span class="name">{{ tableErrors[tablesCacheKey(c.id, db.name)] }}</span>
-                        <button class="btn" type="button" @click.stop="loadTables(c.id, true, db.name)">重试</button>
+                        <el-button class="btn"  @click.stop="loadTables(c.id, true, db.name)">重试</el-button>
                       </div>
                       <div v-else-if="(tables[tablesCacheKey(c.id, db.name)] ?? []).length === 0" class="node column muted dba-under-db">（无表）</div>
                       <div v-else-if="tablesFor(c.id, db.name).length === 0" class="node column muted dba-under-db">无匹配表</div>
@@ -1755,9 +1753,9 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
               @blur="commitRename(t.key)"
             >
             <span v-else class="qname" @dblclick.stop="beginRename(t)">{{ tabTitle(t) }}</span>
-            <button class="qclose" data-testid="close-tab" :title="`关闭 ${tabTitle(t)}`" @click.stop="closeTabAction(t.key)">✕</button>
+            <el-button text circle class="qclose" data-testid="close-tab" :title="`关闭 ${tabTitle(t)}`" @click.stop="closeTabAction(t.key)">✕</el-button>
           </div>
-          <button class="qnew" data-testid="new-query-tab" :disabled="!activeId" title="新建空白查询标签" @click="newQueryTab">＋</button>
+          <el-button type="primary" class="qnew" data-testid="new-query-tab" :disabled="!activeId" title="新建空白查询标签" @click="newQueryTab">＋</el-button>
         </div>
 
         <div v-if="activeTab" class="workspace">
@@ -1776,24 +1774,23 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
           />
 
           <div class="run-bar">
-            <button
-              class="btn primary"
+            <el-button type="primary" class="btn primary"
               data-testid="run"
               :disabled="!!runDisabledReason"
               :title="runDisabledReason || 'Ctrl+Enter / F5'"
-              @click="runFromEditor"
-            >{{ runLabel }}</button>
+              @click="runFromEditor">{{ runLabel }}</el-button>
             <span v-if="selectionLen > 0" class="muted" data-testid="selection-hint">仅执行选中 {{ selectionLen }} 字符</span>
             <span v-else-if="runDisabledReason && !running" class="muted">{{ runDisabledReason }}</span>
             <span class="spacer" />
-            <button class="btn" data-testid="new-query-inline" @click="newQueryTab">+ 新查询</button>
+            <el-button class="btn" data-testid="new-query-inline" @click="newQueryTab">+ 新查询</el-button>
           </div>
 
           <!-- 多语句结果标签：单语句不渲染标签条 -->
           <div v-if="activeTab.results.length > 1" class="result-tabs" data-testid="result-tabs">
-            <button
+            <el-button
               v-for="(s, i) in activeTab.results"
               :key="i"
+              text
               class="rtab"
               :class="{ on: i === activeTab.activeResultIndex }"
               :data-testid="`result-tab-${i}`"
@@ -1801,7 +1798,7 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
               @click="selectResult(i)"
             >
               <span class="rtab-dot" :class="`d-${resultDot(s)}`" aria-hidden="true"></span>{{ resultLabel(i) }}
-            </button>
+            </el-button>
           </div>
 
           <div v-if="resultError" class="result-error" data-testid="result-error">
@@ -1819,17 +1816,15 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
             <span class="stats" data-testid="result-stats">{{ statsLabel(activeSet) }}</span>
             <span v-if="result?.columns?.length" class="muted" data-testid="result-range">{{ rangeLabel(page, pageSize, rows.length, result.total) }}</span>
             <span class="spacer" />
-            <button class="btn" data-testid="copy-row" :disabled="selectedRowIndex === null" @click="copySelectedRow">复制整行</button>
-            <button class="btn" data-testid="export-csv" :disabled="!result?.columns?.length || exportingAll" @click="exportCsvNow">导出 CSV</button>
-            <button class="btn" data-testid="export-all" :disabled="!result?.columns?.length || exportingAll" @click="exportAllCsv">{{ exportingAll ? '导出中…' : '导出全部' }}</button>
-            <button class="btn" data-testid="export-json" :disabled="!result?.columns?.length" @click="exportJsonNow">导出 JSON</button>
-            <button
-              class="btn"
+            <el-button class="btn" data-testid="copy-row" :disabled="selectedRowIndex === null" @click="copySelectedRow">复制整行</el-button>
+            <el-button class="btn" data-testid="export-csv" :disabled="!result?.columns?.length || exportingAll" @click="exportCsvNow">导出 CSV</el-button>
+            <el-button class="btn" data-testid="export-all" :disabled="!result?.columns?.length || exportingAll" @click="exportAllCsv">{{ exportingAll ? '导出中…' : '导出全部' }}</el-button>
+            <el-button class="btn" data-testid="export-json" :disabled="!result?.columns?.length" @click="exportJsonNow">导出 JSON</el-button>
+            <el-button class="btn"
               data-testid="export-insert"
               :disabled="!result?.columns?.length || !activeTab.table"
               :title="activeTab.table ? '导出当前页为 INSERT' : '自由查询没有表名，不能生成 INSERT'"
-              @click="exportInsertNow"
-            >导出 INSERT</button>
+              @click="exportInsertNow">导出 INSERT</el-button>
           </div>
 
           <div v-if="!resultError && activeSet?.status !== 'skipped'" class="grid-wrap" data-testid="result-grid">
@@ -1889,9 +1884,9 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
           </div>
 
           <div v-if="result?.columns?.length" class="pager" data-testid="pager">
-            <button class="btn" data-testid="page-prev" :disabled="!canPrev(page)" @click="goResultPage(activeTab.activeResultIndex, page - 1)">‹</button>
+            <el-button class="btn" data-testid="page-prev" :disabled="!canPrev(page)" @click="goResultPage(activeTab.activeResultIndex, page - 1)">‹</el-button>
             <span data-testid="page-label">{{ page }} / {{ totalPages ?? '?' }}</span>
-            <button class="btn" data-testid="page-next" :disabled="!canNext(page, pageSize, result.total, rows.length)" @click="goResultPage(activeTab.activeResultIndex, page + 1)">›</button>
+            <el-button class="btn" data-testid="page-next" :disabled="!canNext(page, pageSize, result.total, rows.length)" @click="goResultPage(activeTab.activeResultIndex, page + 1)">›</el-button>
             <label class="muted">每页
               <select :value="pageSize" data-testid="page-size" @change="changeResultPageSize(activeTab.activeResultIndex, $event)">
                 <option v-for="s in PAGE_SIZES" :key="s" :value="s">{{ s }}</option>
@@ -1901,8 +1896,8 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
 
           <section class="bottom">
             <div class="tabs">
-              <button class="tab" :class="{ on: sideTab === 'history' }" data-testid="tab-history" @click="sideTab = 'history'">历史</button>
-              <button class="tab" :class="{ on: sideTab === 'agent' }" data-testid="tab-agent" @click="openAgentTab">Agent 工具回显</button>
+              <el-button text class="tab" :class="{ on: sideTab === 'history' }" data-testid="tab-history" @click="sideTab = 'history'">历史</el-button>
+              <el-button text class="tab" :class="{ on: sideTab === 'agent' }" data-testid="tab-agent" @click="openAgentTab">Agent 工具回显</el-button>
             </div>
             <div v-if="sideTab === 'history'" class="list" data-testid="history-list">
               <div v-if="history.length === 0" class="muted pad">暂无执行历史</div>
@@ -1912,7 +1907,7 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
                 <span class="pill">{{ h.kind === 'write' ? '写' : '读' }}</span>
                 <code class="sqltext" :title="redactText(h.sqlRedacted)">{{ redactText(h.sqlRedacted) }}</code>
                 <span class="muted">{{ h.success ? `${h.rowCount ?? 0} 行 · ${h.elapsedMs ?? 0} ms` : redactText(h.error) }}</span>
-                <button class="icon" title="放回编辑器" @click="rerun(h)">↺</button>
+                <el-button text class="icon" title="放回编辑器" @click="rerun(h)">↺</el-button>
               </div>
             </div>
             <div v-else class="list" data-testid="agent-echo-list">
@@ -1937,7 +1932,7 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
           <p class="empty-title">还没有打开的查询</p>
           <p class="muted">在左侧点一张表打开查询标签，或选择连接后新建空白查询。</p>
           <p class="muted">同一张表重复点击只会切回已打开的标签，草稿与结果都不会丢。</p>
-          <button class="btn primary" data-testid="empty-new-query" :disabled="!activeId" @click="newQueryTab">+ 新建查询</button>
+          <el-button type="primary" class="btn primary" data-testid="empty-new-query" :disabled="!activeId" @click="newQueryTab">+ 新建查询</el-button>
         </div>
       </main>
     </div>
@@ -2003,10 +1998,10 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
         <div v-if="connFormError" class="form-error" data-testid="cf-error">{{ connFormError }}</div>
 
         <div class="modal-actions">
-          <button class="btn" data-testid="cf-test" :disabled="testing" @click="testConnection">{{ testing ? '测试中…' : '测试连接' }}</button>
+          <el-button class="btn" data-testid="cf-test" :disabled="testing" @click="testConnection">{{ testing ? '测试中…' : '测试连接' }}</el-button>
           <span class="spacer" />
-          <button class="btn" data-testid="cf-cancel" @click="closeOverlay">取消</button>
-          <button class="btn primary" data-testid="cf-save" :disabled="saving" @click="saveConnection">{{ saving ? '保存中…' : '保存' }}</button>
+          <el-button class="btn" data-testid="cf-cancel" @click="closeOverlay">取消</el-button>
+          <el-button type="primary" class="btn primary" data-testid="cf-save" :disabled="saving" @click="saveConnection">{{ saving ? '保存中…' : '保存' }}</el-button>
         </div>
       </div>
     </div>
@@ -2026,9 +2021,9 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
         <div class="modal-actions">
           <span class="muted">待审批 {{ pendingApprovals.length }} 项</span>
           <span class="spacer" />
-          <button class="btn" data-testid="approval-later" @click="closeOverlay">稍后</button>
-          <button class="btn danger-outline" data-testid="approval-reject" @click="reject">拒绝</button>
-          <button class="btn primary" data-testid="approval-approve" @click="approve">批准</button>
+          <el-button class="btn" data-testid="approval-later" @click="closeOverlay">稍后</el-button>
+          <el-button type="danger" plain class="btn danger-outline" data-testid="approval-reject" @click="reject">拒绝</el-button>
+          <el-button type="primary" class="btn primary" data-testid="approval-approve" @click="approve">批准</el-button>
         </div>
       </div>
     </div>
@@ -2041,8 +2036,8 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
         <pre class="sql-preview">{{ redactText(currentApproval.sqlRedacted) }}</pre>
         <div class="modal-actions">
           <span class="spacer" />
-          <button class="btn" data-testid="destructive-cancel" @click="confirmDestructive(false)">取消</button>
-          <button class="btn danger" data-testid="destructive-ok" @click="confirmDestructive(true)">确认执行</button>
+          <el-button class="btn" data-testid="destructive-cancel" @click="confirmDestructive(false)">取消</el-button>
+          <el-button type="danger" class="btn danger" data-testid="destructive-ok" @click="confirmDestructive(true)">确认执行</el-button>
         </div>
       </div>
     </div>
@@ -2055,8 +2050,8 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
         <p class="muted">该连接下已打开的查询标签会一并关闭。</p>
         <div class="modal-actions">
           <span class="spacer" />
-          <button class="btn" @click="closeOverlay">取消</button>
-          <button class="btn danger" data-testid="delete-ok" @click="confirmDelete">删除配置</button>
+          <el-button class="btn" @click="closeOverlay">取消</el-button>
+          <el-button type="danger" class="btn danger" data-testid="delete-ok" @click="confirmDelete">删除配置</el-button>
         </div>
       </div>
     </div>
@@ -2072,7 +2067,7 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
           </select>
           <span class="muted">筛选 {{ filteredAudit.length }}/{{ audit.length }}</span>
           <span class="spacer" />
-          <button class="icon" data-testid="audit-close" @click="closeOverlay">✕</button>
+          <el-button text class="icon" data-testid="audit-close" @click="closeOverlay">✕</el-button>
         </div>
         <div class="list">
           <div v-if="filteredAudit.length === 0" class="muted pad">无匹配记录</div>
@@ -2110,8 +2105,8 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
         <pre class="sql-preview cell-value" data-testid="cell-detail-value">{{ cellDetail.value }}</pre>
         <div class="modal-actions">
           <span class="spacer" />
-          <button class="btn" data-testid="cell-detail-copy" @click="copyText(cellDetail.value)">复制</button>
-          <button class="btn primary" data-testid="cell-detail-close" @click="cellDetail = null">关闭</button>
+          <el-button class="btn" data-testid="cell-detail-copy" @click="copyText(cellDetail.value)">复制</el-button>
+          <el-button type="primary" class="btn primary" data-testid="cell-detail-close" @click="cellDetail = null">关闭</el-button>
         </div>
       </div>
     </div>

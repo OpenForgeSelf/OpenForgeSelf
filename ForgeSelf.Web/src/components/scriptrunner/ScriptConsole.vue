@@ -150,7 +150,8 @@ onUnmounted(() => {
       </div>
       <div class="console-actions">
         <span class="duration">{{ formattedDuration }}</span>
-        <button
+        <el-button
+          text
           class="icon-btn"
           :class="{ active: autoScrollEnabled }"
           :title="autoScrollEnabled ? '自动滚动已开启' : '自动滚动已关闭'"
@@ -158,32 +159,36 @@ onUnmounted(() => {
           @click="toggleAutoScroll"
         >
           ⬇
-        </button>
-        <button
+        </el-button>
+        <el-button
+          text
           class="icon-btn"
           title="复制输出"
           aria-label="复制输出"
           @click="copyOutput"
         >
           📋
-        </button>
-        <button
+        </el-button>
+        <el-button
           v-if="isRunning"
+          text
+          type="danger"
           class="icon-btn cancel-btn"
           title="取消执行"
           aria-label="取消执行"
           @click="handleCancel"
         >
           ⏹
-        </button>
-        <button
+        </el-button>
+        <el-button
+          text
           class="icon-btn"
           title="关闭"
           aria-label="关闭控制台"
           @click="handleClose"
         >
           ✕
-        </button>
+        </el-button>
       </div>
     </div>
 

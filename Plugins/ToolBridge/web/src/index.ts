@@ -5,6 +5,7 @@
  */
 
 import ToolBridgeView from './ToolBridgeView.vue'
+import 'element-plus/es/components/button/style/css'
 
 export { ToolBridgeView }
 export default ToolBridgeView

@@ -8,7 +8,7 @@
       </p>
 
       <div class="dpick__bar">
-        <button class="dpick__btn" :disabled="!parent || loading" title="返回上级目录" @click="go(parent)">↑ 上级</button>
+        <el-button class="dpick__btn" :disabled="!parent || loading" title="返回上级目录" @click="go(parent)">↑ 上级</el-button>
         <input
           v-model.trim="pathDraft"
           class="dpick__input dpick__input--grow"
@@ -16,7 +16,7 @@
           placeholder="绝对路径，如 D:\src\my-proj\Demo"
           @keydown.enter.prevent="go(pathDraft)"
         />
-        <button class="dpick__btn" :disabled="loading" @click="go(pathDraft)">{{ loading ? '读取中…' : '进入' }}</button>
+        <el-button class="dpick__btn" :disabled="loading" @click="go(pathDraft)">{{ loading ? '读取中…' : '进入' }}</el-button>
       </div>
 
       <div class="dpick__list" :class="{ 'dpick__list--empty': !directories.length && !error && !loading }">
@@ -47,10 +47,10 @@
       </p>
 
       <div class="dpick__foot">
-        <button class="dpick__btn" @click="$emit('close')">取消</button>
-        <button class="dpick__btn dpick__btn--primary" :disabled="!current || saving" @click="pick">
+        <el-button class="dpick__btn" @click="$emit('close')">取消</el-button>
+        <el-button type="primary" class="dpick__btn dpick__btn--primary" :disabled="!current || saving" @click="pick">
           {{ saving ? '登记中…' : '选择此目录' }}
-        </button>
+        </el-button>
       </div>
     </div>
   </div>

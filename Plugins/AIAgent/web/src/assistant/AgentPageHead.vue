@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { MODE_LABEL } from './session.logic'
 import type { AgentAssistantLayout, AgentMode } from './types'
+import { ElButton } from 'element-plus'
 
 const props = defineProps<{
   layout: AgentAssistantLayout
@@ -22,20 +23,16 @@ const emit = defineEmits<{
       <h1>{{ title }}</h1>
     </div>
     <div class="aa-head-actions">
-      <button v-if="layout === 'panel'" type="button" class="aa-layer-btn" @click="emit('sessions')">会话</button>
-      <button v-if="layout === 'panel'" type="button" class="aa-layer-btn" @click="emit('workspace')">工作区</button>
-      <button
-        v-if="kind !== 'new'"
-        type="button"
+      <el-button text v-if="layout === 'panel'"  class="aa-layer-btn" @click="emit('sessions')">会话</el-button>
+      <el-button text v-if="layout === 'panel'"  class="aa-layer-btn" @click="emit('workspace')">工作区</el-button>
+      <el-button text v-if="kind !== 'new'"
+        
         class="aa-btn ghost"
-        @click="emit('new')"
-      >新建会话</button>
-      <button
-        v-else
-        type="button"
+        @click="emit('new')">新建会话</el-button>
+      <el-button type="primary" v-else
+        
         class="aa-btn pri"
-        @click="emit('new')"
-      >新建会话</button>
+        @click="emit('new')">新建会话</el-button>
     </div>
   </header>
 </template>

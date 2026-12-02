@@ -1,7 +1,7 @@
 <template>
   <div class="grp">
     <!-- 分组头：点击切换展开/收起 -->
-    <button type="button" class="grp__head" @click="$emit('toggle')">
+    <el-button text class="grp__head" @click="$emit('toggle')">
       <span class="grp__label">
         <svg class="grp__chevron" :class="{ 'grp__chevron--open': open }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M9 18l6-6-6-6" />
@@ -10,7 +10,7 @@
       </span>
       <span v-if="loading" class="grp__badge">…</span>
       <span v-else class="grp__badge" :class="{ 'grp__badge--active': count > 0 }">{{ count }}</span>
-    </button>
+    </el-button>
 
     <!-- 分组内容 -->
     <div v-show="open" class="grp__body">
@@ -21,6 +21,7 @@
 </template>
 
 <script setup lang="ts">
+import { ElButton } from 'element-plus'
 /**
  * 左栏分组容器（标题 + 计数徽标 + 可折叠内容）。
  * 抽出来是为了让 MCP 工具 / 技能 / 提示指令 / 记忆四组行为一致。

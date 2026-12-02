@@ -9,6 +9,7 @@
 
 import { computed, reactive, watch } from 'vue'
 import type { AgentDto, AgentSaveRequest } from './http'
+import { ElButton } from 'element-plus'
 
 const props = defineProps<{
   agents: AgentDto[]
@@ -225,10 +226,10 @@ function onSubmit() {
     </div>
 
     <div class="ok-formbox__actions">
-      <button class="ok-btn ok-btn--primary" :disabled="!form.name.trim() || !form.vendor.trim()" @click="onSubmit">
+      <el-button type="primary" class="ok-btn ok-btn--primary" :disabled="!form.name.trim() || !form.vendor.trim()" @click="onSubmit">
         {{ isEdit ? '保存' : '登记' }}
-      </button>
-      <button class="ok-btn" @click="emit('cancel')">取消</button>
+      </el-button>
+      <el-button class="ok-btn" @click="emit('cancel')">取消</el-button>
     </div>
   </div>
 </template>

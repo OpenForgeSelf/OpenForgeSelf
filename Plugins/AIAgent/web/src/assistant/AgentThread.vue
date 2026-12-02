@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { splitProse, toolExpandText } from './session.logic'
 import type { AgentStuck, AgentThreadItem } from './types'
+import { ElButton } from 'element-plus'
 
 defineProps<{
   items: AgentThreadItem[]
@@ -39,9 +40,9 @@ function can(stuck: AgentStuck, action: AgentStuck['allowedActions'][number]) {
           </div>
         </div>
         <div v-else-if="item.kind === 'tool'" class="aa-msg assistant">
-          <button type="button" class="aa-tool" @click="toggle(item.id)">
+          <el-button text class="aa-tool" @click="toggle(item.id)">
             {{ item.tool.name }} · {{ item.tool.summary }}
-          </button>
+          </el-button>
           <pre v-if="openTools[item.id] && toolExpandText(item.tool)" class="aa-tool-detail">{{ toolExpandText(item.tool) }}</pre>
         </div>
         <div v-else-if="item.kind === 'approval'" class="aa-msg assistant">
@@ -50,8 +51,8 @@ function can(stuck: AgentStuck, action: AgentStuck['allowedActions'][number]) {
             <p v-if="item.approval.risk">{{ item.approval.risk }}</p>
             <p>{{ item.approval.summary }}</p>
             <div v-if="!item.approval.resolved" class="aa-actions">
-              <button type="button" class="aa-btn pri" @click="emit('decide', item.id, true)">批准后执行</button>
-              <button type="button" class="aa-btn ghost" @click="emit('decide', item.id, false)">取消</button>
+              <el-button type="primary" class="aa-btn pri" @click="emit('decide', item.id, true)">批准后执行</el-button>
+              <el-button text class="aa-btn ghost" @click="emit('decide', item.id, false)">取消</el-button>
             </div>
             <p v-else>{{ item.approval.approved ? '已批准' : '已取消' }}</p>
           </div>
@@ -69,9 +70,9 @@ function can(stuck: AgentStuck, action: AgentStuck['allowedActions'][number]) {
                 placeholder="补充信息后继续"
               />
               <div class="aa-actions">
-                <button v-if="can(item.stuck, 'continue')" type="button" class="aa-btn pri" @click="emit('intervene', 'continue')">补充后继续</button>
-                <button v-if="can(item.stuck, 'skip')" type="button" class="aa-btn" @click="emit('intervene', 'skip')">跳过</button>
-                <button v-if="can(item.stuck, 'cancel')" type="button" class="aa-btn ghost" @click="emit('intervene', 'cancel')">取消</button>
+                <el-button type="primary" v-if="can(item.stuck, 'continue')"  class="aa-btn pri" @click="emit('intervene', 'continue')">补充后继续</el-button>
+                <el-button v-if="can(item.stuck, 'skip')"  class="aa-btn" @click="emit('intervene', 'skip')">跳过</el-button>
+                <el-button text v-if="can(item.stuck, 'cancel')"  class="aa-btn ghost" @click="emit('intervene', 'cancel')">取消</el-button>
               </div>
             </template>
           </div>

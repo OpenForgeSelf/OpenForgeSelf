@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ATTACH_KINDS } from './session.logic'
 import type { AgentAttachment, AgentCatalogAgent, AgentCatalogModel, AgentMode } from './types'
+import { ElButton } from 'element-plus'
 
 const props = defineProps<{
   mode: AgentMode
@@ -42,7 +43,7 @@ function onKey(e: KeyboardEvent) {
         <div v-if="attachments.length" class="aa-pins">
           <span v-for="pin in attachments" :key="pin.id" class="aa-pin">
             {{ pin.name }}
-            <button type="button" aria-label="移除" @click="emit('removePin', pin.id)">×</button>
+            <el-button text circle type="danger" aria-label="移除" @click="emit('removePin', pin.id)">×</el-button>
           </span>
         </div>
         <textarea
@@ -54,15 +55,12 @@ function onKey(e: KeyboardEvent) {
         />
         <div class="aa-composer-bar">
           <div class="aa-attach">
-            <button
-              type="button"
-              class="aa-attach-btn"
+            <el-button text class="aa-attach-btn"
               aria-label="附加上下文"
               title="附加上下文"
-              @click="emit('update:attachOpen', !attachOpen)"
-            >
+              @click="emit('update:attachOpen', !attachOpen)">
               <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-            </button>
+            </el-button>
             <div class="aa-attach-menu" :class="{ 'is-open': attachOpen }">
               <button
                 v-for="item in ATTACH_KINDS"
@@ -73,8 +71,8 @@ function onKey(e: KeyboardEvent) {
             </div>
           </div>
           <div class="aa-seg">
-            <button type="button" :class="{ 'is-on': mode === 'open' }" @click="emit('update:mode', 'open')">开放任务</button>
-            <button type="button" :class="{ 'is-on': mode === 'planned' }" @click="emit('update:mode', 'planned')">计划任务</button>
+            <el-button text :class="{ 'is-on': mode === 'open' }" @click="emit('update:mode', 'open')">开放任务</el-button>
+            <el-button text :class="{ 'is-on': mode === 'planned' }" @click="emit('update:mode', 'planned')">计划任务</el-button>
           </div>
           <select class="aa-select" :value="agentId" @change="emit('update:agentId', ($event.target as HTMLSelectElement).value)">
             <option v-if="!agents.length" value="">智能体</option>
@@ -85,26 +83,22 @@ function onKey(e: KeyboardEvent) {
             <option v-for="m in models" :key="m.id" :value="m.id">{{ m.name }}</option>
           </select>
           <span class="aa-spacer"></span>
-          <button
-            v-if="!running"
-            type="button"
+          <el-button type="primary" v-if="!running"
+            
             class="aa-send"
             aria-label="发送"
             :disabled="!draft.trim()"
-            @click="canSend() && emit('send')"
-          >
+            @click="canSend() && emit('send')">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-          <button
-            v-else
-            type="button"
+          </el-button>
+          <el-button type="danger" v-else
+            
             class="aa-send is-stop"
             aria-label="停止"
             title="任务进行中，可以停止，或等它完成后再继续追问"
-            @click="emit('stop')"
-          >
+            @click="emit('stop')">
             <svg width="10" height="10" viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8" fill="currentColor" rx="1"/></svg>
-          </button>
+          </el-button>
         </div>
       </div>
       <p class="aa-hint">{{ running ? '任务进行中，可以停止，或等它完成后再继续追问。' : '复用宿主已配置的模型，不另开账号。' }}</p>

@@ -53,7 +53,7 @@ function agentTypeName(type: number | string): string {
         <span v-if="!store.loading" class="agent-count-badge">
           {{ store.agents.length }} 个 Agent
         </span>
-        <button class="btn-create">
+        <el-button type="primary" class="btn-create">
           <svg
             width="16"
             height="16"
@@ -68,7 +68,7 @@ function agentTypeName(type: number | string): string {
             <line x1="5" y1="12" x2="19" y2="12" />
           </svg>
           创建 Agent
-        </button>
+        </el-button>
       </template>
     </PageHead>
 
@@ -80,7 +80,7 @@ function agentTypeName(type: number | string): string {
     <ForgeCard v-else-if="store.error" :padding="20" class="state-card">
       <EmptyState :icon="ICON_ALERT" title="加载失败" :sub="store.error">
         <template #action>
-          <button class="btn-retry" @click="store.loadAgents()">重试</button>
+          <el-button class="btn-retry" @click="store.loadAgents()">重试</el-button>
         </template>
       </EmptyState>
     </ForgeCard>
@@ -190,8 +190,8 @@ function agentTypeName(type: number | string): string {
               <span>工具调用: <span class="agent-stats-value">0</span></span>
             </div>
             <div class="agent-buttons">
-              <button class="btn-config">配置</button>
-              <button class="btn-chat">对话</button>
+              <el-button size="small" class="btn-config">配置</el-button>
+              <el-button size="small" class="btn-chat">对话</el-button>
             </div>
           </div>
         </div>

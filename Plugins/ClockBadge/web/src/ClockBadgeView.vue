@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { apiGet } from './http'
 import type { ClockNowDto } from './http'
+import { ElButton } from 'element-plus'
 
 /** 显示用时间字符串（后端返回 yyyy-MM-dd HH:mm:ss）。 */
 const time = ref('')
@@ -61,9 +62,9 @@ onMounted(() => {
         <div class="cb-title">时钟徽标</div>
         <span v-if="version" class="cb-version">{{ version }}</span>
         <span class="cb-header__spacer"></span>
-        <button type="button" class="cb-btn" :disabled="loading" @click="refresh">
+        <el-button class="cb-btn" :disabled="loading" @click="refresh">
           {{ loading ? '刷新中…' : '刷新' }}
-        </button>
+        </el-button>
       </div>
       <div class="cb-subtitle">演示 GET /api/clock-badge/now → { time, timestamp }。</div>
     </header>

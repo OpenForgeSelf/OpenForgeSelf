@@ -423,12 +423,19 @@ onMounted(() => {
     <el-skeleton v-if="loading && providers.length === 0" :rows="4" animated />
 
     <!-- 错误 -->
-    <el-alert v-if="error && !loading" :title="error" type="error" show-icon :closable="false" />
+    <el-alert
+      v-if="error && !loading"
+      :title="error"
+      type="error"
+      show-icon
+      :closable="false"
+    />
 
     <!-- 空状态 -->
     <el-empty
       v-if="!loading && providers.length === 0 && !error"
-      description="还没有 AI 提供方，添加一个接入点以启用 AI 能力">
+      description="还没有 AI 提供方，添加一个接入点以启用 AI 能力"
+    >
       <el-button type="primary" @click="openCreate">新增提供方</el-button>
     </el-empty>
 
@@ -440,7 +447,8 @@ onMounted(() => {
         shadow="never"
         class="cursor-pointer hover:!border-[var(--el-color-primary)]/50 transition-colors"
         :class="{ '!border-[var(--el-color-primary)]/60': expandedId === p.id }"
-        @click="toggleExpand(p.id)">
+        @click="toggleExpand(p.id)"
+      >
         <!-- 卡片头部 -->
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-3 min-w-0">
@@ -481,10 +489,12 @@ onMounted(() => {
               text
               :icon="Delete"
               class="!text-[var(--el-color-error)]"
-              @click="deleteProvider(p)" />
+              @click="deleteProvider(p)"
+            />
             <el-icon
               class="text-[var(--el-text-color-secondary)] transition-transform"
-              :class="{ 'rotate-180': expandedId === p.id }">
+              :class="{ 'rotate-180': expandedId === p.id }"
+            >
               <ArrowDown />
             </el-icon>
           </div>
@@ -494,20 +504,23 @@ onMounted(() => {
         <div
           v-if="expandedId === p.id"
           class="mt-4 pt-4 border-t border-[var(--el-border-color-light)]"
-          @click.stop>
+          @click.stop
+        >
           <!-- 操作栏（单行：按钮 + 测试结果 + 拉取统计） -->
           <div class="flex items-center gap-2 mb-3 flex-wrap">
             <el-tooltip
               :disabled="hasRegisteredModels(p.id)"
               content="该提供方尚无已登记模型，请先点「获取模型」后再测试"
-              placement="top">
+              placement="top"
+            >
               <el-button
                 size="small"
                 :icon="Link"
                 :loading="testingId === p.id"
                 :disabled="!hasRegisteredModels(p.id)"
                 data-testid="provider-test-btn"
-                @click="openTestDialog(p)">
+                @click="openTestDialog(p)"
+              >
                 测试连接
               </el-button>
             </el-tooltip>
@@ -515,7 +528,8 @@ onMounted(() => {
               size="small"
               :icon="Refresh"
               :loading="modelsLoading[p.id]"
-              @click="reFetchModels(p)">
+              @click="reFetchModels(p)"
+            >
               获取模型
             </el-button>
             <template v-if="testResults[p.id]">
@@ -525,18 +539,21 @@ onMounted(() => {
                   testResults[p.id].success
                     ? 'text-[var(--el-color-success)]'
                     : 'text-[var(--el-color-error)]'
-                ">
+                "
+              >
                 <span
                   class="w-1.5 h-1.5 rounded-full"
                   :class="
                     testResults[p.id].success
                       ? 'bg-[var(--el-color-success)]'
                       : 'bg-[var(--el-color-error)]'
-                  " />
+                  "
+                />
                 {{ testResults[p.id].message }}
                 <span
                   v-if="testResults[p.id].latencyMs"
-                  class="text-[var(--el-text-color-secondary)]">
+                  class="text-[var(--el-text-color-secondary)]"
+                >
                   {{ testResults[p.id].latencyMs }}ms
                 </span>
               </span>
@@ -560,12 +577,14 @@ onMounted(() => {
 
           <p
             v-if="modelsLoading[p.id]"
-            class="text-sm text-[var(--el-text-color-secondary)] py-4 text-center">
+            class="text-sm text-[var(--el-text-color-secondary)] py-4 text-center"
+          >
             加载模型列表…
           </p>
           <p
             v-else-if="!providerModels[p.id] || providerModels[p.id].length === 0"
-            class="text-sm text-[var(--el-text-color-secondary)] py-6 text-center">
+            class="text-sm text-[var(--el-text-color-secondary)] py-6 text-center"
+          >
             暂无模型，点击「测试连接」自动获取
           </p>
 
@@ -573,14 +592,16 @@ onMounted(() => {
             <div
               v-for="m in providerModels[p.id]"
               :key="m.id"
-              class="flex items-center justify-between py-2 px-3 rounded-md hover:bg-[var(--el-fill-color-light)] transition-colors group">
+              class="flex items-center justify-between py-2 px-3 rounded-md hover:bg-[var(--el-fill-color-light)] transition-colors group"
+            >
               <div class="flex items-center gap-2 min-w-0">
                 <span class="text-sm text-[var(--el-text-color-regular)]">
                   {{ m.alias || m.upstreamModelId }}
                 </span>
                 <span
                   v-if="m.alias"
-                  class="text-xs text-[var(--el-text-color-secondary)] font-mono">
+                  class="text-xs text-[var(--el-text-color-secondary)] font-mono"
+                >
                   {{ m.upstreamModelId }}
                 </span>
                 <el-tag
@@ -588,7 +609,8 @@ onMounted(() => {
                   :key="cap"
                   size="small"
                   effect="plain"
-                  class="ml-0.5">
+                  class="ml-0.5"
+                >
                   {{ cap }}
                 </el-tag>
               </div>
@@ -598,18 +620,21 @@ onMounted(() => {
                   text
                   :icon="CopyDocument"
                   class="opacity-0 group-hover:opacity-100 transition-opacity"
-                  @click="copyChatId(m.chatModelId)" />
+                  @click="copyChatId(m.chatModelId)"
+                />
                 <el-button
                   size="small"
                   text
                   :icon="Edit"
                   class="opacity-0 group-hover:opacity-100 transition-opacity"
-                  @click="openModelEdit(m)" />
+                  @click="openModelEdit(m)"
+                />
                 <el-switch
                   :model-value="m.enabled"
                   size="small"
                   @change="toggleModelEnabled(m, p.id)"
-                  @click.stop />
+                  @click.stop
+                />
               </div>
             </div>
           </div>
@@ -637,7 +662,8 @@ onMounted(() => {
           type="error"
           show-icon
           :closable="false"
-          class="mb-2" />
+          class="mb-2"
+        />
         <div>
           <label class="block text-sm font-medium text-[var(--el-text-color-primary)] mb-1">
             显示名称
@@ -665,7 +691,8 @@ onMounted(() => {
           <el-input
             v-model="form.endpoint"
             placeholder="http://localhost:11434/v1"
-            class="font-mono" />
+            class="font-mono"
+          />
           <p v-if="form.providerType === 'Mock'" class="mt-1 text-xs text-[var(--el-text-color-secondary)]">
             不访问网络。请求文本里命中 config/mock-llm.json 的 key，就返回对应 content。样例是 config/mock-llm.sample.json。
           </p>
@@ -737,7 +764,8 @@ onMounted(() => {
             allow-create
             default-first-option
             placeholder="vision, stream, reasoning…"
-            class="w-full" />
+            class="w-full"
+          />
         </div>
         <div>
           <label class="block text-sm font-medium text-[var(--el-text-color-primary)] mb-1">
@@ -748,11 +776,18 @@ onMounted(() => {
             :min="0"
             :max="1000000"
             :step="1024"
-            class="w-full" />
+            class="w-full"
+          />
         </div>
         <div>
           <label class="block text-sm font-medium text-[var(--el-text-color-primary)] mb-1">最大输出（tokens，0 = 不限）</label>
-          <el-input-number v-model="modelForm.maxOutput" :min="0" :max="2000000" :step="256" class="w-full" />
+          <el-input-number
+            v-model="modelForm.maxOutput"
+            :min="0"
+            :max="2000000"
+            :step="256"
+            class="w-full"
+          />
         </div>
         <div>
           <label class="block text-sm font-medium text-[var(--el-text-color-primary)] mb-1">支持图片</label>
@@ -761,7 +796,14 @@ onMounted(() => {
         </div>
         <div>
           <label class="block text-sm font-medium text-[var(--el-text-color-primary)] mb-1">思考档位</label>
-          <el-select v-model="modelForm.thinkingLevels" multiple filterable allow-create class="w-full" placeholder="未设置，如 low/medium/high" />
+          <el-select
+            v-model="modelForm.thinkingLevels"
+            multiple
+            filterable
+            allow-create
+            class="w-full"
+            placeholder="未设置，如 low/medium/high"
+          />
         </div>
         <div>
           <label class="block text-sm font-medium text-[var(--el-text-color-primary)] mb-1">对外别名</label>
@@ -784,7 +826,8 @@ onMounted(() => {
       :title="`测试连接 · 选择模型${testTargetProvider ? '（' + testTargetProvider.name + '）' : ''}`"
       width="440px"
       append-to-body
-      data-testid="provider-test-dialog">
+      data-testid="provider-test-dialog"
+    >
       <div class="text-xs text-[var(--el-text-color-secondary)] mb-2">
         将用选定模型发送一条“请回复且仅回复ok”的真实请求，回复含 ok（忽略大小写）即测试成功。
       </div>
@@ -795,7 +838,8 @@ onMounted(() => {
             :key="m.id"
             :value="m.id"
             class="h-8 !mr-0 w-full"
-            data-testid="provider-test-model-item">
+            data-testid="provider-test-model-item"
+          >
             <span>{{ m.alias || m.upstreamModelId }}</span>
             <span v-if="!m.enabled" class="ml-2 text-xs text-[var(--el-text-color-placeholder)]">（已禁用）</span>
           </el-radio>

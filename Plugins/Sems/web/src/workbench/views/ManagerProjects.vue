@@ -109,15 +109,15 @@ function lastRunText(p: (typeof rows.value)[number]): string {
           <span class="wb-badge" :class="{ info: store.mode === 'live' }">
             共 {{ store.projects.length }} 个
           </span>
-          <button class="btn btn-secondary" :disabled="store.loading" @click="loadProjects()">
+          <el-button class="btn btn-secondary" :disabled="store.loading" @click="loadProjects()">
             <span v-html="ic('refresh', 'sm')"></span>刷新
-          </button>
-          <button class="btn btn-secondary" @click="go('/import')">
+          </el-button>
+          <el-button class="btn btn-secondary" @click="go('/import')">
             <span v-html="ic('download', 'sm')"></span>导入目录
-          </button>
-          <button class="btn btn-primary" @click="go('/create')">
+          </el-button>
+          <el-button type="primary" class="btn btn-primary" @click="go('/create')">
             <span v-html="ic('plus', 'sm')"></span>登记项目
-          </button>
+          </el-button>
         </div>
       </div>
 
@@ -148,16 +148,16 @@ function lastRunText(p: (typeof rows.value)[number]): string {
           </select>
         </label>
         <div class="layout-toggle" role="group" aria-label="展示模式">
-          <button class="btn-icon" :class="{ on: projectLayout.value === 'list' }"
+          <el-button text class="btn-icon" :class="{ on: projectLayout.value === 'list' }"
                   aria-label="列表模式" :aria-pressed="projectLayout.value === 'list'"
                   @click="setProjectLayout('list')">
             <span v-html="ic('list', 'sm')"></span>
-          </button>
-          <button class="btn-icon" :class="{ on: projectLayout.value === 'card' }"
+          </el-button>
+          <el-button text class="btn-icon" :class="{ on: projectLayout.value === 'card' }"
                   aria-label="卡片模式" :aria-pressed="projectLayout.value === 'card'"
                   @click="setProjectLayout('card')">
             <span v-html="ic('grid', 'sm')"></span>
-          </button>
+          </el-button>
         </div>
       </div>
 
@@ -167,15 +167,15 @@ function lastRunText(p: (typeof rows.value)[number]): string {
       </div>
       <div v-else-if="store.mode === 'demo' && store.error && !store.projects.length" class="empty-state">
         <span v-html="ic('info', 'lg')"></span><div>加载失败：{{ store.error }}</div>
-        <button class="btn btn-secondary" @click="loadProjects()">重试</button>
+        <el-button class="btn btn-secondary" @click="loadProjects()">重试</el-button>
       </div>
       <div v-else-if="!store.projects.length" class="empty-state">
         <span v-html="ic('clip', 'lg')"></span>
         <div class="es-quote">还没有登记任何项目</div>
         <div class="es-sub">登记已有目录，即可在此统一管理它的运行命令、规格与工程插件。</div>
         <div class="wb-toolbar" style="justify-content:center;margin-top:12px">
-          <button class="btn btn-secondary" @click="go('/create')">登记项目</button>
-          <button class="btn btn-secondary" @click="go('/import')">导入目录</button>
+          <el-button class="btn btn-secondary" @click="go('/create')">登记项目</el-button>
+          <el-button class="btn btn-secondary" @click="go('/import')">导入目录</el-button>
         </div>
       </div>
       <div v-else-if="!rows.length" class="empty-state">
@@ -187,10 +187,10 @@ function lastRunText(p: (typeof rows.value)[number]): string {
       <!-- 列表模式 -->
       <div v-else-if="projectLayout.value === 'list'" class="project-list">
         <div v-for="p in rows" :key="p.id" class="project-row" :class="{ current: p.id === store.currentProjectId }">
-          <button class="star-btn" :class="{ on: p.favorite }" aria-label="收藏"
+          <el-button text circle class="star-btn" :class="{ on: p.favorite }" aria-label="收藏"
                   :aria-pressed="p.favorite ? 'true' : 'false'" @click.stop="setFavorite(p.id)">
             <span v-html="ic('star', p.favorite ? '' : 'sm')"></span>
-          </button>
+          </el-button>
 
           <div class="project-info" @click="openProject(p.id)">
             <div class="project-line">
@@ -212,17 +212,17 @@ function lastRunText(p: (typeof rows.value)[number]): string {
             <span v-if="p.isGitRepo" class="wb-badge">git</span>
             <span v-if="!p.pathExists" class="wb-badge warn">目录不可达</span>
             <span class="wb-badge muted">{{ lastRunText(p) }}</span>
-            <button class="editor-btn" @click.stop="onEditor(p)">
+            <el-button text size="small" class="editor-btn" @click.stop="onEditor(p)">
               <span v-html="ic('external', 'sm')"></span>在编辑器中打开
-            </button>
-            <button class="btn-icon" :aria-label="store.renameId === p.id ? '保存重命名' : '重命名'"
+            </el-button>
+            <el-button text class="btn-icon" :aria-label="store.renameId === p.id ? '保存重命名' : '重命名'"
                     @click.stop="onRename(p)">
               <span v-html="ic(store.renameId === p.id ? 'check' : 'pencil', 'sm')"></span>
-            </button>
-            <button class="btn-icon danger" aria-label="移除" :disabled="busyRemoveId === p.id"
+            </el-button>
+            <el-button type="danger" text class="btn-icon danger" aria-label="移除" :disabled="busyRemoveId === p.id"
                     @click.stop="onRemove(p)">
               <span v-html="ic('close', 'sm')"></span>
-            </button>
+            </el-button>
           </div>
         </div>
       </div>
@@ -231,10 +231,10 @@ function lastRunText(p: (typeof rows.value)[number]): string {
       <div v-else class="project-cards">
         <div v-for="p in rows" :key="p.id" class="project-card" :class="{ current: p.id === store.currentProjectId }">
           <div class="project-card-head">
-            <button class="star-btn" :class="{ on: p.favorite }" aria-label="收藏"
+            <el-button text circle class="star-btn" :class="{ on: p.favorite }" aria-label="收藏"
                     :aria-pressed="p.favorite ? 'true' : 'false'" @click.stop="setFavorite(p.id)">
               <span v-html="ic('star', p.favorite ? '' : 'sm')"></span>
-            </button>
+            </el-button>
             <input v-if="store.renameId === p.id" class="project-name-input" :value="p.name"
                    aria-label="项目名称" maxlength="80" autofocus
                    @click.stop @keydown.enter.prevent="saveRename(p, $event)"
@@ -257,20 +257,20 @@ function lastRunText(p: (typeof rows.value)[number]): string {
           </div>
 
           <div class="project-card-actions">
-            <button class="btn btn-secondary btn-sm" @click.stop="openProject(p.id)">
+            <el-button size="small" class="btn btn-secondary btn-sm" @click.stop="openProject(p.id)">
               <span v-html="ic('chevron', 'sm')"></span>进入项目
-            </button>
-            <button class="editor-btn" @click.stop="onEditor(p)">
+            </el-button>
+            <el-button text size="small" class="editor-btn" @click.stop="onEditor(p)">
               <span v-html="ic('external', 'sm')"></span>编辑器
-            </button>
-            <button class="btn-icon" :aria-label="store.renameId === p.id ? '保存重命名' : '重命名'"
+            </el-button>
+            <el-button text class="btn-icon" :aria-label="store.renameId === p.id ? '保存重命名' : '重命名'"
                     @click.stop="onRename(p)">
               <span v-html="ic(store.renameId === p.id ? 'check' : 'pencil', 'sm')"></span>
-            </button>
-            <button class="btn-icon danger" aria-label="移除" :disabled="busyRemoveId === p.id"
+            </el-button>
+            <el-button type="danger" text class="btn-icon danger" aria-label="移除" :disabled="busyRemoveId === p.id"
                     @click.stop="onRemove(p)">
               <span v-html="ic('close', 'sm')"></span>
-            </button>
+            </el-button>
           </div>
         </div>
       </div>

@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { renderMarkdown } from '../utils/markdown'
 import BlockRenderer from './blocks/BlockRenderer.vue'
 import BlockBoundary from './blocks/BlockBoundary.vue'
+import { ElButton } from 'element-plus'
 
 const props = defineProps({
   message: { type: Object, required: true },
@@ -143,15 +144,13 @@ watch(
         :class="{ 'is-collapsed': collapsed }"
       >
         <div ref="bubbleEl" class="aiw-msg__bubble" v-html="html"></div>
-        <button
-          v-if="overflowing && !streaming"
-          type="button"
+        <el-button text size="small" v-if="overflowing && !streaming"
+          
           class="aiw-msg__toggle"
           :aria-expanded="expanded ? 'true' : 'false'"
-          @click="expanded = !expanded"
-        >
+          @click="expanded = !expanded">
           {{ expanded ? '收起' : '展开全文' }}
-        </button>
+        </el-button>
       </div>
       <!-- 失败 / 中断 / 发送中：这是**这一条**消息自己的状态。
            不能只靠输入框上方那条全局 error 条 —— 全局条会被下一条顶掉，
@@ -164,22 +163,18 @@ watch(
       >
         <span>{{ statusText }}</span>
         <!-- 能续跑就优先给「继续执行」：重试会把半截成果全丢，续跑不会 -->
-        <button
-          v-if="isFailed && message.resumable"
-          type="button"
+        <el-button text size="small" v-if="isFailed && message.resumable"
+          
           class="aiw-msg__retry"
-          @click="emit('resume', message.id)"
-        >
+          @click="emit('resume', message.id)">
           继续执行
-        </button>
-        <button
-          v-if="isFailed"
-          type="button"
+        </el-button>
+        <el-button text size="small" v-if="isFailed"
+          
           class="aiw-msg__retry"
-          @click="emit('retry', message.id)"
-        >
+          @click="emit('retry', message.id)">
           重试
-        </button>
+        </el-button>
       </div>
       <!-- 低置信度 / 权限不足共用一条提示位，但语义不同：
            前者是「这话别全信」（内容质量），后者是「这事没让做」（能力被拦）。 -->

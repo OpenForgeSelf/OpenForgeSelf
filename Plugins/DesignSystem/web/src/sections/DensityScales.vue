@@ -17,6 +17,7 @@ import { ApiError } from '../http'
 import { currentProject, effective, effectiveState, lastError, loadEffective, meta, themeCode, themes, unauthorized } from '../state'
 import { compareSteps, cssVarName } from '../design/derive'
 import PanelState from '../components/PanelState.vue'
+import { ElButton } from 'element-plus'
 
 const rowsLoading = ref(false)
 const rowsError = ref('')
@@ -168,7 +169,7 @@ onMounted(async () => {
       <div class="ds-stack ds-gap-3">
         <div class="ds-row ds-gap-3 ds-wrap">
           <h4 class="ds-h4">间距 <span class="ds-micro">space.* · {{ spaces.length }} 档 · 宽度 = 值本身（未按比例缩放）</span></h4>
-          <button class="ds-link" type="button" @click="refresh">重新读取本库</button>
+          <el-button text class="ds-link"  @click="refresh">重新读取本库</el-button>
         </div>
         <table class="dc__table">
           <thead>
@@ -256,7 +257,7 @@ onMounted(async () => {
               <option v-for="t in otherThemes" :key="t.code" :value="t.code">{{ t.name || t.code }}（{{ t.modeKind }}）</option>
             </select>
           </label>
-          <button class="ds-btn" type="button" :disabled="compareBusy" @click="loadCompare">并排读一次</button>
+          <el-button class="ds-btn"  :disabled="compareBusy" @click="loadCompare">并排读一次</el-button>
         </div>
 
         <table v-if="compared" class="dc__table">

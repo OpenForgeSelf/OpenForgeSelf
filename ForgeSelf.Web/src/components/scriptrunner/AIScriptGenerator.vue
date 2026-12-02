@@ -64,7 +64,7 @@ function handleClose(): void {
   <div class="ai-script-generator">
     <div class="generator-header">
       <h3>🤖 AI 脚本生成</h3>
-      <button class="btn-close" @click="handleClose">×</button>
+      <el-button text circle class="btn-close" @click="handleClose">×</el-button>
     </div>
 
     <div class="generator-body">
@@ -95,13 +95,14 @@ function handleClose(): void {
         />
       </div>
 
-      <button
+      <el-button
+        type="primary"
         class="btn btn-primary btn-generate"
         :disabled="!description.trim() || store.isGeneratingScript"
         @click="handleGenerate"
       >
         {{ store.isGeneratingScript ? '生成中...' : '✨ 生成脚本' }}
-      </button>
+      </el-button>
 
       <div v-if="store.error" class="error-message">
         {{ store.error }}
@@ -111,8 +112,8 @@ function handleClose(): void {
         <div class="result-header">
           <h4>生成结果</h4>
           <div class="result-actions">
-            <button class="btn btn-secondary" @click="handleApply">应用到编辑器</button>
-            <button class="btn btn-success" @click="handleSaveToLibrary">保存到脚本库</button>
+            <el-button class="btn btn-secondary" @click="handleApply">应用到编辑器</el-button>
+            <el-button type="success" class="btn btn-success" @click="handleSaveToLibrary">保存到脚本库</el-button>
           </div>
         </div>
 

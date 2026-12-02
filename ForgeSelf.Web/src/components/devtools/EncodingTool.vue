@@ -17,25 +17,26 @@ const encodingTypes: { key: EncodingType; label: string }[] = [
   <div class="encoding-tool">
     <div class="toolbar">
       <div class="type-selector">
-        <button
+        <el-button
           v-for="type in encodingTypes"
           :key="type.key"
+          size="small"
           class="type-btn"
           :class="{ active: store.encodingType === type.key }"
           @click="store.setEncodingType(type.key)"
         >
           {{ type.label }}
-        </button>
+        </el-button>
       </div>
       <div class="action-group">
-        <button class="tool-btn primary" :disabled="store.isProcessing" @click="store.encodeText()">
+        <el-button type="primary" class="tool-btn primary" :disabled="store.isProcessing" @click="store.encodeText()">
           <i class="fa-solid fa-lock" />
           编码
-        </button>
-        <button class="tool-btn" :disabled="store.isProcessing" @click="store.decodeText()">
+        </el-button>
+        <el-button class="tool-btn" :disabled="store.isProcessing" @click="store.decodeText()">
           <i class="fa-solid fa-unlock" />
           解码
-        </button>
+        </el-button>
       </div>
     </div>
 
@@ -43,7 +44,7 @@ const encodingTypes: { key: EncodingType; label: string }[] = [
       <div class="editor-panel">
         <div class="editor-header">
           <span class="editor-title">输入</span>
-          <button class="clear-btn" @click="store.clearInput()">清空</button>
+          <el-button size="small" class="clear-btn" @click="store.clearInput()">清空</el-button>
         </div>
         <textarea
           v-model="store.inputText"
@@ -56,9 +57,9 @@ const encodingTypes: { key: EncodingType; label: string }[] = [
       <div class="editor-panel">
         <div class="editor-header">
           <span class="editor-title">输出</span>
-          <button class="swap-btn" title="交换输入输出" @click="store.swapInputOutput()">
+          <el-button size="small" class="swap-btn" title="交换输入输出" @click="store.swapInputOutput()">
             <i class="fa-solid fa-right-left" />
-          </button>
+          </el-button>
         </div>
         <textarea
           v-model="store.outputText"

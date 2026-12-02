@@ -18,56 +18,59 @@ const indentOptions = [2, 4, 8]
     <div class="panel-row">
       <label class="field-label">类型</label>
       <div class="type-selector">
-        <button
+        <el-button
           v-for="type in formatterTypes"
           :key="type.value"
+          size="small"
           class="type-btn"
           :class="{ active: store.formatterType === type.value }"
           @click="store.setFormatterType(type.value)"
         >
           {{ type.label }}
-        </button>
+        </el-button>
       </div>
     </div>
 
     <div class="panel-row">
       <label class="field-label">缩进大小</label>
       <div class="indent-selector">
-        <button
+        <el-button
           v-for="size in indentOptions"
           :key="size"
+          size="small"
           class="indent-btn"
           :class="{ active: store.indentSize === size }"
           @click="store.setIndentSize(size)"
         >
           {{ size }}
-        </button>
+        </el-button>
       </div>
     </div>
 
     <div class="panel-actions">
-      <button
+      <el-button
+        type="primary"
         class="action-btn primary"
         :disabled="store.isProcessing || !store.inputText"
         @click="store.processFormat(true)"
       >
         <span v-if="store.isProcessing">⏳ 处理中...</span>
         <span v-else>✨ 格式化</span>
-      </button>
-      <button
+      </el-button>
+      <el-button
         class="action-btn"
         :disabled="store.isProcessing || !store.inputText"
         @click="store.processFormat(false)"
       >
         📦 压缩
-      </button>
-      <button
+      </el-button>
+      <el-button
         class="action-btn"
         :disabled="!store.hasOutput"
         @click="store.swapInputOutput"
       >
         🔄 互换
-      </button>
+      </el-button>
     </div>
   </div>
 </template>

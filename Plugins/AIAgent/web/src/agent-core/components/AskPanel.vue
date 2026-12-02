@@ -12,6 +12,7 @@
  * 与「下一步在这里操作」同一视觉区，和状态提示条（.aiw-status）是同一个道理。
  */
 import { computed, ref } from 'vue'
+import { ElButton } from 'element-plus'
 
 const props = defineProps({
   /** 待办动作条目（已由宿主过滤掉已解决项） */
@@ -60,10 +61,10 @@ function answer(id, option) {
           </template>
         </div>
         <div class="aiw-ask__btns">
-          <button type="button" class="aiw-ask__btn aiw-ask__btn--ok" @click="decide(it.id, 'approve')">
+          <el-button text size="small" type="primary" class="aiw-ask__btn aiw-ask__btn--ok" @click="decide(it.id, 'approve')">
             批准
-          </button>
-          <button type="button" class="aiw-ask__btn" @click="decide(it.id, 'reject')">拒绝</button>
+          </el-button>
+          <el-button text size="small" class="aiw-ask__btn" @click="decide(it.id, 'reject')">拒绝</el-button>
         </div>
       </template>
 
@@ -73,16 +74,14 @@ function answer(id, option) {
           <div class="aiw-ask__title">{{ it.title }}</div>
           <div v-if="it.detail" class="aiw-ask__detail">{{ it.detail }}</div>
           <div v-if="it.options?.length" class="aiw-ask__opts">
-            <button
-              v-for="o in it.options"
+            <el-button text size="small" v-for="o in it.options"
               :key="o"
-              type="button"
+              
               class="aiw-ask__opt"
               @mousedown.prevent
-              @click="answer(it.id, o)"
-            >
+              @click="answer(it.id, o)">
               {{ o }}
-            </button>
+            </el-button>
           </div>
         </div>
       </template>

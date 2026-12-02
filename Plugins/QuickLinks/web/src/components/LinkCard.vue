@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import type { QuickLink } from '../types'
 import { useQuickLinksStore } from '../store'
+import { ElButton } from 'element-plus'
 
 const props = defineProps<{
   link: QuickLink
@@ -83,24 +84,20 @@ function handleDragEnd(): void {
         <p class="link-url" :title="link.url">{{ link.url }}</p>
       </div>
       <div v-show="isHovered" class="card-actions">
-        <button
-          class="action-btn edit-btn"
+        <el-button text size="small" class="action-btn edit-btn"
           :aria-label="`编辑 ${link.name}`"
-          @click="handleEdit"
-        >
+          @click="handleEdit">
           <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
             <path d="M11 2.5 13.5 5 6 12.5H3.5V10L11 2.5Z" />
           </svg>
-        </button>
-        <button
-          class="action-btn delete-btn"
+        </el-button>
+        <el-button type="danger" text size="small" class="action-btn delete-btn"
           :aria-label="`删除 ${link.name}`"
-          @click="handleDelete"
-        >
+          @click="handleDelete">
           <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
             <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9h6.6L12 4M6.5 7v4M9.5 7v4" />
           </svg>
-        </button>
+        </el-button>
       </div>
     </div>
 

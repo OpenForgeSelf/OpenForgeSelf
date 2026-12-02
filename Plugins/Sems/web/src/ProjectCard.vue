@@ -6,16 +6,16 @@
         <span class="pcard__type" :style="typeStyle">{{ typeLabel }}</span>
       </div>
       <div class="pcard__actions">
-        <button class="pcard__icon-btn" title="编辑档案" @click="$emit('edit', project)">✎</button>
-        <button class="pcard__icon-btn" :title="expanded ? '收起命令' : '管理命令'" @click="expanded = !expanded">
+        <el-button text class="pcard__icon-btn" title="编辑档案" @click="$emit('edit', project)">✎</el-button>
+        <el-button text class="pcard__icon-btn" :title="expanded ? '收起命令' : '管理命令'" @click="expanded = !expanded">
           {{ expanded ? '▴' : '▾' }}
-        </button>
-        <button type="button" class="pcard__text-btn" :title="specsOpen ? '收起规格' : '规格'" @click="specsOpen = !specsOpen">
+        </el-button>
+        <el-button text class="pcard__text-btn" :title="specsOpen ? '收起规格' : '规格'" @click="specsOpen = !specsOpen">
           规格
-        </button>
-        <button class="pcard__icon-btn pcard__icon-btn--danger" title="移除项目档案" @click="$emit('remove', project)">
+        </el-button>
+        <el-button type="danger" text class="pcard__icon-btn pcard__icon-btn--danger" title="移除项目档案" @click="$emit('remove', project)">
           ✕
-        </button>
+        </el-button>
       </div>
     </div>
 
@@ -62,6 +62,7 @@ import { computed, ref } from 'vue'
 import type { ProjectInfo } from './types'
 import CommandList from './CommandList.vue'
 import SpecPanel from './SpecPanel.vue'
+import { ElButton } from 'element-plus'
 
 const props = defineProps<{ project: ProjectInfo }>()
 

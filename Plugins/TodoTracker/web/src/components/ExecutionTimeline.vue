@@ -11,6 +11,7 @@ import * as store from '../store'
 import { formatElapsed, relativeTime, shortPath, stageLabel } from '../actions'
 import { showToast } from '../notify'
 import type { ExecutionDraft, TodoItem } from '../types'
+import { ElButton } from 'element-plus'
 
 const props = defineProps<{ task: TodoItem }>()
 const s = store.state
@@ -54,10 +55,10 @@ async function submit(): Promise<void> {
     <div class="tl-head">
       <span class="tl-title">执行记录</span>
       <span class="tl-dim">{{ s.recordsTotal }} 条</span>
-      <button type="button" class="tl-link" data-test="toggle-record-form" @click="open = !open">
+      <el-button text class="tl-link" data-test="toggle-record-form" @click="open = !open">
         {{ open ? '收起' : '补记一条' }}
-      </button>
-      <button type="button" class="tl-link" @click="store.loadRecords()">刷新</button>
+      </el-button>
+      <el-button text class="tl-link" @click="store.loadRecords()">刷新</el-button>
     </div>
 
     <form v-if="open" class="tl-form" @submit.prevent="submit">
@@ -114,10 +115,10 @@ async function submit(): Promise<void> {
           placeholder="阻塞在哪、缺什么、等谁">
       </label>
       <div class="tl-row">
-        <button type="submit" class="tl-btn is-primary" data-test="record-submit" :disabled="!draft.action.trim() || s.operating">
+        <el-button type="primary" class="tl-btn is-primary" data-test="record-submit" :disabled="!draft.action.trim() || s.operating">
           追加记录
-        </button>
-        <button type="button" class="tl-btn" @click="reset()">清空</button>
+        </el-button>
+        <el-button class="tl-btn" @click="reset()">清空</el-button>
         <span v-if="!draft.action.trim()" class="tl-dim">「做了什么操作」必填</span>
       </div>
     </form>

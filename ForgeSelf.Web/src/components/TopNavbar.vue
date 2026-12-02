@@ -132,7 +132,7 @@ const bgPanelOpen = ref(false)
       >
         <!-- 左侧 16px 图标槽：默认 logo，悬浮同位互换动作图标。运行实况的阻塞数字跟在文字后面，不进这个槽。 -->
         <span v-if="tab.path !== '/'" class="tab-icon-slot" aria-hidden="true">
-          <span class="tab-logo" v-html="tabLogo(tab.path)"></span>
+          <span class="tab-logo" v-html="tabLogo(tab.path)" />
           <span
             v-if="isPinnedTab(tab)"
             class="close-x"
@@ -155,35 +155,43 @@ const bgPanelOpen = ref(false)
 
     <!-- 右区：操作按钮 -->
     <div class="actions shrink-0">
-      <button
+      <el-button
+        text
+        circle
         title="插件管理"
         aria-label="插件管理"
         @click="openPage('/plugins', '插件管理')"
       >
         <el-icon :size="16"><Box /></el-icon>
-      </button>
-      <button
+      </el-button>
+      <el-button
+        text
+        circle
         title="所有功能"
         aria-label="所有功能"
         @click="openPage('/all-features', '所有功能')"
       >
         <el-icon :size="16"><Grid /></el-icon>
-      </button>
-      <button
+      </el-button>
+      <el-button
+        text
+        circle
         title="背景设置"
         aria-label="背景设置"
         :class="{ active: bgPanelOpen }"
         @click="bgPanelOpen = !bgPanelOpen"
       >
         <el-icon :size="16"><Picture /></el-icon>
-      </button>
-      <button
+      </el-button>
+      <el-button
+        text
+        circle
         title="设置"
         aria-label="设置"
         @click="openPage('/settings', '设置')"
       >
         <el-icon :size="16"><Setting /></el-icon>
-      </button>
+      </el-button>
     </div>
 
     <BackgroundPanel v-if="bgPanelOpen" @close="bgPanelOpen = false" />

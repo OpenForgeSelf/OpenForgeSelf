@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useFileToolsStore } from '../stores/fileTools'
 import { fileToolsApi } from '../services/fileToolsApi'
+import { ElButton } from 'element-plus'
 
 const store = useFileToolsStore()
 
@@ -40,16 +41,14 @@ function setDemoDirectory(): void {
             placeholder="输入或选择目录路径"
             @input="(e) => store.setSelectedDirectory((e.target as HTMLInputElement).value)"
           />
-          <button class="btn btn-sm btn-secondary" @click="setDemoDirectory">
+          <el-button size="small" class="btn btn-sm btn-secondary" @click="setDemoDirectory">
             示例
-          </button>
-          <button
-            class="btn btn-sm btn-primary"
+          </el-button>
+          <el-button type="primary" size="small" class="btn btn-sm btn-primary"
             :disabled="!store.selectedDirectory || store.isProcessing"
-            @click="store.loadStats()"
-          >
+            @click="store.loadStats()">
             🔄 刷新
-          </button>
+          </el-button>
         </div>
       </div>
     </div>

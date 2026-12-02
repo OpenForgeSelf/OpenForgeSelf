@@ -20,7 +20,7 @@ withDefaults(
 <template>
   <div class="empty-state">
     <div v-if="icon" class="empty-state__icon">
-      <slot name="icon"><span v-html="icon" class="empty-state__icon-svg" /></slot>
+      <slot name="icon"><span class="empty-state__icon-svg" v-html="icon" /></slot>
     </div>
     <div v-if="title" class="empty-state__title">{{ title }}</div>
     <div v-if="sub" class="empty-state__sub">{{ sub }}</div>

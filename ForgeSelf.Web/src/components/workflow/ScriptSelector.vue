@@ -155,7 +155,7 @@ onMounted(() => {
       </div>
 
       <div class="dropdown-footer">
-        <button class="btn btn-text" @click="closeSelector">关闭</button>
+        <el-button text class="btn btn-text" @click="closeSelector">关闭</el-button>
       </div>
     </div>
 

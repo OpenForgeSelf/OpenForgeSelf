@@ -20,6 +20,7 @@ import { ApiError } from '../http'
 import { currentProject, effective, effectiveState, lastError, loadEffective, themeCode, unauthorized } from '../state'
 import { compareSteps, cssVarName, valueSummary } from '../design/derive'
 import PanelState from '../components/PanelState.vue'
+import { ElButton } from 'element-plus'
 
 /** 后端 ScaleGenerators.Shadows 的分层字段（仅用于展示） */
 interface ShadowLayer {
@@ -217,7 +218,7 @@ onMounted(async () => {
       <div class="ds-stack ds-gap-3">
         <div class="ds-row ds-gap-3 ds-wrap">
           <h4 class="ds-h4">阴影层级 <span class="ds-micro">shadow.* · {{ shadows.length }} 档</span></h4>
-          <button class="ds-link" type="button" @click="refresh">重新读取本库</button>
+          <el-button text class="ds-link"  @click="refresh">重新读取本库</el-button>
         </div>
         <p v-if="rowsLoading" class="ds-small sm__dim">分层参数需读原行的 valueJson，正在加载…</p>
         <table class="sm__table">
@@ -246,7 +247,7 @@ onMounted(async () => {
                 </td>
                 <td class="ds-mono sm__value">{{ valueSummary(t) }}</td>
                 <td class="sm__ops">
-                  <button class="ds-link" type="button" @click="toggle(t.path)">{{ open === t.path ? '收起分层' : '展开分层' }}</button>
+                  <el-button text class="ds-link"  @click="toggle(t.path)">{{ open === t.path ? '收起分层' : '展开分层' }}</el-button>
                 </td>
               </tr>
               <tr v-if="open === t.path">
@@ -385,7 +386,7 @@ onMounted(async () => {
             <span class="ds-micro">模拟 prefers-reduced-motion</span>
             <input v-model="simulateReduced" type="checkbox" />
           </label>
-          <button class="ds-btn" type="button" @click="moved = !moved">{{ moved ? '移回' : '移动' }}</button>
+          <el-button class="ds-btn"  @click="moved = !moved">{{ moved ? '移回' : '移动' }}</el-button>
         </div>
         <p class="ds-small sm__dim">
           当前生效：<span class="ds-mono">{{ activeDuration?.path ?? '（无可用 duration）' }}</span> =

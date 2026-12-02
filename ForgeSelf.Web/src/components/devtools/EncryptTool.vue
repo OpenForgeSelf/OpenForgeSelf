@@ -8,30 +8,32 @@ const store = useDevToolsStore()
   <div class="encrypt-tool">
     <div class="toolbar">
       <div class="mode-selector">
-        <button
+        <el-button
+          size="small"
           class="mode-btn"
           :class="{ active: store.encryptMode === 'hmac' }"
           @click="store.setEncryptMode('hmac')"
         >
           HMAC
-        </button>
-        <button
+        </el-button>
+        <el-button
+          size="small"
           class="mode-btn"
           :class="{ active: store.encryptMode === 'aes' }"
           @click="store.setEncryptMode('aes')"
         >
           AES
-        </button>
+        </el-button>
       </div>
       <div class="action-group">
-        <button class="tool-btn primary" :disabled="store.isProcessing" @click="store.encrypt()">
+        <el-button type="primary" class="tool-btn primary" :disabled="store.isProcessing" @click="store.encrypt()">
           <i class="fa-solid fa-lock" />
           加密
-        </button>
-        <button class="tool-btn" :disabled="store.isProcessing" @click="store.decrypt()">
+        </el-button>
+        <el-button class="tool-btn" :disabled="store.isProcessing" @click="store.decrypt()">
           <i class="fa-solid fa-unlock" />
           解密
-        </button>
+        </el-button>
       </div>
     </div>
 
@@ -69,7 +71,7 @@ const store = useDevToolsStore()
       <div class="editor-panel">
         <div class="editor-header">
           <span class="editor-title">输入</span>
-          <button class="clear-btn" @click="store.clearInput()">清空</button>
+          <el-button size="small" class="clear-btn" @click="store.clearInput()">清空</el-button>
         </div>
         <textarea
           v-model="store.inputText"
@@ -82,9 +84,9 @@ const store = useDevToolsStore()
       <div class="editor-panel">
         <div class="editor-header">
           <span class="editor-title">输出</span>
-          <button class="swap-btn" title="交换输入输出" @click="store.swapInputOutput()">
+          <el-button size="small" class="swap-btn" title="交换输入输出" @click="store.swapInputOutput()">
             <i class="fa-solid fa-right-left" />
-          </button>
+          </el-button>
         </div>
         <textarea
           v-model="store.outputText"

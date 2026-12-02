@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { confirmVisible, confirmOptions, resolveConfirm } from '../confirm'
+import { ElButton } from 'element-plus'
 </script>
 
 <template>
@@ -17,21 +18,15 @@ import { confirmVisible, confirmOptions, resolveConfirm } from '../confirm'
           <h3 v-if="confirmOptions.title" class="confirm-title">{{ confirmOptions.title }}</h3>
           <p class="confirm-message">{{ confirmOptions.message }}</p>
           <div class="confirm-actions">
-            <button
-              type="button"
-              class="btn cancel"
-              @click="resolveConfirm(false)"
-            >
+            <el-button class="btn cancel"
+              @click="resolveConfirm(false)">
               {{ confirmOptions.cancelText || '取消' }}
-            </button>
-            <button
-              type="button"
-              class="btn ok"
+            </el-button>
+            <el-button type="primary" class="btn ok"
               :class="{ danger: confirmOptions.danger }"
-              @click="resolveConfirm(true)"
-            >
+              @click="resolveConfirm(true)">
               {{ confirmOptions.confirmText || '确认' }}
-            </button>
+            </el-button>
           </div>
         </div>
       </div>

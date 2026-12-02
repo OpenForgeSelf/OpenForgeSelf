@@ -10,10 +10,10 @@
           @input="onSearchInput"
         />
       </div>
-      <button class="new-btn" @click="$emit('create')">
+      <el-button type="primary" class="new-btn" @click="$emit('create')">
         <i class="fa-solid fa-plus" />
         新建
-      </button>
+      </el-button>
     </div>
 
     <div class="filter-bar">
@@ -34,14 +34,15 @@
       </div>
 
       <div class="filter-group">
-        <button
+        <el-button
+          size="small"
           class="filter-btn"
           :class="{ active: localFavorite === true }"
           @click="toggleFavoriteFilter"
         >
           <i class="fa-solid fa-star" />
           收藏
-        </button>
+        </el-button>
       </div>
     </div>
 
@@ -70,21 +71,23 @@
     </div>
 
     <div v-if="total > pageSize" class="pagination">
-      <button
+      <el-button
+        size="small"
         class="page-btn"
         :disabled="currentPage <= 1"
         @click="goToPage(currentPage - 1)"
       >
         <i class="fa-solid fa-chevron-left" />
-      </button>
+      </el-button>
       <span class="page-info">第 {{ currentPage }} 页 / 共 {{ totalPages }} 页</span>
-      <button
+      <el-button
+        size="small"
         class="page-btn"
         :disabled="currentPage >= totalPages"
         @click="goToPage(currentPage + 1)"
       >
         <i class="fa-solid fa-chevron-right" />
-      </button>
+      </el-button>
     </div>
   </div>
 </template>

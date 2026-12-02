@@ -45,9 +45,9 @@ async function onSaved() {
       <h2>项目设置</h2>
     </div>
     <div class="proj-tools">
-      <button class="btn btn-secondary" @click="editing = true">
+      <el-button class="btn btn-secondary" @click="editing = true">
         <span v-html="ic('pencil', 'sm')"></span>编辑项目档案
-      </button>
+      </el-button>
     </div>
   </div>
 
@@ -58,12 +58,12 @@ async function onSaved() {
       <div class="form-group" style="margin-top:12px">
         <label class="form-label">项目列表布局</label>
         <div class="wb-toolbar" role="group" aria-label="项目列表布局">
-          <button class="btn" :class="layout === 'list' ? 'btn-primary' : 'btn-secondary'"
+          <el-button class="btn" :class="layout === 'list' ? 'btn-primary' : 'btn-secondary'"
                   :aria-pressed="layout === 'list' ? 'true' : 'false'"
-                  aria-label="列表模式" @click="onLayout('list')">列表</button>
-          <button class="btn" :class="layout === 'card' ? 'btn-primary' : 'btn-secondary'"
+                  aria-label="列表模式" @click="onLayout('list')">列表</el-button>
+          <el-button class="btn" :class="layout === 'card' ? 'btn-primary' : 'btn-secondary'"
                   :aria-pressed="layout === 'card' ? 'true' : 'false'"
-                  aria-label="卡片模式" @click="onLayout('card')">卡片</button>
+                  aria-label="卡片模式" @click="onLayout('card')">卡片</el-button>
         </div>
         <div class="form-hint">切换后立即作用于「项目工作台」列表，并记住偏好。</div>
       </div>
@@ -88,9 +88,9 @@ async function onSaved() {
         <dt>描述</dt><dd>{{ p?.description || '—' }}</dd>
         <dt>根目录（只读）</dt><dd>{{ p?.path }}</dd>
       </dl>
-      <button class="btn btn-secondary" style="margin-top:12px" @click="editing = true">
+      <el-button class="btn btn-secondary" style="margin-top:12px" @click="editing = true">
         <span v-html="ic('pencil', 'sm')"></span>编辑项目档案
-      </button>
+      </el-button>
       <p class="wb-hint" style="margin-top:12px">
         档案的修改经 PUT /api/projects/{id} 写回后端；失败可在本屏重新编辑重试（BR-1）。
       </p>

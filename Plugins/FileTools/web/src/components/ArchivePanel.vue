@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { useFileToolsStore } from '../stores/fileTools'
 import { fileToolsApi } from '../services/fileToolsApi'
 import type { ArchiveFormat, CompressionLevel } from '../types/fileTools'
+import { ElButton } from 'element-plus'
 
 const store = useFileToolsStore()
 const isDragOver = ref(false)
@@ -117,20 +118,16 @@ async function handleExtract(): Promise<void> {
 <template>
   <div class="archive-panel">
     <div class="mode-switch">
-      <button
-        class="mode-btn"
+      <el-button size="small" class="mode-btn"
         :class="{ active: store.archiveMode === 'compress' }"
-        @click="store.setArchiveMode('compress')"
-      >
+        @click="store.setArchiveMode('compress')">
         📦 压缩文件
-      </button>
-      <button
-        class="mode-btn"
+      </el-button>
+      <el-button size="small" class="mode-btn"
         :class="{ active: store.archiveMode === 'extract' }"
-        @click="store.setArchiveMode('extract')"
-      >
+        @click="store.setArchiveMode('extract')">
         📤 解压文件
-      </button>
+      </el-button>
     </div>
 
     <div v-if="store.archiveMode === 'compress'" class="compress-mode">
@@ -138,9 +135,9 @@ async function handleExtract(): Promise<void> {
         <div class="panel-section">
           <div class="section-header">
             <h3 class="section-title">📁 选择文件</h3>
-            <button class="btn btn-sm btn-secondary" @click="addDemoFiles">
+            <el-button size="small" class="btn btn-sm btn-secondary" @click="addDemoFiles">
               添加示例
-            </button>
+            </el-button>
           </div>
 
           <div
@@ -166,9 +163,9 @@ async function handleExtract(): Promise<void> {
           <div v-if="store.selectedFiles.length > 0" class="file-list">
             <div class="file-list-header">
               <span>已选文件 ({{ store.selectedFiles.length }})</span>
-              <button class="btn btn-link btn-sm" @click="store.clearFiles()">
+              <el-button text size="small" class="btn btn-link btn-sm" @click="store.clearFiles()">
                 清空
-              </button>
+              </el-button>
             </div>
             <div class="file-list-content">
               <div
@@ -178,13 +175,11 @@ async function handleExtract(): Promise<void> {
               >
                 <span class="file-icon">📄</span>
                 <span class="file-name">{{ file }}</span>
-                <button
-                  class="file-remove"
+                <el-button type="danger" text size="small" class="file-remove"
                   aria-label="移除文件"
-                  @click.stop="store.removeFile(file)"
-                >
+                  @click.stop="store.removeFile(file)">
                   ✕
-                </button>
+                </el-button>
               </div>
             </div>
           </div>
@@ -206,9 +201,9 @@ async function handleExtract(): Promise<void> {
                   placeholder="输入输出路径"
                   @input="(e) => store.setArchiveOutputPath((e.target as HTMLInputElement).value)"
                 />
-                <button class="btn btn-sm btn-secondary" @click="setDemoOutput">
+                <el-button size="small" class="btn btn-sm btn-secondary" @click="setDemoOutput">
                   示例
-                </button>
+                </el-button>
               </div>
             </div>
 
@@ -248,13 +243,11 @@ async function handleExtract(): Promise<void> {
                   placeholder="设置密码"
                   @input="(e) => store.setArchivePassword((e.target as HTMLInputElement).value)"
                 />
-                <button
-                  class="toggle-password"
+                <el-button text size="small" class="toggle-password"
                   :aria-label="showPassword ? '隐藏密码' : '显示密码'"
-                  @click="togglePasswordVisibility"
-                >
+                  @click="togglePasswordVisibility">
                   {{ showPassword ? '🙈' : '👁️' }}
-                </button>
+                </el-button>
               </div>
             </div>
 
@@ -271,13 +264,11 @@ async function handleExtract(): Promise<void> {
       </div>
 
       <div class="action-bar">
-        <button
-          class="btn btn-primary btn-large"
+        <el-button type="primary" class="btn btn-primary btn-large"
           :disabled="store.selectedFiles.length === 0 || !store.archiveOutputPath || store.isProcessing"
-          @click="handleCompress"
-        >
+          @click="handleCompress">
           📦 开始压缩
-        </button>
+        </el-button>
       </div>
     </div>
 
@@ -286,9 +277,9 @@ async function handleExtract(): Promise<void> {
         <div class="panel-section">
           <div class="section-header">
             <h3 class="section-title">📦 选择压缩包</h3>
-            <button class="btn btn-sm btn-secondary" @click="setDemoArchive">
+            <el-button size="small" class="btn btn-sm btn-secondary" @click="setDemoArchive">
               示例
-            </button>
+            </el-button>
           </div>
 
           <div class="archive-select" @click="openArchiveDialog">
@@ -356,9 +347,9 @@ async function handleExtract(): Promise<void> {
                   placeholder="输入解压路径"
                   @input="(e) => store.setArchiveOutputPath((e.target as HTMLInputElement).value)"
                 />
-                <button class="btn btn-sm btn-secondary" @click="setDemoOutput">
+                <el-button size="small" class="btn btn-sm btn-secondary" @click="setDemoOutput">
                   示例
-                </button>
+                </el-button>
               </div>
             </div>
 
@@ -372,13 +363,11 @@ async function handleExtract(): Promise<void> {
                   placeholder="输入密码"
                   @input="(e) => store.setArchivePassword((e.target as HTMLInputElement).value)"
                 />
-                <button
-                  class="toggle-password"
+                <el-button text size="small" class="toggle-password"
                   :aria-label="showPassword ? '隐藏密码' : '显示密码'"
-                  @click="togglePasswordVisibility"
-                >
+                  @click="togglePasswordVisibility">
                   {{ showPassword ? '🙈' : '👁️' }}
-                </button>
+                </el-button>
               </div>
             </div>
           </div>
@@ -386,13 +375,11 @@ async function handleExtract(): Promise<void> {
       </div>
 
       <div class="action-bar">
-        <button
-          class="btn btn-primary btn-large"
+        <el-button type="primary" class="btn btn-primary btn-large"
           :disabled="!store.archiveInputPath || !store.archiveOutputPath || store.isProcessing"
-          @click="handleExtract"
-        >
+          @click="handleExtract">
           📤 开始解压
-        </button>
+        </el-button>
       </div>
     </div>
 

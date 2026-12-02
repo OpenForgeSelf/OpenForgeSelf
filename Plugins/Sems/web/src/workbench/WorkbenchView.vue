@@ -102,9 +102,9 @@ onUnmounted(() => {
       <template v-if="!inProject">
         <header class="topbar">
           <div class="corner left">
-            <button v-if="tab !== 'projects'" data-action="go" aria-label="返回项目" @click="go('/projects')">
+            <el-button v-if="tab !== 'projects'" text circle data-action="go" aria-label="返回项目" @click="go('/projects')">
               <span v-html="ic('back')"></span>
-            </button>
+            </el-button>
           </div>
           <div class="wb-brandline">
             <span class="wb-eyebrow">SEMS</span>
@@ -125,7 +125,7 @@ onUnmounted(() => {
           </div>
 
           <div class="corner right">
-            <button aria-label="帮助" @click="onAbout"><span v-html="ic('help')"></span></button>
+            <el-button text circle aria-label="帮助" @click="onAbout"><span v-html="ic('help')"></span></el-button>
           </div>
         </header>
 
@@ -161,12 +161,12 @@ onUnmounted(() => {
             <div class="sidebar-foot">
               <div class="more-wrap">
                 <div v-if="store.moreOpen" class="more-menu">
-                  <button @click="go('/projects')">项目工作台</button>
-                  <button @click="onAbout(); store.moreOpen = false">关于</button>
+                  <el-button text @click="go('/projects')">项目工作台</el-button>
+                  <el-button text @click="onAbout(); store.moreOpen = false">关于</el-button>
                 </div>
-                <button class="btn-icon" aria-label="更多" @click.stop="store.moreOpen = !store.moreOpen">
+                <el-button text class="btn-icon" aria-label="更多" @click.stop="store.moreOpen = !store.moreOpen">
                   <span v-html="ic('more')"></span>
-                </button>
+                </el-button>
               </div>
             </div>
           </aside>
@@ -186,11 +186,11 @@ onUnmounted(() => {
     <!-- ============ 深色状态栏（FR-21） ============ -->
     <div class="statusbar wb__statusbar" id="statusbar">
       <div class="status-left">
-        <button class="btn-icon" style="color:var(--el-text-color-primary);width:18px;height:18px"
-                aria-label="项目工作台" @click="go('/projects')"><span v-html="ic('home', 'sm')"></span></button>
+        <el-button text class="btn-icon" style="color:var(--el-text-color-primary);width:18px;height:18px"
+                aria-label="项目工作台" @click="go('/projects')"><span v-html="ic('home', 'sm')"></span></el-button>
         <span v-if="showPathBadge" class="status-path">{{ p ? p.path : '/workspace' }}</span>
-        <button class="btn-icon" style="color:var(--el-text-color-primary);width:18px;height:18px"
-                aria-label="运行日志" @click="go('/runs')"><span v-html="ic('terminal', 'sm')"></span></button>
+        <el-button text class="btn-icon" style="color:var(--el-text-color-primary);width:18px;height:18px"
+                aria-label="运行日志" @click="go('/runs')"><span v-html="ic('terminal', 'sm')"></span></el-button>
         <span class="wb-version-text">Sems 工作台 {{ store.version ? 'v' + store.version : '' }}</span>
         <span v-if="store.runningCount > 0" class="wb-badge info">运行中 {{ store.runningCount }}</span>
         <span v-if="store.error" class="wb-badge warn" :title="store.error">加载失败</span>

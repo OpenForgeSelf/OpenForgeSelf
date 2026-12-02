@@ -8,18 +8,18 @@ const store = useDevToolsStore()
   <div class="json-tool">
     <div class="toolbar">
       <div class="tool-group">
-        <button class="tool-btn primary" :disabled="store.isProcessing" @click="store.formatJson()">
+        <el-button type="primary" class="tool-btn primary" :disabled="store.isProcessing" @click="store.formatJson()">
           <i class="fa-solid fa-indent" />
           格式化
-        </button>
-        <button class="tool-btn" :disabled="store.isProcessing" @click="store.minifyJson()">
+        </el-button>
+        <el-button class="tool-btn" :disabled="store.isProcessing" @click="store.minifyJson()">
           <i class="fa-solid fa-compress" />
           压缩
-        </button>
-        <button class="tool-btn" :disabled="store.isProcessing" @click="store.validateJson()">
+        </el-button>
+        <el-button class="tool-btn" :disabled="store.isProcessing" @click="store.validateJson()">
           <i class="fa-solid fa-check-circle" />
           校验
-        </button>
+        </el-button>
       </div>
       <div class="tool-group">
         <label class="indent-label">
@@ -42,9 +42,9 @@ const store = useDevToolsStore()
           placeholder="例如: $.store.book[0].title"
           @keyup.enter="store.queryJsonPath()"
         />
-        <button class="tool-btn small" :disabled="store.isProcessing" @click="store.queryJsonPath()">
+        <el-button size="small" class="tool-btn small" :disabled="store.isProcessing" @click="store.queryJsonPath()">
           查询
-        </button>
+        </el-button>
       </div>
     </div>
 
@@ -63,7 +63,7 @@ const store = useDevToolsStore()
       <div class="editor-panel">
         <div class="editor-header">
           <span class="editor-title">输入</span>
-          <button class="clear-btn" @click="store.clearInput()">清空</button>
+          <el-button size="small" class="clear-btn" @click="store.clearInput()">清空</el-button>
         </div>
         <textarea
           v-model="store.inputText"
@@ -76,9 +76,9 @@ const store = useDevToolsStore()
       <div class="editor-panel">
         <div class="editor-header">
           <span class="editor-title">输出</span>
-          <button class="swap-btn" title="交换输入输出" @click="store.swapInputOutput()">
+          <el-button size="small" class="swap-btn" title="交换输入输出" @click="store.swapInputOutput()">
             <i class="fa-solid fa-right-left" />
-          </button>
+          </el-button>
         </div>
         <textarea
           v-model="store.outputText"

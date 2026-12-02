@@ -131,9 +131,9 @@ function handleToggleFavorite(script: Script): void {
         <h2>脚本库</h2>
         <span class="script-count">{{ scripts.length }} 个脚本</span>
       </div>
-      <button class="btn btn-primary" @click="handleCreate">
+      <el-button type="primary" class="btn btn-primary" @click="handleCreate">
         + 新建脚本
-      </button>
+      </el-button>
     </div>
 
     <div class="search-section">
@@ -147,34 +147,37 @@ function handleToggleFavorite(script: Script): void {
           aria-label="搜索脚本"
           @input="handleSearchInput"
         />
-        <button
+        <el-button
           v-if="searchKeyword"
+          size="small"
           class="clear-btn"
           aria-label="清除搜索"
           @click="searchKeyword = ''; handleSearchInput()"
         >
           ×
-        </button>
+        </el-button>
       </div>
     </div>
 
     <div class="filters-section">
       <div class="filter-row">
         <div class="filter-tabs">
-          <button
+          <el-button
+            text
             class="filter-tab"
             :class="{ active: favoriteFilter === 'all' }"
             @click="handleFavoriteChange('all')"
           >
             全部
-          </button>
-          <button
+          </el-button>
+          <el-button
+            text
             class="filter-tab"
             :class="{ active: favoriteFilter === 'favorites' }"
             @click="handleFavoriteChange('favorites')"
           >
             ⭐ 收藏
-          </button>
+          </el-button>
         </div>
       </div>
 
@@ -241,9 +244,9 @@ function handleToggleFavorite(script: Script): void {
         还没有脚本，点击"新建脚本"开始创建吧
       </p>
       <div class="empty-actions">
-        <button class="btn btn-primary" @click="handleCreate">
+        <el-button type="primary" class="btn btn-primary" @click="handleCreate">
           + 新建脚本
-        </button>
+        </el-button>
       </div>
     </div>
   </div>

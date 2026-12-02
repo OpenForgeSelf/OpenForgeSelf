@@ -13,6 +13,7 @@ import { mapLimit } from '../design/pool'
 import { ApiError } from '../http'
 import { currentProject, invalidate, meta, supports, themeCode, themes, unauthorized } from '../state'
 import PanelState from '../components/PanelState.vue'
+import { ElButton } from 'element-plus'
 
 interface FormatRow {
   name: string
@@ -240,7 +241,7 @@ onMounted(() => {
       </label>
       <div class="ds-micro ec__meta">
         投影版本 <strong>{{ projectionVersion || '—' }}</strong> · 格式 <strong>{{ rows.length }}</strong>
-        · <button class="ds-link" type="button" @click="load">刷新</button>
+        · <el-button text class="ds-link"  @click="load">刷新</el-button>
       </div>
     </header>
 
@@ -275,7 +276,7 @@ onMounted(() => {
           <div v-else class="ec__preview">
             <pre class="ds-mono ec__text" :class="{ 'ec__text--full': row.expanded }">{{ row.expanded ? row.text : row.text.slice(0, PREVIEW_LIMIT) }}</pre>
             <div v-if="row.text.length > PREVIEW_LIMIT" class="ec__trunc">
-              <button class="ds-link" type="button" @click="toggle(row)">{{ row.expanded ? '收起' : '看全文' }}</button>
+              <el-button text class="ds-link"  @click="toggle(row)">{{ row.expanded ? '收起' : '看全文' }}</el-button>
               <span class="ds-micro">共 {{ row.text.length }} 字符</span>
             </div>
           </div>
@@ -336,8 +337,8 @@ onMounted(() => {
           <input type="checkbox" aria-label="覆盖手改过的行" v-model="importOverwrite" :disabled="!importSupported" @change="previewImport" />
           覆盖手改过的行（overwrite）
         </label>
-        <button class="ds-mini" type="button" :disabled="!importDoc || importBusy || !importSupported" @click="previewImport">重新预览</button>
-        <button class="ds-mini" type="button" data-import-confirm :disabled="!importPlan || importBusy || !importSupported" @click="confirmImport">确认写入</button>
+        <el-button size="small" class="ds-mini"  :disabled="!importDoc || importBusy || !importSupported" @click="previewImport">重新预览</el-button>
+        <el-button size="small" class="ds-mini"  data-import-confirm :disabled="!importPlan || importBusy || !importSupported" @click="confirmImport">确认写入</el-button>
       </div>
 
       <p v-if="importFileName" class="ds-small">

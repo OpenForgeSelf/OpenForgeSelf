@@ -55,17 +55,25 @@ onMounted(() => {
       :title="pluginStore.updates.length > 0 ? `发现 ${pluginStore.updates.length} 个可更新插件` : '插件更新'"
     >
       <template #actions>
-        <button class="action-btn refresh-btn" :disabled="pluginStore.isLoading" @click="handleRefresh">
+        <el-button
+          text
+          size="small"
+          class="action-btn refresh-btn"
+          :disabled="pluginStore.isLoading"
+          @click="handleRefresh"
+        >
           刷新
-        </button>
-        <button
+        </el-button>
+        <el-button
           v-if="pluginStore.updates.length > 0"
+          type="primary"
+          size="small"
           class="action-btn update-all-btn"
           :disabled="pluginStore.isLoading || updatingPluginIds.size > 0"
           @click="handleUpdateAll"
         >
           全部更新
-        </button>
+        </el-button>
       </template>
     </PageHead>
 
@@ -81,7 +89,7 @@ onMounted(() => {
       :sub="pluginStore.error"
     >
       <template #action>
-        <button class="retry-btn" @click="handleRefresh">重试</button>
+        <el-button size="small" class="retry-btn" @click="handleRefresh">重试</el-button>
       </template>
     </EmptyState>
 
@@ -100,7 +108,16 @@ onMounted(() => {
       >
         <div class="card-main">
           <div class="plugin-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
               <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
               <line x1="12" y1="22.08" x2="12" y2="12" />
@@ -116,14 +133,15 @@ onMounted(() => {
           </div>
         </div>
         <div class="card-actions">
-          <button
+          <el-button
+            size="small"
             class="update-btn"
             :disabled="updatingPluginIds.has(update.pluginId)"
             @click="handleUpdate(update.pluginId)"
           >
             <span v-if="updatingPluginIds.has(update.pluginId)" class="btn-spinner" />
             {{ updatingPluginIds.has(update.pluginId) ? '更新中...' : '更新' }}
-          </button>
+          </el-button>
         </div>
       </div>
     </div>

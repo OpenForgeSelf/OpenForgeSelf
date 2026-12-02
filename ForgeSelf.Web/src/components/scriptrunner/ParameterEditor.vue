@@ -86,9 +86,9 @@ function removeOption(paramIndex: number, optionIndex: number): void {
   <div class="parameter-editor">
     <div class="editor-header">
       <h4>参数配置</h4>
-      <button class="btn btn-outline btn-sm" @click="addParameter">
+      <el-button plain size="small" class="btn btn-outline btn-sm" @click="addParameter">
         + 添加参数
-      </button>
+      </el-button>
     </div>
 
     <div v-if="localParameters.length === 0" class="empty-params">
@@ -104,29 +104,33 @@ function removeOption(paramIndex: number, optionIndex: number): void {
         <div class="param-header">
           <div class="param-order">{{ index + 1 }}</div>
           <div class="param-actions">
-            <button
+            <el-button
+              text
               class="icon-btn"
               :disabled="index === 0"
               aria-label="上移"
               @click="moveParameter(index, 'up')"
             >
               ↑
-            </button>
-            <button
+            </el-button>
+            <el-button
+              text
               class="icon-btn"
               :disabled="index === localParameters.length - 1"
               aria-label="下移"
               @click="moveParameter(index, 'down')"
             >
               ↓
-            </button>
-            <button
+            </el-button>
+            <el-button
+              type="danger"
+              text
               class="icon-btn delete"
               aria-label="删除参数"
               @click="removeParameter(index)"
             >
               ✕
-            </button>
+            </el-button>
           </div>
         </div>
 
@@ -189,9 +193,9 @@ function removeOption(paramIndex: number, optionIndex: number): void {
         <div v-if="param.type === 'select'" class="param-options">
           <div class="options-header">
             <span class="options-label">选项列表</span>
-            <button class="btn btn-text btn-sm" @click="addOption(index)">
+            <el-button text size="small" class="btn btn-text btn-sm" @click="addOption(index)">
               + 添加选项
-            </button>
+            </el-button>
           </div>
           <div class="options-list">
             <div
@@ -205,13 +209,15 @@ function removeOption(paramIndex: number, optionIndex: number): void {
                 :placeholder="`选项 ${optIndex + 1}`"
                 @input="updateParameter"
               />
-              <button
+              <el-button
+                type="danger"
+                text
                 class="icon-btn delete"
                 aria-label="删除选项"
                 @click="removeOption(index, optIndex)"
               >
                 ✕
-              </button>
+              </el-button>
             </div>
           </div>
         </div>

@@ -23,6 +23,7 @@ import { term } from '../design/glossary'
 import { createLatest } from '../design/latest'
 import PanelState from '../components/PanelState.vue'
 import { deliveryFormats, mcpEndpoint, mcpSnippet, reviewTooLarge, byteLength, REVIEW_LIMIT_BYTES } from './snippets'
+import { ElButton } from 'element-plus'
 
 /** 试审查支持的语言（与后端 `DesignScanner.Scan` 的 switch 口径一致；不含 sass/styl，它们会被跳过） */
 const LANGUAGES: readonly string[] = ['css', 'scss', 'less', 'vue', 'html', 'ts', 'js', 'tsx', 'jsx']
@@ -314,7 +315,7 @@ async function copyText(key: string, text: string, el: HTMLElement | null): Prom
             <div class="ds-row ds-gap-2 dv-row-between">
               <span class="ds-small">通用 Streamable HTTP 配置片段</span>
               <span class="ds-row ds-gap-2">
-                <button type="button" class="dv-btn" @click="copyText('mcp', gatewaySnippet(), mcpPre)">复制</button>
+                <el-button class="dv-btn" @click="copyText('mcp', gatewaySnippet(), mcpPre)">复制</el-button>
                 <span v-if="fallback?.key === 'mcp'" data-copy-fallback class="dv-err ds-micro">{{ fallback.msg }}</span>
                 <span v-else-if="copied === 'mcp'" class="ds-micro" role="status">已复制</span>
               </span>
@@ -337,7 +338,7 @@ async function copyText(key: string, text: string, el: HTMLElement | null): Prom
         <p v-else-if="rulesError" class="dv-err ds-small" role="alert">读取失败：{{ rulesError }}</p>
         <template v-else>
           <div class="ds-row ds-gap-2">
-            <button type="button" class="dv-btn" @click="copyText('rules', rulesText, rulesPre)">复制</button>
+            <el-button class="dv-btn" @click="copyText('rules', rulesText, rulesPre)">复制</el-button>
             <a class="dv-btn" :href="downloadUrl('agent-rules')" download>下载</a>
             <span v-if="fallback?.key === 'rules'" data-copy-fallback class="dv-err ds-micro">{{ fallback.msg }}</span>
             <span v-else-if="copied === 'rules'" class="ds-micro" role="status">已复制</span>
@@ -354,7 +355,7 @@ async function copyText(key: string, text: string, el: HTMLElement | null): Prom
         <p v-else-if="briefError" class="dv-err ds-small" role="alert">读取失败：{{ briefError }}</p>
         <template v-else>
           <div class="ds-row ds-gap-2">
-            <button type="button" class="dv-btn" @click="copyText('brief', briefText, briefPre)">复制</button>
+            <el-button class="dv-btn" @click="copyText('brief', briefText, briefPre)">复制</el-button>
             <span v-if="fallback?.key === 'brief'" data-copy-fallback class="dv-err ds-micro">{{ fallback.msg }}</span>
             <span v-else-if="copied === 'brief'" class="ds-micro" role="status">已复制</span>
           </div>
@@ -437,9 +438,9 @@ async function copyText(key: string, text: string, el: HTMLElement | null): Prom
           @input="reviewCode = ($event.target as HTMLTextAreaElement).value"
         />
         <div class="ds-row ds-gap-2">
-          <button type="button" class="dv-btn dv-btn--primary" :disabled="reviewBusy" @click="runReview">
+          <el-button type="primary" class="dv-btn dv-btn--primary" :disabled="reviewBusy" @click="runReview">
             {{ reviewBusy ? '正在审查…' : '开始审查' }}
-          </button>
+          </el-button>
           <span class="ds-micro">上限 200KB</span>
         </div>
         <p v-if="reviewError" class="dv-err ds-small" role="alert">{{ reviewError }}</p>

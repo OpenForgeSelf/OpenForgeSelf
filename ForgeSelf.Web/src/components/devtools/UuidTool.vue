@@ -85,30 +85,33 @@ function regenerate(): void {
         <div class="input-group">
           <label class="input-label">类型</label>
           <div class="type-options">
-            <button
+            <el-button
+              size="small"
               class="type-btn"
               :class="{ active: idType === 'uuid-v4' }"
               @click="idType = 'uuid-v4'"
             >
               <i class="fa-solid fa-dice" />
               UUID v4
-            </button>
-            <button
+            </el-button>
+            <el-button
+              size="small"
               class="type-btn"
               :class="{ active: idType === 'uuid-v1' }"
               @click="idType = 'uuid-v1'"
             >
               <i class="fa-regular fa-clock" />
               UUID v1
-            </button>
-            <button
+            </el-button>
+            <el-button
+              size="small"
               class="type-btn"
               :class="{ active: idType === 'snowflake' }"
               @click="idType = 'snowflake'"
             >
               <i class="fa-regular fa-snowflake" />
               雪花ID
-            </button>
+            </el-button>
           </div>
         </div>
 
@@ -161,11 +164,11 @@ function regenerate(): void {
           </div>
         </div>
 
-        <button class="primary-btn generate-btn" :disabled="isGenerating" @click="handleGenerate">
+        <el-button type="primary" class="primary-btn generate-btn" :disabled="isGenerating" @click="handleGenerate">
           <i v-if="isGenerating" class="fa-solid fa-spinner fa-spin" />
           <i v-else class="fa-solid fa-wand-magic-sparkles" />
           {{ isGenerating ? '生成中...' : '生成' }}
-        </button>
+        </el-button>
       </div>
 
       <div class="result-panel">
@@ -176,14 +179,14 @@ function regenerate(): void {
             <span v-if="resultList.length" class="result-count">({{ resultList.length }})</span>
           </h3>
           <div v-if="resultList.length" class="result-actions">
-            <button class="action-btn" title="全部复制" @click="copyAll">
+            <el-button class="action-btn" title="全部复制" @click="copyAll">
               <i class="fa-solid fa-copy" />
               全部复制
-            </button>
-            <button class="action-btn" title="重新生成" @click="regenerate">
+            </el-button>
+            <el-button class="action-btn" title="重新生成" @click="regenerate">
               <i class="fa-solid fa-rotate-right" />
               重新生成
-            </button>
+            </el-button>
           </div>
         </div>
 
@@ -206,13 +209,15 @@ function regenerate(): void {
             <div class="item-main">
               <span class="item-index">{{ index + 1 }}.</span>
               <span class="item-id">{{ item.id }}</span>
-              <button
+              <el-button
+                text
+                size="small"
                 class="copy-icon-btn"
                 title="复制"
                 @click="copyToClipboard(item.id)"
               >
                 <i class="fa-regular fa-copy" />
-              </button>
+              </el-button>
             </div>
             <div v-if="idType === 'snowflake'" class="item-details">
               <span class="detail-tag">

@@ -364,12 +364,12 @@ function systemContent(msg: MessageBlock): string {
 
     <!-- 视图切换 -->
     <div class="tab-bar">
-      <button class="tab-btn" :class="{ active: activeTab === 'conversation' }" type="button" @click="activeTab = 'conversation'">
+      <el-button text class="tab-btn" :class="{ active: activeTab === 'conversation' }" @click="activeTab = 'conversation'">
         💬 对话视图
-      </button>
-      <button class="tab-btn" :class="{ active: activeTab === 'raw' }" type="button" @click="activeTab = 'raw'">
+      </el-button>
+      <el-button text class="tab-btn" :class="{ active: activeTab === 'raw' }" @click="activeTab = 'raw'">
         📄 原始数据
-      </button>
+      </el-button>
     </div>
 
     <!-- 对话视图：按角色气泡 -->

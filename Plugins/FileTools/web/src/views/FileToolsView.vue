@@ -75,9 +75,9 @@ function handleTabChange(tab: FileToolTab): void {
     <div v-if="store.error" class="error-banner" role="alert">
       <span class="error-icon">⚠️</span>
       <span class="error-message">{{ store.error }}</span>
-      <button class="error-close" aria-label="关闭错误提示" @click="store.clearError()">
+      <el-button text circle class="error-close" aria-label="关闭错误提示" @click="store.clearError()">
         ✕
-      </button>
+      </el-button>
     </div>
 
     <div v-if="store.isProcessing" class="progress-bar">

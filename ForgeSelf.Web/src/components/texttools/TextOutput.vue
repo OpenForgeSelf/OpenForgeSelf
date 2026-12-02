@@ -44,22 +44,22 @@ function handleDownload(): void {
       <span class="output-title">输出</span>
       <div class="output-actions">
         <span class="char-count">{{ charCount }} 字符</span>
-        <button
+        <el-button
           class="action-btn"
           title="复制"
           :disabled="!modelValue"
           @click="handleCopy"
         >
           {{ copySuccess ? '✅ 已复制' : '📋 复制' }}
-        </button>
-        <button
+        </el-button>
+        <el-button
           class="action-btn"
           title="下载"
           :disabled="!modelValue"
           @click="handleDownload"
         >
           💾 下载
-        </button>
+        </el-button>
       </div>
     </div>
     <div

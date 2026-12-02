@@ -118,26 +118,36 @@ watch(() => route.params.id, (newId) => {
   <div class="plugin-detail-page">
     <PageHead eyebrow="Plugin Detail · 插件详情" :title="plugin ? plugin.name : '插件详情'">
       <template #actions>
-        <button class="back-btn" @click="handleBack">← 返回</button>
-        <button
+        <el-button text class="back-btn" @click="handleBack">← 返回</el-button>
+        <el-button
           v-if="plugin"
+          text
+          size="small"
           class="action-btn toggle-btn"
           :class="{ active: plugin.isEnabled, loading: isToggling }"
           :disabled="isToggling || plugin.state === PluginState.Error"
           @click="handleToggle"
         >
           {{ plugin.isEnabled ? '禁用' : '启用' }}
-        </button>
-        <button
+        </el-button>
+        <el-button
           v-if="plugin && plugin.hasUpdate"
+          size="small"
           class="action-btn update-btn"
           @click="handleUpdate"
         >
           更新到 v{{ plugin.latestVersion }}
-        </button>
-        <button v-if="plugin" class="action-btn uninstall-btn" @click="handleUninstall">
+        </el-button>
+        <el-button
+          v-if="plugin"
+          type="danger"
+          plain
+          size="small"
+          class="action-btn uninstall-btn"
+          @click="handleUninstall"
+        >
           卸载
-        </button>
+        </el-button>
       </template>
     </PageHead>
 
@@ -153,7 +163,7 @@ watch(() => route.params.id, (newId) => {
       :sub="pluginStore.error"
     >
       <template #action>
-        <button class="back-btn" @click="handleBack">返回插件市场</button>
+        <el-button text class="back-btn" @click="handleBack">返回插件市场</el-button>
       </template>
     </EmptyState>
 
@@ -193,7 +203,7 @@ watch(() => route.params.id, (newId) => {
       </div>
 
       <div class="tabs-nav">
-        <button
+        <el-button
           v-for="tab in [
             { key: 'overview', label: '概览' },
             { key: 'versions', label: '版本历史' },
@@ -201,12 +211,13 @@ watch(() => route.params.id, (newId) => {
             { key: 'dependencies', label: '依赖和权限' }
           ]"
           :key="tab.key"
+          text
           class="tab-btn"
           :class="{ active: activeTab === tab.key }"
           @click="activeTab = tab.key"
         >
           {{ tab.label }}
-        </button>
+        </el-button>
       </div>
 
       <div class="tab-content">

@@ -18,6 +18,7 @@ import {
 import ChatList from './components/ChatList.vue'
 import ChatThread from './components/ChatThread.vue'
 import TagListInput from './components/TagListInput.vue'
+import { ElButton } from 'element-plus'
 
 /** 企微单通道配置（camelCase 与后端 STJ 命名一致）。 */
 interface WeComConfigDto {
@@ -444,17 +445,15 @@ async function pollThread(): Promise<void> {
         <div class="ig-title">IM 网关</div>
         <span v-if="pluginVersion" class="ig-version">v{{ pluginVersion }}</span>
         <span class="ig-header__spacer"></span>
-        <button
-          v-if="viewMode === 'chats'"
-          type="button"
+        <el-button text v-if="viewMode === 'chats'"
+          
           class="ig-btn ig-header__config"
-          @click="viewMode = 'config'"
-        >
+          @click="viewMode = 'config'">
           配置
-        </button>
-        <button v-else type="button" class="ig-btn ig-header__back" @click="viewMode = 'chats'">
+        </el-button>
+        <el-button text v-else  class="ig-btn ig-header__back" @click="viewMode = 'chats'">
           返回会话
-        </button>
+        </el-button>
       </div>
       <div class="ig-subtitle">企业微信「智能机器人」WebSocket 长连接，统一接入 AI Agent。</div>
     </header>
@@ -470,9 +469,9 @@ async function pollThread(): Promise<void> {
         <div class="ig-conn ig-conn--side">
           <span class="ig-dot" :class="'ig-dot--' + (statusOf()?.connection?.state || 'disconnected')"></span>
           <span class="ig-conn__text">{{ connText() }}</span>
-          <button v-if="canReconnect()" type="button" class="ig-btn ig-btn--reconnect" @click="reconnect">
+          <el-button v-if="canReconnect()"  class="ig-btn ig-btn--reconnect" @click="reconnect">
             重连
-          </button>
+          </el-button>
         </div>
 
         <div v-if="conversationsError" class="ig-chat__error">{{ conversationsError }}</div>
@@ -483,9 +482,9 @@ async function pollThread(): Promise<void> {
         <div v-else-if="conversations.length === 0" class="ig-chat__empty">
           <div class="ig-chat__empty-title">还没有 IM 用户发来消息</div>
           <div class="ig-chat__empty-desc">启用企微通道后，用户发来的消息与 AI 回复会出现在这里。</div>
-          <button type="button" class="ig-btn ig-btn--scan ig-chat__empty-btn" @click="viewMode = 'config'">
+          <el-button type="primary" class="ig-btn ig-btn--scan ig-chat__empty-btn" @click="viewMode = 'config'">
             去配置
-          </button>
+          </el-button>
         </div>
 
         <!-- 联系人列表 -->
@@ -542,9 +541,9 @@ async function pollThread(): Promise<void> {
           <label>Secret（长连接专用密钥）</label>
           <input v-model="config.weCom.secret" type="password" placeholder="长连接 Secret，非应用 Secret" />
           <div class="ig-scan-row">
-            <button class="ig-btn ig-btn--scan" :disabled="scanning" @click="openScanAuth">
+            <el-button class="ig-btn ig-btn--scan" :disabled="scanning" @click="openScanAuth">
               {{ scanning ? '正在拉起…' : '扫码授权（自动回填）' }}
-            </button>
+            </el-button>
             <span class="ig-hint">也可直接手填上方字段；扫码成功后凭据自动保存并重建长连接。</span>
           </div>
           <div class="ig-note">
@@ -571,9 +570,9 @@ async function pollThread(): Promise<void> {
           <span v-if="statusOf()?.connection?.message" class="ig-conn__msg">
             {{ statusOf()!.connection!.message }}
           </span>
-          <button v-if="canReconnect()" class="ig-btn ig-btn--reconnect" @click="reconnect">
+          <el-button v-if="canReconnect()" class="ig-btn ig-btn--reconnect" @click="reconnect">
             重连
-          </button>
+          </el-button>
         </div>
       </section>
 
@@ -686,9 +685,9 @@ async function pollThread(): Promise<void> {
       </section>
 
       <footer class="ig-footer">
-        <button class="ig-btn ig-btn--primary" :disabled="saving" @click="save">
+        <el-button type="primary" class="ig-btn ig-btn--primary" :disabled="saving" @click="save">
           {{ saving ? '保存中…' : '保存配置' }}
-        </button>
+        </el-button>
         <span class="ig-hint">保存后立即生效（改密钥会重建长连接）。</span>
       </footer>
     </div>
@@ -698,7 +697,7 @@ async function pollThread(): Promise<void> {
       <div class="ig-modal__box">
         <div class="ig-modal__head">
           <span>扫码授权企业微信智能机器人</span>
-          <button class="ig-btn ig-btn--close" @click="closeScanAuth">✕</button>
+          <el-button text circle class="ig-btn ig-btn--close" @click="closeScanAuth">✕</el-button>
         </div>
         <div class="ig-modal__body">
           <div class="ig-scan-state">{{ scanText() }}</div>
@@ -719,7 +718,7 @@ async function pollThread(): Promise<void> {
           </div>
         </div>
         <div class="ig-modal__foot">
-          <button class="ig-btn" @click="closeScanAuth">关闭</button>
+          <el-button class="ig-btn" @click="closeScanAuth">关闭</el-button>
         </div>
       </div>
     </div>

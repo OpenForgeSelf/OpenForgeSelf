@@ -9,15 +9,15 @@
         </svg>
         编辑项目文件
       </span>
-      <button type="button" class="fedit__close" @click="$emit('close')">关闭 ✕</button>
+      <el-button text class="fedit__close" @click="$emit('close')">关闭 ✕</el-button>
     </header>
 
     <!-- 文件路径 + 保存 -->
     <div class="fedit__bar">
       <span class="fedit__path" :title="file.name">{{ file.path }}</span>
-      <button type="button" class="fedit__save" :disabled="saving" @click="$emit('save', text)">
+      <el-button type="primary" class="fedit__save" :disabled="saving" @click="$emit('save', text)">
         {{ saving ? '保存中…' : '保存' }}
-      </button>
+      </el-button>
     </div>
 
     <!-- 编辑区 -->
@@ -43,6 +43,7 @@
  */
 import { ref, watch } from 'vue'
 import type { EditingFile } from '../types'
+import { ElButton } from 'element-plus'
 
 const props = defineProps<{
   /** 正在编辑的文件（内容由父层读取后端后传入）。 */

@@ -93,14 +93,15 @@ function executeKill(pid: number): void {
             aria-label="搜索进程"
           />
         </div>
-        <button
+        <el-button
+          size="small"
           class="refresh-btn"
           :disabled="loading"
           aria-label="刷新进程列表"
           @click="emit('refresh')"
         >
           {{ loading ? '刷新中...' : '刷新' }}
-        </button>
+        </el-button>
       </div>
     </div>
 
@@ -182,29 +183,32 @@ function executeKill(pid: number): void {
             </td>
             <td class="uptime">{{ systemMonitorApi.formatUptime(process.startTime) }}</td>
             <td class="action-cell">
-              <button
+              <el-button
                 v-if="confirmPid !== process.pid"
+                size="small"
+                type="danger"
                 class="kill-btn"
                 aria-label="结束进程"
                 @click="confirmKill(process.pid)"
               >
                 结束
-              </button>
+              </el-button>
               <div v-else class="confirm-actions">
-                <button
+                <el-button
+                  type="primary"
                   class="confirm-btn yes"
                   aria-label="确认结束进程"
                   @click="executeKill(process.pid)"
                 >
                   确认
-                </button>
-                <button
+                </el-button>
+                <el-button
                   class="confirm-btn no"
                   aria-label="取消结束进程"
                   @click="cancelKill"
                 >
                   取消
-                </button>
+                </el-button>
               </div>
             </td>
           </tr>

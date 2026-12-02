@@ -300,12 +300,12 @@ onUnmounted(() => {
       </div>
 
       <div class="filter-actions">
-        <button class="search-btn" @click="handleSearch">
+        <el-button type="primary" class="search-btn" @click="handleSearch">
           搜索
-        </button>
-        <button class="reset-btn" @click="handleReset">
+        </el-button>
+        <el-button size="small" class="reset-btn" @click="handleReset">
           重置
-        </button>
+        </el-button>
       </div>
     </div>
 

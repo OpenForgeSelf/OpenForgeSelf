@@ -9,6 +9,7 @@
 import { nextTick, ref, watch } from 'vue'
 import type { ChatMessageDto } from '../http'
 import { bubbleTime } from './im-format'
+import { ElButton } from 'element-plus'
 
 const props = defineProps<{
   displayName: string
@@ -83,9 +84,9 @@ function bubbleText(m: ChatMessageDto): string {
 
     <div ref="scrollEl" class="ig-thread__scroll">
       <div v-if="hasMore" class="ig-thread__more">
-        <button type="button" class="ig-thread__more-btn" :disabled="loadingMore" @click="emit('load-more')">
+        <el-button text size="small" class="ig-thread__more-btn" :disabled="loadingMore" @click="emit('load-more')">
           {{ loadingMore ? '加载中…' : '加载更多' }}
-        </button>
+        </el-button>
       </div>
 
       <div v-if="loading" class="ig-thread__empty">正在加载消息…</div>

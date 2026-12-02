@@ -2,7 +2,7 @@
   <div class="clist">
     <div class="clist__head">
       <span class="clist__title">运行命令（{{ sortedCommands.length }}）</span>
-      <button class="clist__add" @click="openAdd">+ 新增命令</button>
+      <el-button type="primary" class="clist__add" @click="openAdd">+ 新增命令</el-button>
     </div>
 
     <div v-if="loading" class="clist__hint">加载命令中…</div>
@@ -14,8 +14,8 @@
     <ul v-else class="clist__items">
       <li v-for="(cmd, idx) in sortedCommands" :key="cmd.id" class="clist__item">
         <div class="clist__order">
-          <button class="clist__order-btn" title="上移" :disabled="idx === 0" @click="move(idx, -1)">↑</button>
-          <button class="clist__order-btn" title="下移" :disabled="idx === sortedCommands.length - 1" @click="move(idx, 1)">↓</button>
+          <el-button text size="small" class="clist__order-btn" title="上移" :disabled="idx === 0" @click="move(idx, -1)">↑</el-button>
+          <el-button text size="small" class="clist__order-btn" title="下移" :disabled="idx === sortedCommands.length - 1" @click="move(idx, 1)">↓</el-button>
         </div>
         <div class="clist__main">
           <div class="clist__row1">
@@ -25,9 +25,9 @@
           <code class="clist__script" :title="cmd.script">{{ cmd.script }}</code>
         </div>
         <div class="clist__ops">
-          <button class="clist__op clist__op--run" title="启动" :disabled="busyId === cmd.id" @click="run(cmd.id)">启动</button>
-          <button class="clist__op" title="编辑" @click="openEdit(cmd)">编辑</button>
-          <button class="clist__op clist__op--del" title="删除" @click="remove(cmd)">删除</button>
+          <el-button type="primary" size="small" class="clist__op clist__op--run" title="启动" :disabled="busyId === cmd.id" @click="run(cmd.id)">启动</el-button>
+          <el-button size="small" class="clist__op" title="编辑" @click="openEdit(cmd)">编辑</el-button>
+          <el-button type="danger" size="small" class="clist__op clist__op--del" title="删除" @click="remove(cmd)">删除</el-button>
         </div>
       </li>
     </ul>
@@ -51,8 +51,8 @@
         </label>
         <p v-if="formError" class="cmddlg__err">{{ formError }}</p>
         <div class="cmddlg__foot">
-          <button class="cmddlg__btn" @click="dialogOpen = false">取消</button>
-          <button class="cmddlg__btn cmddlg__btn--primary" :disabled="saving || !canSave" @click="save">{{ saving ? '保存中…' : '保存' }}</button>
+          <el-button class="cmddlg__btn" @click="dialogOpen = false">取消</el-button>
+          <el-button type="primary" class="cmddlg__btn cmddlg__btn--primary" :disabled="saving || !canSave" @click="save">{{ saving ? '保存中…' : '保存' }}</el-button>
         </div>
       </div>
     </div>

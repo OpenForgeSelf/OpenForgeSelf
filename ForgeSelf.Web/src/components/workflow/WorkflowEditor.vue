@@ -166,10 +166,10 @@ function getStepTypeIcon(type: WorkflowStepType): string {
         <h2>{{ workflow ? '编辑工作流' : '创建工作流' }}</h2>
       </div>
       <div class="header-actions">
-        <button class="btn btn-secondary" @click="handleCancel">取消</button>
-        <button class="btn btn-primary" :disabled="!name.trim()" @click="handleSave">
+        <el-button class="btn btn-secondary" @click="handleCancel">取消</el-button>
+        <el-button type="primary" class="btn btn-primary" :disabled="!name.trim()" @click="handleSave">
           {{ workflow ? '保存' : '创建' }}
-        </button>
+        </el-button>
       </div>
     </div>
 
@@ -194,20 +194,22 @@ function getStepTypeIcon(type: WorkflowStepType): string {
       </div>
 
       <div class="editor-tabs">
-        <button
+        <el-button
+          text
           class="tab-btn"
           :class="{ active: activeTab === 'steps' }"
           @click="activeTab = 'steps'"
         >
           步骤 ({{ steps.length }})
-        </button>
-        <button
+        </el-button>
+        <el-button
+          text
           class="tab-btn"
           :class="{ active: activeTab === 'variables' }"
           @click="activeTab = 'variables'"
         >
           变量 ({{ variables.length }})
-        </button>
+        </el-button>
       </div>
 
       <div v-if="activeTab === 'steps'" class="steps-section">
@@ -229,37 +231,41 @@ function getStepTypeIcon(type: WorkflowStepType): string {
               <div class="step-type">{{ getStepTypeLabel(step.type) }}</div>
             </div>
             <div class="step-actions">
-              <button
+              <el-button
+                text
                 class="icon-btn"
                 :disabled="index === 0"
                 aria-label="上移"
                 @click.stop="moveStep(index, 'up')"
               >
                 ↑
-              </button>
-              <button
+              </el-button>
+              <el-button
+                text
                 class="icon-btn"
                 :disabled="index === steps.length - 1"
                 aria-label="下移"
                 @click.stop="moveStep(index, 'down')"
               >
                 ↓
-              </button>
-              <button
+              </el-button>
+              <el-button
+                type="danger"
+                text
                 class="icon-btn delete"
                 aria-label="删除步骤"
                 @click.stop="removeStep(index)"
               >
                 ✕
-              </button>
+              </el-button>
             </div>
           </div>
         </div>
 
         <div v-if="!showAddStep" class="add-step-btn">
-          <button class="btn btn-outline" @click="showAddStep = true">
+          <el-button plain class="btn btn-outline" @click="showAddStep = true">
             + 添加步骤
-          </button>
+          </el-button>
         </div>
 
         <div v-if="showAddStep" class="step-type-selector">
@@ -275,7 +281,7 @@ function getStepTypeIcon(type: WorkflowStepType): string {
               <span class="type-label">{{ type.label }}</span>
             </button>
           </div>
-          <button class="btn btn-text" @click="showAddStep = false">取消</button>
+          <el-button text class="btn btn-text" @click="showAddStep = false">取消</el-button>
         </div>
       </div>
 
@@ -294,25 +300,27 @@ function getStepTypeIcon(type: WorkflowStepType): string {
               <option value="array">数组</option>
             </select>
             <input v-model="variable.description" type="text" placeholder="描述" class="var-desc" />
-            <button
+            <el-button
+              type="danger"
+              text
               class="icon-btn delete"
               aria-label="删除变量"
               @click="removeVariable(index)"
             >
               ✕
-            </button>
+            </el-button>
           </div>
         </div>
-        <button class="btn btn-outline" @click="addVariable">
+        <el-button plain class="btn btn-outline" @click="addVariable">
           + 添加变量
-        </button>
+        </el-button>
       </div>
     </div>
 
     <div v-if="selectedStep" class="step-properties-panel">
       <div class="panel-header">
         <h3>步骤属性</h3>
-        <button class="icon-btn" aria-label="关闭" @click="selectedStepIndex = -1">✕</button>
+        <el-button text class="icon-btn" aria-label="关闭" @click="selectedStepIndex = -1">✕</el-button>
       </div>
       <div class="panel-body">
         <div class="form-group">

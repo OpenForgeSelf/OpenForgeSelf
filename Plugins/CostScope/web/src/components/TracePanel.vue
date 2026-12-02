@@ -48,7 +48,7 @@ onMounted(load)
 
     <div class="panel__bar">
       <input v-model="agentRunId" placeholder="AgentRun ID（留空则取关联最多的运行）" />
-      <button type="button" @click="load">查询</button>
+      <el-button type="primary" size="small" @click="load">查询</el-button>
     </div>
 
     <aside v-if="wf" class="notice">

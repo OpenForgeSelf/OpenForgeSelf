@@ -83,8 +83,8 @@ onMounted(load)
       <input v-model="draft.provider" placeholder="供应商" required />
       <input v-model.number="draft.inputPricePer1M" type="number" step="0.0001" min="0" placeholder="输入单价 / 1M" required />
       <input v-model.number="draft.outputPricePer1M" type="number" step="0.0001" min="0" placeholder="输出单价 / 1M" required />
-      <button type="submit">{{ editing ? '更新（PUT）' : '新增（POST）' }}</button>
-      <button v-if="editing" type="button" @click="cancel">取消</button>
+      <el-button type="primary" native-type="submit">{{ editing ? '更新（PUT）' : '新增（POST）' }}</el-button>
+      <el-button v-if="editing" text @click="cancel">取消</el-button>
     </form>
     <small v-if="editing">正在更新已有条目「{{ editing }}」——新增通道遇到同名会返回 400，改价请走更新。</small>
 
@@ -100,8 +100,8 @@ onMounted(load)
           <td>{{ p.outputPricePer1M }}</td>
           <td>{{ p.isEnabled ? '启用' : '停用' }}</td>
           <td>
-            <button type="button" @click="edit(p)">编辑</button>
-            <button type="button" @click="remove(p)">删除</button>
+            <el-button text size="small" @click="edit(p)">编辑</el-button>
+            <el-button type="danger" text size="small" @click="remove(p)">删除</el-button>
           </td>
         </tr>
         <tr v-if="!rows.length"><td colspan="6">尚未配置单价——所有模型成本都会是「未知（下界）」，不会被静默计 0</td></tr>

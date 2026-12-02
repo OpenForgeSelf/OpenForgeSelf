@@ -9,6 +9,7 @@
  */
 import { createApp, h } from 'vue'
 import AgentHubView from './AgentHubView.vue'
+import 'element-plus/es/components/button/style/css'
 
 export { AgentHubView }
 export default AgentHubView

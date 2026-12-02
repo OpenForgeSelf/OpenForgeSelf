@@ -69,25 +69,27 @@ function handleClose(): void {
   <div class="ai-script-debugger">
     <div class="debugger-header">
       <h3>🔍 AI 脚本调试</h3>
-      <button class="btn-close" @click="handleClose">×</button>
+      <el-button text circle class="btn-close" @click="handleClose">×</el-button>
     </div>
 
     <div class="debugger-body">
       <div class="tabs">
-        <button
+        <el-button
+          text
           class="tab-btn"
           :class="{ active: activeTab === 'analyze' }"
           @click="activeTab = 'analyze'"
         >
           错误分析
-        </button>
-        <button
+        </el-button>
+        <el-button
+          text
           class="tab-btn"
           :class="{ active: activeTab === 'fix' }"
           @click="activeTab = 'fix'"
         >
           修复建议
-        </button>
+        </el-button>
       </div>
 
       <div class="input-section">
@@ -101,23 +103,25 @@ function handleClose(): void {
         </div>
 
         <div v-if="activeTab === 'analyze'" class="action-section">
-          <button
+          <el-button
+            type="primary"
             class="btn btn-primary"
             :disabled="!canAnalyze || store.isAnalyzingError"
             @click="handleAnalyzeError"
           >
             {{ store.isAnalyzingError ? '分析中...' : '分析错误' }}
-          </button>
+          </el-button>
         </div>
 
         <div v-if="activeTab === 'fix'" class="action-section">
-          <button
+          <el-button
+            type="primary"
             class="btn btn-primary"
             :disabled="!canAnalyze || store.isSuggestingFix"
             @click="handleSuggestFix"
           >
             {{ store.isSuggestingFix ? '生成中...' : '获取修复建议' }}
-          </button>
+          </el-button>
         </div>
       </div>
 
@@ -170,9 +174,9 @@ function handleClose(): void {
         <div class="fixed-code-section">
           <div class="section-header">
             <strong>修复后的代码：</strong>
-            <button class="btn btn-success btn-sm" @click="handleApplyFix">
+            <el-button type="success" size="small" class="btn btn-success btn-sm" @click="handleApplyFix">
               应用修复
-            </button>
+            </el-button>
           </div>
           <pre><code>{{ fixResult.fixedCode }}</code></pre>
         </div>

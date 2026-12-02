@@ -18,6 +18,7 @@ import { ApiError } from '../http'
 import { currentProject, effective, effectiveState, lastError, loadEffective, themeCode, unauthorized } from '../state'
 import { cssVarName, valueSummary } from '../design/derive'
 import PanelState from '../components/PanelState.vue'
+import { ElButton } from 'element-plus'
 
 /**
  * 层级展示顺序（契约里的角色名，见后端 TypographyGenerator.Roles）。
@@ -249,9 +250,9 @@ onMounted(() => {
                 <td class="ds-small tp__clamp">{{ clampText(r.size) }}</td>
                 <td>
                   <span class="tp__sample" :style="sampleStyle(r)">排版标度 Ag 123</span>
-                  <button v-if="r.composite" class="ds-link" type="button" @click="toggleJson(r.role)">
+                  <el-button text v-if="r.composite" class="ds-link"  @click="toggleJson(r.role)">
                     {{ openJson === r.role ? '收起复合令牌' : '展开复合令牌' }}
-                  </button>
+                  </el-button>
                   <span v-if="r.composite" class="ds-mono tp__summary">{{ summaryOf(r) }}</span>
                 </td>
               </tr>
@@ -296,8 +297,8 @@ onMounted(() => {
             <span class="ds-micro">typeRatio</span>
             <input v-model="ratio" class="ds-input ds-input--narrow" type="number" min="1" max="2" step="0.001" placeholder="1.25" />
           </label>
-          <button class="ds-btn" type="button" :disabled="busy" @click="askBackend">{{ busy ? '后端计算中…' : '问后端要一份' }}</button>
-          <button class="ds-link" type="button" @click="refresh">重新读取本库</button>
+          <el-button class="ds-btn"  :disabled="busy" @click="askBackend">{{ busy ? '后端计算中…' : '问后端要一份' }}</el-button>
+          <el-button text class="ds-link"  @click="refresh">重新读取本库</el-button>
         </div>
         <p v-if="suggestionError" class="tp__error" role="alert">{{ suggestionError }}</p>
         <template v-if="suggestion && !busy">

@@ -8,6 +8,7 @@
  * 原界面另存为 LegacySemsView 并继续导出，便于宿主或外部按需直接引用。
  */
 import { createApp, h } from 'vue'
+import 'element-plus/es/components/button/style/css'
 import SemsView from './SemsView.vue'
 import LegacySemsView from './LegacySemsView.vue'
 import WorkbenchView from './workbench/WorkbenchView.vue'

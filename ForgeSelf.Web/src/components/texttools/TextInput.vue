@@ -38,17 +38,17 @@ function handleInput(event: Event): void {
       <span class="input-title">输入</span>
       <div class="input-actions">
         <span class="char-count">{{ charCount }} 字符</span>
-        <button class="action-btn" title="粘贴" @click="handlePaste">
+        <el-button class="action-btn" title="粘贴" @click="handlePaste">
           📋 粘贴
-        </button>
-        <button
+        </el-button>
+        <el-button
           class="action-btn"
           title="清空"
           :disabled="!modelValue"
           @click="handleClear"
         >
           🗑️ 清空
-        </button>
+        </el-button>
       </div>
     </div>
     <textarea

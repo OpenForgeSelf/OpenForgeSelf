@@ -889,39 +889,41 @@ onBeforeUnmount(() => {
     </div>
 
     <nav class="ok-tabs">
-      <button class="ok-tab" :class="{ 'ok-tab--on': tab === 'agents' }" @click="tab = 'agents'">
+      <el-button text class="ok-tab" :class="{ 'ok-tab--on': tab === 'agents' }" @click="tab = 'agents'">
         Agent 目录
-      </button>
-      <button class="ok-tab" :class="{ 'ok-tab--on': tab === 'delegate' }" @click="tab = 'delegate'">
+      </el-button>
+      <el-button text class="ok-tab" :class="{ 'ok-tab--on': tab === 'delegate' }" @click="tab = 'delegate'">
         发起委派
-      </button>
-      <button class="ok-tab" :class="{ 'ok-tab--on': tab === 'tasks' }" @click="tab = 'tasks'">
+      </el-button>
+      <el-button text class="ok-tab" :class="{ 'ok-tab--on': tab === 'tasks' }" @click="tab = 'tasks'">
         任务台
-      </button>
-      <button
+      </el-button>
+      <el-button
+        text
         class="ok-tab"
         :class="{ 'ok-tab--on': tab === 'runtimes' }"
         @click="tab = 'runtimes'; loadRuntimeSurface()"
       >
         Runtime 检测
-      </button>
-      <button
+      </el-button>
+      <el-button
+        text
         class="ok-tab"
         :class="{ 'ok-tab--on': tab === 'sessions' }"
         @click="tab = 'sessions'; loadRuntimeSurface()"
       >
         会话
-      </button>
+      </el-button>
     </nav>
 
     <!-- ─────────── Agent 目录 ─────────── -->
     <section v-show="tab === 'agents'" class="ok-panel">
       <div class="ok-toolbar">
-        <button class="ok-btn ok-btn--primary" @click="openCreate">登记新 Agent</button>
-        <button class="ok-btn" :disabled="discovering" @click="runDiscover">
+        <el-button type="primary" class="ok-btn ok-btn--primary" @click="openCreate">登记新 Agent</el-button>
+        <el-button class="ok-btn" :disabled="discovering" @click="runDiscover">
           {{ discovering ? '扫描中…' : '扫描本机' }}
-        </button>
-        <button class="ok-btn" :disabled="loadingAgents" @click="loadAgents">刷新</button>
+        </el-button>
+        <el-button class="ok-btn" :disabled="loadingAgents" @click="loadAgents">刷新</el-button>
         <span class="ok-hint">扫描只列出候选，不会自动登记——登记才写入注册表。</span>
       </div>
 
@@ -930,9 +932,9 @@ onBeforeUnmount(() => {
         <div class="ok-scan-dirs__head">
           <span class="ok-scan-dirs__label">附加扫描目录</span>
           <span class="ok-hint">每行一个，探测时除 PATH 外额外查找；保存后点「扫描本机」即生效。</span>
-          <button class="ok-btn ok-btn--sm" :disabled="savingDirs" @click="saveScanDirs">
+          <el-button size="small" class="ok-btn ok-btn--sm" :disabled="savingDirs" @click="saveScanDirs">
             {{ savingDirs ? '保存中…' : '保存' }}
-          </button>
+          </el-button>
         </div>
         <textarea
           class="ok-input ok-textarea ok-scan-dirs__input"
@@ -948,7 +950,7 @@ onBeforeUnmount(() => {
           <span class="ok-discovered__name">{{ d.displayName || d.vendor }}</span>
           <code class="ok-code">{{ d.executable }}</code>
           <span v-if="d.version" class="ok-hint">{{ d.version }}</span>
-          <button class="ok-btn ok-btn--sm" @click="registerDiscovered(d)">登记</button>
+          <el-button size="small" class="ok-btn ok-btn--sm" @click="registerDiscovered(d)">登记</el-button>
         </div>
       </div>
 
@@ -1027,9 +1029,9 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="ok-form__actions">
-          <button class="ok-btn ok-btn--primary" :disabled="submitting" @click="submitDelegate">
+          <el-button type="primary" class="ok-btn ok-btn--primary" :disabled="submitting" @click="submitDelegate">
             {{ submitting ? '提交中…' : '发起委派' }}
-          </button>
+          </el-button>
           <span class="ok-hint">任务在后台执行，界面会自动切到任务台跟随事件流。</span>
         </div>
       </div>
@@ -1041,7 +1043,7 @@ onBeforeUnmount(() => {
         <select class="ok-input ok-input--inline" v-model="statusFilter" @change="loadTasks">
           <option v-for="f in STATUS_FILTERS" :key="f.value" :value="f.value">{{ f.label }}</option>
         </select>
-        <button class="ok-btn" @click="loadTasks">刷新</button>
+        <el-button class="ok-btn" @click="loadTasks">刷新</el-button>
         <span class="ok-hint">共 {{ tasks.length }} 条</span>
       </div>
 
@@ -1081,13 +1083,11 @@ onBeforeUnmount(() => {
                 class="ok-code"
                 title="SessionKey"
               >{{ activeTask.sessionKey || activeTask.sessionRef }}</code>
-              <button
-                v-if="['Queued', 'Running', 'AwaitingPermission'].includes(activeTask.status ?? '')"
+              <el-button type="danger" size="small" v-if="['Queued', 'Running', 'AwaitingPermission'].includes(activeTask.status ?? '')"
                 class="ok-btn ok-btn--sm ok-btn--danger"
-                @click="doCancel(activeTask)"
-              >
+                @click="doCancel(activeTask)">
                 取消任务
-              </button>
+              </el-button>
             </div>
 
             <!-- 审批台：人在回路 -->
@@ -1099,10 +1099,10 @@ onBeforeUnmount(() => {
                   <span class="ok-approval__detail">{{ p.detail || '（无详情）' }}</span>
                 </div>
                 <div class="ok-approval__actions">
-                  <button class="ok-btn ok-btn--sm ok-btn--primary" @click="decidePermission(p, true)">
+                  <el-button type="primary" size="small" class="ok-btn ok-btn--sm ok-btn--primary" @click="decidePermission(p, true)">
                     允许本次
-                  </button>
-                  <button class="ok-btn ok-btn--sm" @click="decidePermission(p, false)">拒绝</button>
+                  </el-button>
+                  <el-button size="small" class="ok-btn ok-btn--sm" @click="decidePermission(p, false)">拒绝</el-button>
                 </div>
               </div>
             </div>
@@ -1121,9 +1121,9 @@ onBeforeUnmount(() => {
     <!-- ─────────── Runtime 检测（仅库存；会话见独立页签） ─────────── -->
     <section v-show="tab === 'runtimes'" class="ok-panel ok-panel--stack">
       <div class="ok-toolbar">
-        <button class="ok-btn" :disabled="loadingSessions" @click="loadRuntimeSurface">
+        <el-button class="ok-btn" :disabled="loadingSessions" @click="loadRuntimeSurface">
           {{ loadingSessions ? '加载中…' : '刷新' }}
-        </button>
+        </el-button>
         <span class="ok-hint">
           已装 {{ installedRuntimes.length }} · 未装/不可用 {{ missingRuntimes.length }}
           · 会话请到「会话」页签（{{ sessions.length }}）
@@ -1142,16 +1142,14 @@ onBeforeUnmount(() => {
             </p>
           </div>
           <div class="ok-section__head-actions">
-            <button
-              class="ok-btn ok-btn--primary"
+            <el-button type="primary" class="ok-btn ok-btn--primary"
               :disabled="probingAll || loadingSessions || !productRuntimes.length"
               :title="productRuntimes.length ? '对当前列表全部 Runtime 调用 probe（并发上限 3）' : '暂无 Runtime'"
-              @click="runProbeAllRuntimes"
-            >
+              @click="runProbeAllRuntimes">
               {{ probingAll
                 ? `探测中… ${probeAllProgress.done}/${probeAllProgress.total}`
                 : '一键探测' }}
-            </button>
+            </el-button>
             <span
               v-if="probeAllProgress.total > 0 && !probingAll"
               class="ok-hint"
@@ -1210,27 +1208,19 @@ onBeforeUnmount(() => {
               class="ok-runtime-card__reason ok-runtime-card__reason--err"
             >{{ runtimeProbeErrors[r.runtimeId] }}</p>
             <div class="ok-runtime-card__actions">
-              <button
-                class="ok-btn ok-btn--sm"
+              <el-button size="small" class="ok-btn ok-btn--sm"
                 :disabled="!r.runtimeId || probingAll || runtimeBusyId === r.runtimeId"
-                @click="runRuntimeProbe(r.runtimeId)"
-              >检查</button>
-              <button
-                class="ok-btn ok-btn--sm"
+                @click="runRuntimeProbe(r.runtimeId)">检查</el-button>
+              <el-button size="small" class="ok-btn ok-btn--sm"
                 :disabled="!r.runtimeId || probingAll || runtimeBusyId === r.runtimeId"
-                @click="runRuntimeModels(r.runtimeId)"
-              >模型</button>
-              <button
-                class="ok-btn ok-btn--sm"
+                @click="runRuntimeModels(r.runtimeId)">模型</el-button>
+              <el-button size="small" class="ok-btn ok-btn--sm"
                 :disabled="!r.runtimeId || probingAll || runtimeBusyId === r.runtimeId || r.available"
                 :title="r.available ? '已安装，无需安装' : '查看安装计划（须确认才执行）'"
-                @click="openInstallConfirm(r.runtimeId)"
-              >安装</button>
-              <button
-                v-if="r.runtimeId && (runtimeProbeMap[r.runtimeId] || runtimeModelsMap[r.runtimeId])"
+                @click="openInstallConfirm(r.runtimeId)">安装</el-button>
+              <el-button size="small" v-if="r.runtimeId && (runtimeProbeMap[r.runtimeId] || runtimeModelsMap[r.runtimeId])"
                 class="ok-btn ok-btn--sm"
-                @click="toggleRuntimeDetail(r.runtimeId!)"
-              >{{ runtimeDetailOpen[r.runtimeId!] ? '收起详情' : '展开详情' }}</button>
+                @click="toggleRuntimeDetail(r.runtimeId!)">{{ runtimeDetailOpen[r.runtimeId!] ? '收起详情' : '展开详情' }}</el-button>
             </div>
             <div
               v-if="r.runtimeId && runtimeDetailOpen[r.runtimeId] && runtimeProbeMap[r.runtimeId]"
@@ -1260,9 +1250,9 @@ onBeforeUnmount(() => {
     <!-- ─────────── 会话（独立页签 · 不含 Runtime 长列表） ─────────── -->
     <section v-show="tab === 'sessions'" class="ok-panel ok-panel--stack">
       <div class="ok-toolbar">
-        <button class="ok-btn" :disabled="loadingSessions" @click="loadRuntimeSurface">
+        <el-button class="ok-btn" :disabled="loadingSessions" @click="loadRuntimeSurface">
           {{ loadingSessions ? '加载中…' : '刷新' }}
-        </button>
+        </el-button>
         <span class="ok-hint">Session {{ sessions.length }} · Runtime 检测请切到「Runtime 检测」页签</span>
       </div>
 
@@ -1297,12 +1287,10 @@ onBeforeUnmount(() => {
                 · gen {{ s.generation ?? 0 }}
               </div>
               <div class="ok-form__actions">
-                <button
-                  class="ok-btn ok-btn--sm"
-                  @click.stop="delegate.sessionKey = s.sessionKey || ''; tab = 'delegate'"
-                >
+                <el-button size="small" class="ok-btn ok-btn--sm"
+                  @click.stop="delegate.sessionKey = s.sessionKey || ''; tab = 'delegate'">
                   用此 SessionKey 委派
-                </button>
+                </el-button>
               </div>
             </li>
           </ul>
@@ -1329,19 +1317,15 @@ onBeforeUnmount(() => {
               />
             </div>
             <div class="ok-form__actions">
-              <button
-                class="ok-btn ok-btn--sm ok-btn--primary"
+              <el-button type="primary" size="small" class="ok-btn ok-btn--sm ok-btn--primary"
                 :disabled="!activeSteer.ok || sessionBusy"
                 :title="activeSteer.reason || '发送'"
-                @click="runSessionInput"
-              >发送</button>
-              <button
-                class="ok-btn ok-btn--sm"
+                @click="runSessionInput">发送</el-button>
+              <el-button size="small" class="ok-btn ok-btn--sm"
                 :disabled="!activeAbort.ok || sessionBusy"
                 :title="activeAbort.reason || 'Abort'"
-                @click="runSessionAbort"
-              >Abort</button>
-              <button class="ok-btn ok-btn--sm ok-btn--danger" :disabled="sessionBusy" @click="runSessionClose">关闭会话</button>
+                @click="runSessionAbort">Abort</el-button>
+              <el-button type="danger" size="small" class="ok-btn ok-btn--sm ok-btn--danger" :disabled="sessionBusy" @click="runSessionClose">关闭会话</el-button>
             </div>
             <div class="ok-form__label" style="margin-top: 12px">Records / stream</div>
             <div v-if="!sessionRecords.length" class="ok-empty">暂无 Record（已订阅 stream 增量）。</div>
@@ -1383,7 +1367,7 @@ onBeforeUnmount(() => {
 
         <div class="ok-scope-add">
           <input class="ok-input" v-model="trustDraft" placeholder="自定义范围（如 read_dir）" @keyup.enter="addCustomScope" />
-          <button class="ok-btn ok-btn--sm" @click="addCustomScope">加入</button>
+          <el-button size="small" class="ok-btn ok-btn--sm" @click="addCustomScope">加入</el-button>
         </div>
 
         <div class="ok-scope-current">
@@ -1391,8 +1375,8 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="ok-modal__actions">
-          <button class="ok-btn ok-btn--primary" @click="submitTrust">确认授信</button>
-          <button class="ok-btn" @click="trustTarget = null">取消</button>
+          <el-button type="primary" class="ok-btn ok-btn--primary" @click="submitTrust">确认授信</el-button>
+          <el-button class="ok-btn" @click="trustTarget = null">取消</el-button>
         </div>
       </div>
     </div>
@@ -1407,10 +1391,10 @@ onBeforeUnmount(() => {
         </div>
         <pre class="ok-result__body">{{ installTarget.planJson }}</pre>
         <div class="ok-modal__actions">
-          <button class="ok-btn ok-btn--primary" :disabled="installBusy" @click="confirmInstall">
+          <el-button type="primary" class="ok-btn ok-btn--primary" :disabled="installBusy" @click="confirmInstall">
             {{ installBusy ? '安装中…' : '确认安装' }}
-          </button>
-          <button class="ok-btn" :disabled="installBusy" @click="installTarget = null">取消</button>
+          </el-button>
+          <el-button class="ok-btn" :disabled="installBusy" @click="installTarget = null">取消</el-button>
         </div>
       </div>
     </div>

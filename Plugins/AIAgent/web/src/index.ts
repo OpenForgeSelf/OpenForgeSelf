@@ -9,6 +9,7 @@
 import { createApp, h } from 'vue'
 import AgentAssistant from './assistant/AgentAssistant.vue'
 import AgentAssistantPage from './assistant/AgentAssistantPage.vue'
+import 'element-plus/es/components/button/style/css'
 
 export { AgentAssistant }
 export const AiAgentView = AgentAssistantPage

@@ -5,6 +5,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { ElDialog } from 'element-plus'
 import type { QuickLink, QuickLinkCreateRequest } from '../types'
 import { useQuickLinksStore } from '../store'
+import { ElButton } from 'element-plus'
 
 const props = defineProps<{
   visible: boolean
@@ -204,9 +205,9 @@ onUnmounted(() => {
           </span>
           <h2 class="modal-title">{{ modalTitle }}</h2>
         </div>
-        <button class="close-btn" aria-label="关闭" @click="handleClose">
+        <el-button text circle class="close-btn" aria-label="关闭" @click="handleClose">
           ×
-        </button>
+        </el-button>
       </div>
     </template>
 
@@ -272,15 +273,12 @@ onUnmounted(() => {
                       {{ cat.icon ? cat.icon + ' ' : '' }}{{ cat.name }}
                     </option>
                   </select>
-                  <button
-                    type="button"
-                    class="add-cat-btn"
+                  <el-button text size="small" class="add-cat-btn"
                     title="新增分类"
                     aria-label="新增分类"
-                    @click="openAddCategory"
-                  >
+                    @click="openAddCategory">
                     +
-                  </button>
+                  </el-button>
                 </div>
                 <div v-if="showAddCategory" class="add-cat-inline">
                   <input
@@ -292,21 +290,15 @@ onUnmounted(() => {
                     @keyup.enter="confirmAddCategory"
                     @keyup.esc="cancelAddCategory"
                   />
-                  <button
-                    type="button"
-                    class="add-cat-confirm"
+                  <el-button type="primary" size="small" class="add-cat-confirm"
                     :disabled="isAddingCategory"
-                    @click="confirmAddCategory"
-                  >
+                    @click="confirmAddCategory">
                     ✓
-                  </button>
-                  <button
-                    type="button"
-                    class="add-cat-cancel"
-                    @click="cancelAddCategory"
-                  >
+                  </el-button>
+                  <el-button size="small" class="add-cat-cancel"
+                    @click="cancelAddCategory">
                     ✕
-                  </button>
+                  </el-button>
                 </div>
                 <p v-if="addCategoryError" class="error-message">{{ addCategoryError }}</p>
                 <p v-if="errors.categoryId" class="error-message">{{ errors.categoryId }}</p>
@@ -327,18 +319,15 @@ onUnmounted(() => {
           </form>
 
           <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" @click="handleClose">
+            <el-button class="btn btn-secondary" @click="handleClose">
               取消
-            </button>
-            <button
-              type="button"
-              class="btn btn-primary"
+            </el-button>
+            <el-button type="primary" class="btn btn-primary"
               :disabled="isSaving"
-              @click="handleSave"
-            >
+              @click="handleSave">
               <span v-if="isSaving" class="btn-loading" />
               {{ isSaving ? '保存中...' : '保存' }}
-            </button>
+            </el-button>
           </div>
   </el-dialog>
 </template>

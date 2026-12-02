@@ -87,9 +87,15 @@ function handleClose(): void {
   <div class="execution-detail">
     <div class="detail-header">
       <h3>执行详情</h3>
-      <button class="close-btn" aria-label="关闭" @click="handleClose">
+      <el-button
+        text
+        circle
+        class="close-btn"
+        aria-label="关闭"
+        @click="handleClose"
+      >
         ✕
-      </button>
+      </el-button>
     </div>
 
     <div class="detail-body">

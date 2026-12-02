@@ -50,8 +50,8 @@
       <p v-if="error" class="pdlg__err">{{ error }}</p>
 
       <div class="pdlg__foot">
-        <button class="pdlg__btn" @click="$emit('close')">取消</button>
-        <button class="pdlg__btn pdlg__btn--primary" :disabled="saving || !canSave" @click="save">{{ saving ? '保存中…' : '保存' }}</button>
+        <el-button class="pdlg__btn" @click="$emit('close')">取消</el-button>
+        <el-button type="primary" class="pdlg__btn pdlg__btn--primary" :disabled="saving || !canSave" @click="save">{{ saving ? '保存中…' : '保存' }}</el-button>
       </div>
     </div>
   </div>

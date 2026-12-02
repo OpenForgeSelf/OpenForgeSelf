@@ -16,6 +16,7 @@ import { api, type Asset, type FontFace, type Screen } from '../api'
 import { ApiError } from '../http'
 import { currentProject, unauthorized } from '../state'
 import PanelState from '../components/PanelState.vue'
+import { ElButton } from 'element-plus'
 
 const assets = ref<Asset[]>([])
 const fonts = ref<FontFace[]>([])
@@ -174,7 +175,7 @@ const counts = computed(() => `资产 ${assets.value.length} · 字体 ${fonts.v
         <h2 class="ds-h2">品牌资产</h2>
         <span class="ds-micro">{{ counts }} · 数据来自后端库（generate 会落种子，这里可改可加）</span>
       </div>
-      <button class="ds-btn ds-btn--ghost" type="button" :disabled="loading || !currentProject" @click="load">重新读取</button>
+      <el-button text class="ds-btn ds-btn--ghost"  :disabled="loading || !currentProject" @click="load">重新读取</el-button>
     </header>
 
     <PanelState v-if="unauthorized" state="unauthorized" />
@@ -216,7 +217,7 @@ const counts = computed(() => `资产 ${assets.value.length} · 字体 ${fonts.v
             <textarea v-model="assetForm.svgBody" class="ds-input ba__area" rows="2" placeholder='<circle cx="12" cy="12" r="9" fill="currentColor"/>' />
           </label>
           <p v-if="assetErr" class="ba__err" role="alert">{{ assetErr }}</p>
-          <button class="ds-btn" type="button" :disabled="assetBusy || !currentProject" @click="submitAsset">{{ assetBusy ? '写入中…' : '保存资产' }}</button>
+          <el-button class="ds-btn"  :disabled="assetBusy || !currentProject" @click="submitAsset">{{ assetBusy ? '写入中…' : '保存资产' }}</el-button>
         </div>
       </div>
 
@@ -252,7 +253,7 @@ const counts = computed(() => `资产 ${assets.value.length} · 字体 ${fonts.v
             <input v-model="fontForm.license" class="ds-input" />
           </label>
           <p v-if="fontErr" class="ba__err" role="alert">{{ fontErr }}</p>
-          <button class="ds-btn" type="button" :disabled="fontBusy || !currentProject" @click="submitFont">{{ fontBusy ? '写入中…' : '登记字体' }}</button>
+          <el-button class="ds-btn"  :disabled="fontBusy || !currentProject" @click="submitFont">{{ fontBusy ? '写入中…' : '登记字体' }}</el-button>
         </div>
       </div>
 
@@ -276,7 +277,7 @@ const counts = computed(() => `资产 ${assets.value.length} · 字体 ${fonts.v
           <label class="ba__field"><span class="ds-micro">route *</span><input v-model="screenForm.route" class="ds-input" placeholder="/overview" /></label>
           <label class="ba__field"><span class="ds-micro">iconCode</span><input v-model="screenForm.iconCode" class="ds-input" /></label>
           <p v-if="screenErr" class="ba__err" role="alert">{{ screenErr }}</p>
-          <button class="ds-btn" type="button" :disabled="screenBusy || !currentProject" @click="submitScreen">{{ screenBusy ? '写入中…' : '登记页面' }}</button>
+          <el-button class="ds-btn"  :disabled="screenBusy || !currentProject" @click="submitScreen">{{ screenBusy ? '写入中…' : '登记页面' }}</el-button>
         </div>
       </div>
     </template>

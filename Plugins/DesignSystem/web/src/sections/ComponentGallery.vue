@@ -14,6 +14,7 @@ import { ApiError } from '../http'
 import { currentProject, effective, loadEffective, meta, unauthorized } from '../state'
 import { axisValues, cssVarName, variantJsonOf } from '../design/derive'
 import PanelState from '../components/PanelState.vue'
+import { ElButton } from 'element-plus'
 
 const components = ref<Component[]>([])
 const variantsByCode = ref<Record<string, Variant[]>>({})
@@ -351,7 +352,7 @@ onMounted(() => void load())
         <h2 class="ds-h2">组件库</h2>
         <span class="ds-micro">{{ components.length }} 个组件 · 数据来自后端库</span>
       </div>
-      <button class="cg__refresh" type="button" @click="load">刷新</button>
+      <el-button text size="small" class="cg__refresh"  @click="load">刷新</el-button>
     </header>
 
     <p v-if="err" class="cg__err" role="alert">{{ err }}</p>
@@ -439,7 +440,7 @@ onMounted(() => void load())
         <label class="cg__field cg__field--wide"><span class="ds-micro">description</span><input v-model="compForm.description" class="cg__input-el" /></label>
         <p v-if="compErr" class="cg__err" role="alert">{{ compErr }}</p>
         <p v-if="compHint" class="cg__hint">{{ compHint }}</p>
-        <button class="cg__submit" :disabled="compSaving || !currentProject" @click="saveComponent">{{ compSaving ? '写入中…' : '保存组件' }}</button>
+        <el-button type="primary" class="cg__submit" :disabled="compSaving || !currentProject" @click="saveComponent">{{ compSaving ? '写入中…' : '保存组件' }}</el-button>
       </div>
 
       <div class="cg__form ds-surface">
@@ -494,13 +495,13 @@ onMounted(() => void load())
                    placeholder='{"size":"md","role":"primary"}' />
             <input v-else :value="variantPayload" class="cg__input-el cg__mono-el" aria-label="拼好的 variantJson" readonly />
           </label>
-          <button type="button" class="ds-link cg__toggle" aria-label="切换 variantJson 输入方式" @click="jsonMode = !jsonMode">
+          <el-button text class="ds-link cg__toggle" aria-label="切换 variantJson 输入方式" @click="jsonMode = !jsonMode">
             {{ jsonMode ? '回到按轴选' : '多轴？直接写 JSON' }}
-          </button>
+          </el-button>
         </div>
         <p v-if="varErr" class="cg__err" role="alert">{{ varErr }}</p>
         <p v-if="varHint" class="cg__hint">{{ varHint }}</p>
-        <button class="cg__submit" :disabled="varSaving || !currentProject" @click="saveVariant">{{ varSaving ? '写入中…' : '保存变体' }}</button>
+        <el-button type="primary" class="cg__submit" :disabled="varSaving || !currentProject" @click="saveVariant">{{ varSaving ? '写入中…' : '保存变体' }}</el-button>
       </div>
     </div>
   </section>

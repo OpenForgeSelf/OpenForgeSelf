@@ -131,10 +131,10 @@ function resetDefaults(): void {
       style="display: none"
       @change="onUploadChange"
     />
-    <button class="upload-btn" @click="fileInput?.click()">
+    <el-button size="small" class="upload-btn" @click="fileInput?.click()">
       <el-icon :size="13"><UploadFilled /></el-icon>
       上传本地图片
-    </button>
+    </el-button>
 
     <!-- 自定义 URL -->
     <div class="row-label">自定义 URL</div>
@@ -146,14 +146,18 @@ function resetDefaults(): void {
         placeholder="输入图片 URL，如 /backgrounds/xxx.jpg 或 https://…"
         @keyup.enter="applyUrl"
       />
-      <button class="url-apply" :disabled="isLoadingUrl" @click="applyUrl">
+      <el-button size="small" class="url-apply" :disabled="isLoadingUrl" @click="applyUrl">
         {{ isLoadingUrl ? '加载中…' : '应用' }}
-      </button>
-      <button
+      </el-button>
+      <el-button
         v-if="appearanceStore.backgroundImage"
+        text
+        size="small"
         class="url-clear"
         @click="clearImage"
-      >清除</button>
+      >
+        清除
+      </el-button>
     </div>
 
     <!-- 遮罩浓度 -->
@@ -171,7 +175,7 @@ function resetDefaults(): void {
       <span class="slider-val">{{ appearanceStore.overlayOpacity }}%</span>
     </div>
 
-    <button class="reset-btn" @click="resetDefaults">恢复默认</button>
+    <el-button size="small" class="reset-btn" @click="resetDefaults">恢复默认</el-button>
   </div>
 </template>
 

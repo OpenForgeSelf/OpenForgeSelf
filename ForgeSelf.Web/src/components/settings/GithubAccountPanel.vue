@@ -96,12 +96,24 @@ async function onAutoAttachChange(enabled: boolean): Promise<void> {
         <ElTag type="success" data-test="bound-tag">已绑定</ElTag>
         <span class="account-login" data-test="account-login">{{ status.accountLogin }}</span>
         <span v-if="status.scopes" class="account-scopes" data-test="account-scopes">授权范围：{{ status.scopes }}</span>
-        <ElButton size="small" type="danger" plain data-test="unbind-button" @click="onUnbind">解绑</ElButton>
+        <ElButton
+          size="small"
+          type="danger"
+          plain
+          data-test="unbind-button"
+          @click="onUnbind"
+        >
+          解绑
+        </ElButton>
       </div>
       <div class="attach-row" data-test="auto-attach-row">
         <span>插件 GitHub 拉取自动附凭据</span>
-        <ElSwitch :model-value="status.autoAttachToken" :loading="toggling" data-test="auto-attach-switch"
-          @change="onAutoAttachChange" />
+        <ElSwitch
+          :model-value="status.autoAttachToken"
+          :loading="toggling"
+          data-test="auto-attach-switch"
+          @change="onAutoAttachChange"
+        />
       </div>
     </template>
   </div>

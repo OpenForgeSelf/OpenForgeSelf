@@ -96,9 +96,9 @@ function getSourceBadgeClass(source: string): string {
           <td class="col-messages">{{ record.messageCount }}</td>
           <td class="col-time">{{ formatDate(record.updatedTime) }}</td>
           <td class="col-action">
-            <button class="detail-btn" type="button" @click="emit('view-detail', record.id)">
+            <el-button size="small" class="detail-btn" @click="emit('view-detail', record.id)">
               查看详情
-            </button>
+            </el-button>
           </td>
         </tr>
         <tr v-if="records.length === 0 && !loading">
@@ -112,22 +112,24 @@ function getSourceBadgeClass(source: string): string {
         共 {{ total }} 条记录，第 {{ page }} / {{ Math.ceil(total / pageSize) }} 页
       </span>
       <div class="pagination-controls">
-        <button
+        <el-button
+          size="small"
           class="page-btn"
-          type="button"
+          
           :disabled="page <= 1"
           @click="emit('page-change', page - 1)"
         >
           上一页
-        </button>
-        <button
+        </el-button>
+        <el-button
+          size="small"
           class="page-btn"
-          type="button"
+          
           :disabled="page >= Math.ceil(total / pageSize)"
           @click="emit('page-change', page + 1)"
         >
           下一页
-        </button>
+        </el-button>
       </div>
     </div>
   </div>

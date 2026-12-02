@@ -27,7 +27,13 @@ function onBound(accountLogin: string): void {
 </script>
 
 <template>
-  <ElDialog v-model="visible" title="绑定 GitHub 账号" width="480px" destroy-on-close data-test="github-bind-dialog">
+  <ElDialog
+    v-model="visible"
+    title="绑定 GitHub 账号"
+    width="480px"
+    destroy-on-close
+    data-test="github-bind-dialog"
+  >
     <GithubBindPanel :key="pendingAccount || 'fresh'" @bound="onBound" />
   </ElDialog>
 </template>

@@ -184,7 +184,7 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
         </select>
         <input v-model="newTitle" class="tt-input tt-create-input" maxlength="200"
           placeholder="新任务标题（回车创建）" @keyup.enter="create">
-        <button type="button" class="tt-btn is-primary" :disabled="!newTitle.trim()" @click="create">新建</button>
+        <el-button type="primary" class="tt-btn is-primary" :disabled="!newTitle.trim()" @click="create">新建</el-button>
       </div>
     </header>
 
@@ -215,8 +215,8 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
         <label class="tt-gap-filter"><input v-model="s.missingFilter" type="checkbox"> 只看待补齐</label>
         <input v-model="s.keyword" class="tt-input tt-search" placeholder="搜索标题/备注/目标">
         <div class="tt-view-switch" role="group" aria-label="视图切换">
-          <button type="button" :class="{ 'is-on': s.view === 'list' }" @click="s.view = 'list'; void store.refreshViews()">列表</button>
-          <button type="button" :class="{ 'is-on': s.view === 'board' }" @click="s.view = 'board'; void store.refreshViews()">看板</button>
+          <el-button text type="button" :class="{ 'is-on': s.view === 'list' }" @click="s.view = 'list'; void store.refreshViews()">列表</el-button>
+          <el-button text type="button" :class="{ 'is-on': s.view === 'board' }" @click="s.view = 'board'; void store.refreshViews()">看板</el-button>
         </div>
       </div>
     </section>
@@ -242,9 +242,9 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
       <span>共 <b>{{ s.total }}</b> 条</span>
       <span v-if="s.stageFilter">阶段「{{ STAGE_LABELS[s.stageFilter] }}」</span>
       <span v-if="filtered" class="tt-dim">（筛选中）</span>
-      <button type="button" class="tt-btn tt-btn-sm" :disabled="s.loading" @click="reload">
+      <el-button size="small" class="tt-btn tt-btn-sm" :disabled="s.loading" @click="reload">
         {{ s.loading ? '加载中…' : '刷新' }}
-      </button>
+      </el-button>
     </section>
 
     <main class="tt-body">
@@ -290,7 +290,7 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
             </div>
             <div v-if="task.missing?.length" class="tt-item-gap" data-test="list-soft-hint">
               下发前待补齐：{{ missingLabels(task.missing) }}
-              <button type="button" class="tt-gap-link" @click="openWorkUnit(task, $event)">去补齐</button>
+              <el-button text class="tt-gap-link" @click="openWorkUnit(task, $event)">去补齐</el-button>
             </div>
             <div v-if="task.objective" class="tt-item-obj" :title="task.objective">{{ task.objective }}</div>
             <div class="tt-item-actions" @click.stop>
@@ -302,9 +302,9 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
         </ul>
 
         <nav v-if="pageCount > 1" class="tt-pager" aria-label="分页">
-          <button type="button" class="tt-btn tt-btn-sm" :disabled="s.page <= 1" @click="page(s.page - 1)">上一页</button>
+          <el-button size="small" class="tt-btn tt-btn-sm" :disabled="s.page <= 1" @click="page(s.page - 1)">上一页</el-button>
           <span class="tt-dim">{{ s.page }} / {{ pageCount }}</span>
-          <button type="button" class="tt-btn tt-btn-sm" :disabled="s.page >= pageCount" @click="page(s.page + 1)">下一页</button>
+          <el-button size="small" class="tt-btn tt-btn-sm" :disabled="s.page >= pageCount" @click="page(s.page + 1)">下一页</el-button>
         </nav>
       </div>
 
@@ -322,10 +322,10 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
               下发前待补齐 · 去补齐
             </span>
           </button>
-          <button v-if="(s.boardBuckets[stage]?.items.length ?? 0) < (s.boardBuckets[stage]?.total ?? 0)"
+          <el-button size="small" v-if="(s.boardBuckets[stage]?.items.length ?? 0) < (s.boardBuckets[stage]?.total ?? 0)"
             class="tt-btn tt-btn-sm" :disabled="s.boardBuckets[stage]?.loading" @click="store.loadBoardStage(stage)">
             {{ s.boardBuckets[stage]?.loading ? '加载中…' : '加载更多' }}
-          </button>
+          </el-button>
         </section>
       </div>
 

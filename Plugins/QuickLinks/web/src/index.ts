@@ -12,6 +12,7 @@
 import { createApp, h } from 'vue'
 import { createPinia } from 'pinia'
 import QuickLinksView from './QuickLinksView.vue'
+import 'element-plus/es/components/button/style/css'
 
 export { QuickLinksView }
 export default QuickLinksView

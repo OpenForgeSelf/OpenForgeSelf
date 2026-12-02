@@ -8,25 +8,27 @@ const store = useDevToolsStore()
   <div class="data-converter">
     <div class="toolbar">
       <div class="converter-switch">
-        <button
+        <el-button
+          size="small"
           class="switch-btn"
           :class="{ active: store.converterDirection === 'json-to-yaml' }"
           @click="store.setConverterDirection('json-to-yaml')"
         >
           JSON → YAML
-        </button>
-        <button
+        </el-button>
+        <el-button
+          size="small"
           class="switch-btn"
           :class="{ active: store.converterDirection === 'yaml-to-json' }"
           @click="store.setConverterDirection('yaml-to-json')"
         >
           YAML → JSON
-        </button>
+        </el-button>
       </div>
-      <button class="tool-btn primary" :disabled="store.isProcessing" @click="store.convertJsonToYaml()">
+      <el-button type="primary" class="tool-btn primary" :disabled="store.isProcessing" @click="store.convertJsonToYaml()">
         <i class="fa-solid fa-right-left" />
         转换
-      </button>
+      </el-button>
     </div>
 
     <div class="editors">
@@ -35,7 +37,7 @@ const store = useDevToolsStore()
           <span class="editor-title">
             {{ store.converterDirection === 'json-to-yaml' ? 'JSON' : 'YAML' }}
           </span>
-          <button class="clear-btn" @click="store.clearInput()">清空</button>
+          <el-button size="small" class="clear-btn" @click="store.clearInput()">清空</el-button>
         </div>
         <textarea
           v-model="store.inputText"
@@ -50,9 +52,9 @@ const store = useDevToolsStore()
           <span class="editor-title">
             {{ store.converterDirection === 'json-to-yaml' ? 'YAML' : 'JSON' }}
           </span>
-          <button class="swap-btn" title="交换" @click="store.swapInputOutput()">
+          <el-button size="small" class="swap-btn" title="交换" @click="store.swapInputOutput()">
             <i class="fa-solid fa-right-left" />
-          </button>
+          </el-button>
         </div>
         <textarea
           v-model="store.outputText"

@@ -9,6 +9,7 @@
  */
 import { createApp, h } from 'vue'
 import CostScopeView from './CostScopeView.vue'
+import 'element-plus/es/components/button/style/css'
 
 export { CostScopeView }
 export default CostScopeView

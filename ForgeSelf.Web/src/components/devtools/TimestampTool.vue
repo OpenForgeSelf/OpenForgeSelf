@@ -139,20 +139,22 @@ onUnmounted(() => {
           <span class="unit-label">{{ timeUnit === 'seconds' ? '秒' : '毫秒' }}</span>
         </div>
         <div class="unit-toggle">
-          <button
+          <el-button
+            size="small"
             class="unit-btn"
             :class="{ active: timeUnit === 'seconds' }"
             @click="timeUnit = 'seconds'"
           >
             秒
-          </button>
-          <button
+          </el-button>
+          <el-button
+            size="small"
             class="unit-btn"
             :class="{ active: timeUnit === 'milliseconds' }"
             @click="timeUnit = 'milliseconds'"
           >
             毫秒
-          </button>
+          </el-button>
         </div>
         <div class="current-datetime">
           <i class="fa-regular fa-calendar-days" />
@@ -162,30 +164,33 @@ onUnmounted(() => {
     </div>
 
     <div class="tool-tabs">
-      <button
+      <el-button
+        text
         class="tool-tab"
         :class="{ active: activeTab === 'to-datetime' }"
         @click="activeTab = 'to-datetime'"
       >
         <i class="fa-solid fa-arrow-right" />
         时间戳转日期
-      </button>
-      <button
+      </el-button>
+      <el-button
+        text
         class="tool-tab"
         :class="{ active: activeTab === 'from-datetime' }"
         @click="activeTab = 'from-datetime'"
       >
         <i class="fa-solid fa-arrow-left" />
         日期转时间戳
-      </button>
-      <button
+      </el-button>
+      <el-button
+        text
         class="tool-tab"
         :class="{ active: activeTab === 'convert' }"
         @click="activeTab = 'convert'"
       >
         <i class="fa-solid fa-earth-asia" />
         时区转换
-      </button>
+      </el-button>
     </div>
 
     <div v-if="activeTab === 'to-datetime'" class="converter-section">
@@ -202,10 +207,16 @@ onUnmounted(() => {
             placeholder="输入时间戳..."
             @input="convertTimestampToDateTime"
           />
-          <button class="quick-btn" title="使用当前时间" @click="useCurrentTimestamp">
+          <el-button
+            text
+            size="small"
+            class="quick-btn"
+            title="使用当前时间"
+            @click="useCurrentTimestamp"
+          >
             <i class="fa-solid fa-play" />
             当前
-          </button>
+          </el-button>
         </div>
       </div>
 
@@ -222,9 +233,9 @@ onUnmounted(() => {
           >
             <span class="format-label">{{ format[0] }}</span>
             <code class="format-value">{{ format[1] }}</code>
-            <button class="copy-inline-btn" @click="copyToClipboard(format[1])">
+            <el-button text size="small" class="copy-inline-btn" @click="copyToClipboard(format[1])">
               <i class="fa-regular fa-copy" />
-            </button>
+            </el-button>
           </div>
         </div>
 
@@ -284,18 +295,18 @@ onUnmounted(() => {
             <span class="result-label">秒级时间戳</span>
             <div class="result-value-row">
               <code class="result-value">{{ dateTimeResult.timestampSeconds.toLocaleString() }}</code>
-              <button class="copy-inline-btn" @click="copyToClipboard(dateTimeResult.timestampSeconds.toString())">
+              <el-button text size="small" class="copy-inline-btn" @click="copyToClipboard(dateTimeResult.timestampSeconds.toString())">
                 <i class="fa-regular fa-copy" />
-              </button>
+              </el-button>
             </div>
           </div>
           <div class="result-item">
             <span class="result-label">毫秒级时间戳</span>
             <div class="result-value-row">
               <code class="result-value">{{ dateTimeResult.timestampMilliseconds.toLocaleString() }}</code>
-              <button class="copy-inline-btn" @click="copyToClipboard(dateTimeResult.timestampMilliseconds.toString())">
+              <el-button text size="small" class="copy-inline-btn" @click="copyToClipboard(dateTimeResult.timestampMilliseconds.toString())">
                 <i class="fa-regular fa-copy" />
-              </button>
+              </el-button>
             </div>
           </div>
         </div>
@@ -329,9 +340,9 @@ onUnmounted(() => {
           </div>
 
           <div class="swap-btn-wrapper">
-            <button class="swap-btn" @click="convertTimezone()">
+            <el-button size="small" class="swap-btn" @click="convertTimezone()">
               <i class="fa-solid fa-arrow-down-up-across-line" />
-            </button>
+            </el-button>
           </div>
 
           <div class="select-row">
@@ -363,9 +374,9 @@ onUnmounted(() => {
             <code class="tz-datetime">{{ convertResult.toDateTime }}</code>
             <div class="tz-timestamp">
               时间戳: {{ convertResult.toTimestamp.toLocaleString() }}
-              <button class="copy-inline-btn" @click="copyToClipboard(convertResult.toTimestamp.toString())">
+              <el-button text size="small" class="copy-inline-btn" @click="copyToClipboard(convertResult.toTimestamp.toString())">
                 <i class="fa-regular fa-copy" />
-              </button>
+              </el-button>
             </div>
           </div>
         </div>

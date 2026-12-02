@@ -6,12 +6,12 @@
         <span class="run__count">{{ runs.length }}</span>
       </h2>
       <div class="run__ops">
-        <button class="run__btn" :disabled="checking" @click="check">
+        <el-button class="run__btn" :disabled="checking" @click="check">
           {{ checking ? '检查中…' : '检查' }}
-        </button>
-        <button v-if="showRunAll" class="run__btn" :class="{ 'run__btn--primary': emphasizeRunAll }" :disabled="!hasLaunchable" @click="runAll">
+        </el-button>
+        <el-button v-if="showRunAll" class="run__btn" :class="{ 'run__btn--primary': emphasizeRunAll }" :disabled="!hasLaunchable" @click="runAll">
           启动全部
-        </button>
+        </el-button>
       </div>
     </header>
 
@@ -50,32 +50,26 @@
           </div>
 
           <div class="run__acts">
-            <button
-              v-if="r.origin === 'Launched' && r.commandId && !r.ended"
-              type="button"
+            <el-button text v-if="r.origin === 'Launched' && r.commandId && !r.ended"
+              
               class="run__btn run__btn--log"
               :class="{ 'run__btn--log-on': isLogOpen(r) }"
-              @click="toggleLog(r)"
-            >
+              @click="toggleLog(r)">
               {{ isLogOpen(r) ? '收起日志' : '输出日志' }}
-            </button>
+            </el-button>
             <a v-if="hasUrl(r)" class="run__icon" :href="commandUrl(r)" target="_blank" rel="noopener" title="打开访问地址">↗</a>
-            <button
-              v-if="r.origin === 'Launched' && !r.ended"
+            <el-button type="danger" v-if="r.origin === 'Launched' && !r.ended"
               class="run__btn run__btn--stop"
               :disabled="busyPid === r.pid"
-              @click="stopLaunched(r)"
-            >
+              @click="stopLaunched(r)">
               停止
-            </button>
-            <button
-              v-else-if="!r.ended"
+            </el-button>
+            <el-button type="danger" v-else-if="!r.ended"
               class="run__btn run__btn--stop"
               :disabled="busyPid === r.pid"
-              @click="stopExternal(r)"
-            >
+              @click="stopExternal(r)">
               停止
-            </button>
+            </el-button>
           </div>
         </div>
 

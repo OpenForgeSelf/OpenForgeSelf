@@ -8,6 +8,7 @@ import FileToolsView from './views/FileToolsView.vue'
  * Tailwind 由本插件自备（宿主只编译宿主自己的工具类）。
  */
 import './styles/tailwind.css'
+import 'element-plus/es/components/button/style/css'
 
 export { FileToolsView }
 export default FileToolsView

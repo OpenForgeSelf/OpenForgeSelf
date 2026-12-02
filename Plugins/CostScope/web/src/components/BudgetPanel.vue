@@ -100,8 +100,8 @@ onMounted(load)
         <option value="all">全部</option>
       </select>
       <input v-model.number="draft.alertThreshold" type="number" min="0.01" max="1" step="0.05" placeholder="预警比例" required />
-      <button type="submit">{{ editing ? '更新' : '新增' }}</button>
-      <button v-if="editing" type="button" @click="editing = null">取消</button>
+      <el-button type="primary" native-type="submit">{{ editing ? '更新' : '新增' }}</el-button>
+      <el-button v-if="editing" text @click="editing = null">取消</el-button>
     </form>
 
     <table>
@@ -123,10 +123,10 @@ onMounted(load)
             <template v-else>—</template>
           </td>
           <td>
-            <button type="button" @click="editing = b.name; draft = {
+            <el-button text size="small" @click="editing = b.name; draft = {
               name: b.name, scope: b.scope, target: b.target,
-              limitAmount: b.limitAmount, period: b.period, alertThreshold: b.alertThreshold }">编辑</button>
-            <button type="button" @click="remove(b.name)">删除</button>
+              limitAmount: b.limitAmount, period: b.period, alertThreshold: b.alertThreshold }">编辑</el-button>
+            <el-button type="danger" text size="small" @click="remove(b.name)">删除</el-button>
           </td>
         </tr>
         <tr v-if="!rows.length"><td colspan="8">尚无预算规则</td></tr>

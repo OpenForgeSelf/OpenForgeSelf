@@ -9,6 +9,7 @@ import { computed, ref, watch } from 'vue'
 import { ic } from '../icons'
 import { currentProject, go } from '../workbenchStore'
 import { getGitStatus, type GitStatusData, type GitTreeNode } from '../../gitApi'
+import { ElButton } from 'element-plus'
 
 const p = computed(() => currentProject())
 const loading = ref(false)
@@ -101,9 +102,9 @@ const truncNote = computed(() =>
       <h2>Git</h2>
     </div>
     <div class="proj-tools">
-      <button class="btn-icon" aria-label="刷新" :disabled="loading" @click="refresh()">
+      <el-button text class="btn-icon" aria-label="刷新" :disabled="loading" @click="refresh()">
         <span v-html="ic('refresh', loading ? 'spin' : '')"></span>
-      </button>
+      </el-button>
       <a class="link-btn" href="#/dashboard" @click.prevent="go('/dashboard')">
         返回概览 <span v-html="ic('external', 'sm')"></span>
       </a>

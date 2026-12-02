@@ -126,30 +126,33 @@ function useGeneratedToken(): void {
   <div class="jwt-tool">
     <div class="tool-sections">
       <div class="section-tabs">
-        <button
+        <el-button
+          text
           class="section-tab"
           :class="{ active: activeSection === 'decode' }"
           @click="activeSection = 'decode'"
         >
           <i class="fa-solid fa-eye" />
           解析
-        </button>
-        <button
+        </el-button>
+        <el-button
+          text
           class="section-tab"
           :class="{ active: activeSection === 'validate' }"
           @click="activeSection = 'validate'"
         >
           <i class="fa-solid fa-check" />
           验证签名
-        </button>
-        <button
+        </el-button>
+        <el-button
+          text
           class="section-tab"
           :class="{ active: activeSection === 'generate' }"
           @click="activeSection = 'generate'"
         >
           <i class="fa-solid fa-plus" />
           生成
-        </button>
+        </el-button>
       </div>
 
       <div v-if="decodeError" class="error-message">
@@ -167,11 +170,11 @@ function useGeneratedToken(): void {
             rows="4"
           />
         </div>
-        <button class="primary-btn" :disabled="isDecoding" @click="handleDecode">
+        <el-button type="primary" class="primary-btn" :disabled="isDecoding" @click="handleDecode">
           <i v-if="isDecoding" class="fa-solid fa-spinner fa-spin" />
           <i v-else class="fa-solid fa-magnifying-glass" />
           {{ isDecoding ? '解析中...' : '解析JWT' }}
-        </button>
+        </el-button>
 
         <div v-if="decodeResult && decodeResult.success" class="decode-result">
           <div class="result-section">
@@ -271,11 +274,11 @@ function useGeneratedToken(): void {
             <option v-for="algo in jwtAlgorithms" :key="algo" :value="algo">{{ algo }}</option>
           </select>
         </div>
-        <button class="primary-btn" :disabled="isValidating" @click="handleValidate">
+        <el-button type="primary" class="primary-btn" :disabled="isValidating" @click="handleValidate">
           <i v-if="isValidating" class="fa-solid fa-spinner fa-spin" />
           <i v-else class="fa-solid fa-shield-halved" />
           {{ isValidating ? '验证中...' : '验证签名' }}
-        </button>
+        </el-button>
 
         <div
           v-if="validateResult"
@@ -338,22 +341,22 @@ function useGeneratedToken(): void {
             min="0"
           />
         </div>
-        <button class="primary-btn" :disabled="isGenerating" @click="handleGenerate">
+        <el-button type="primary" class="primary-btn" :disabled="isGenerating" @click="handleGenerate">
           <i v-if="isGenerating" class="fa-solid fa-spinner fa-spin" />
           <i v-else class="fa-solid fa-wand-magic-sparkles" />
           {{ isGenerating ? '生成中...' : '生成JWT' }}
-        </button>
+        </el-button>
 
         <div v-if="generateResult" class="generate-result">
           <div class="result-header">
             <span class="result-title">生成的Token</span>
             <div class="result-actions">
-              <button class="icon-btn" title="复制" @click="copyToClipboard(generateResult.token)">
+              <el-button text class="icon-btn" title="复制" @click="copyToClipboard(generateResult.token)">
                 <i class="fa-solid fa-copy" />
-              </button>
-              <button class="icon-btn" title="用于解析" @click="useGeneratedToken">
+              </el-button>
+              <el-button text class="icon-btn" title="用于解析" @click="useGeneratedToken">
                 <i class="fa-solid fa-arrow-right" />
-              </button>
+              </el-button>
             </div>
           </div>
           <pre class="token-display">{{ generateResult.token }}</pre>

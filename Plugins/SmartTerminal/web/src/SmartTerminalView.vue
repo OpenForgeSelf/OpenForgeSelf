@@ -1340,13 +1340,13 @@ function approvalTitle(ap: Approval) {
             {{ active?.permissionMode || 'AskWrite' }}
           </button>
           <div v-if="permMenu" class="glass-strong perm-menu">
-            <button class="btn" type="button" @click="setMode('Auto')">Auto</button>
-            <button class="btn" type="button" @click="setMode('AskWrite')">AskWrite（默认）</button>
-            <button class="btn" type="button" @click="setMode('AskHighRisk')">AskHighRisk</button>
+            <el-button class="btn"  @click="setMode('Auto')">Auto</el-button>
+            <el-button class="btn"  @click="setMode('AskWrite')">AskWrite（默认）</el-button>
+            <el-button class="btn"  @click="setMode('AskHighRisk')">AskHighRisk</el-button>
           </div>
-          <button class="btn" type="button" data-testid="st-command-palette-btn" @click="openPalette">命令面板</button>
-          <button class="btn" type="button" data-testid="st-toggle-rail" @click="railOpen = !railOpen">助手</button>
-          <button class="btn primary" type="button" data-testid="st-new-session" @click="openNew('local')">新建会话</button>
+          <el-button class="btn"  data-testid="st-command-palette-btn" @click="openPalette">命令面板</el-button>
+          <el-button class="btn"  data-testid="st-toggle-rail" @click="railOpen = !railOpen">助手</el-button>
+          <el-button type="primary" class="btn primary"  data-testid="st-new-session" @click="openNew('local')">新建会话</el-button>
         </div>
       </div>
 
@@ -1354,9 +1354,9 @@ function approvalTitle(ap: Approval) {
         <aside v-if="pageState === 'ready' || pageState === 'empty'" class="glass side">
           <input data-testid="st-profile-search" placeholder="搜索配置、主机或标签" v-model="profileQuery" />
           <div class="types">
-            <button type="button" :class="{ on: profileFilter === 'all' }" data-testid="st-filter-all" @click="profileFilter = 'all'">全部</button>
-            <button type="button" :class="{ on: profileFilter === 'local' }" data-testid="st-filter-local" @click="profileFilter = 'local'">本机</button>
-            <button type="button" :class="{ on: profileFilter === 'ssh' }" data-testid="st-filter-ssh" @click="profileFilter = 'ssh'">SSH</button>
+            <el-button text :class="{ on: profileFilter === 'all' }" data-testid="st-filter-all" @click="profileFilter = 'all'">全部</el-button>
+            <el-button text :class="{ on: profileFilter === 'local' }" data-testid="st-filter-local" @click="profileFilter = 'local'">本机</el-button>
+            <el-button text :class="{ on: profileFilter === 'ssh' }" data-testid="st-filter-ssh" @click="profileFilter = 'ssh'">SSH</el-button>
           </div>
           <div class="list" data-testid="st-profile-list">
             <button
@@ -1387,17 +1387,17 @@ function approvalTitle(ap: Approval) {
           <div v-else-if="pageState === 'error'" class="empty" data-testid="st-state-error">
             <div class="q">会话列表加载失败</div>
             <div class="err mono">{{ errorSummary }}</div>
-            <button class="btn" type="button" @click="loadLive(true)">重试</button>
+            <el-button class="btn"  @click="loadLive(true)">重试</el-button>
           </div>
           <div v-else-if="pageState === 'unauthorized'" class="empty" data-testid="st-state-401">
             <div class="q">登录已过期，暂时无法打开终端会话</div>
             <div class="err mono">{{ errorSummary }}</div>
-            <button class="btn primary" type="button" data-testid="st-relogin" @click="relogin">重新登录</button>
+            <el-button type="primary" class="btn primary"  data-testid="st-relogin" @click="relogin">重新登录</el-button>
           </div>
           <div v-else-if="pageState === 'empty'" class="empty" data-testid="st-state-empty">
             <div class="q">炉火已起，还没有打开任何会话</div>
             <div class="muted">从左侧选择本机壳或 SSH 配置，也可以新建一个会话。SSH 请优先使用密钥，由宿主凭据库保管。</div>
-            <button class="btn primary" type="button" @click="openNew('local')">新建会话</button>
+            <el-button type="primary" class="btn primary"  @click="openNew('local')">新建会话</el-button>
           </div>
 
           <template v-else-if="active">
@@ -1420,7 +1420,7 @@ function approvalTitle(ap: Approval) {
             </div>
             <div class="banner bad" :class="{ show: active.status !== 'connected' }" data-testid="st-disconnected-banner">
               <span>会话已断开，输出仍保留。重新连接不会恢复密码。</span>
-              <button class="btn" type="button" data-testid="st-reconnect" @click="requestReconnect(active)">重新连接</button>
+              <el-button class="btn"  data-testid="st-reconnect" @click="requestReconnect(active)">重新连接</el-button>
             </div>
             <div class="panes" data-testid="st-panes">
               <div class="pane" data-testid="st-pane-main">
@@ -1474,9 +1474,9 @@ function approvalTitle(ap: Approval) {
 
         <aside v-if="showRail" class="glass rail" data-testid="st-side-panel">
           <div class="rail-tabs">
-            <button type="button" :class="{ on: railTab === 'ai' }" data-testid="st-rail-ai" @click="railTab = 'ai'">对话</button>
-            <button type="button" :class="{ on: railTab === 'snippets' }" data-testid="st-rail-snippets" @click="railTab = 'snippets'">片段</button>
-            <button type="button" :class="{ on: railTab === 'history' }" data-testid="st-rail-history" @click="railTab = 'history'">历史</button>
+            <el-button text :class="{ on: railTab === 'ai' }" data-testid="st-rail-ai" @click="railTab = 'ai'">对话</el-button>
+            <el-button text :class="{ on: railTab === 'snippets' }" data-testid="st-rail-snippets" @click="railTab = 'snippets'">片段</el-button>
+            <el-button text :class="{ on: railTab === 'history' }" data-testid="st-rail-history" @click="railTab = 'history'">历史</el-button>
           </div>
           <div v-if="railTab === 'ai'" class="chat" data-testid="st-rail-body">
             <div class="chat-context" data-testid="st-chat-context">
@@ -1497,8 +1497,8 @@ function approvalTitle(ap: Approval) {
                 <template v-if="m.role === 'assistant' && m.suggestedCommand">
                   <div class="ai-cmd" data-testid="st-ai-suggestion">{{ m.suggestedCommand }}</div>
                   <div class="row">
-                    <button class="btn" type="button" data-testid="st-ai-insert" @click="insertCmd(m.suggestedCommand)">插入到终端</button>
-                    <button class="btn primary" type="button" data-testid="st-ai-run" @click="askRun(m.suggestedCommand)">批准后执行</button>
+                    <el-button class="btn"  data-testid="st-ai-insert" @click="insertCmd(m.suggestedCommand)">插入到终端</el-button>
+                    <el-button type="primary" class="btn primary"  data-testid="st-ai-run" @click="askRun(m.suggestedCommand)">批准后执行</el-button>
                   </div>
                 </template>
               </div>
@@ -1514,7 +1514,7 @@ function approvalTitle(ap: Approval) {
                 v-model="chatDraft"
                 @keydown="onChatKey"
               />
-              <button class="btn primary" type="button" data-testid="st-chat-send" :disabled="thinking" @click="sendChat">发送</button>
+              <el-button type="primary" class="btn primary"  data-testid="st-chat-send" :disabled="thinking" @click="sendChat">发送</el-button>
             </div>
           </div>
           <div v-else class="list" data-testid="st-rail-body">
@@ -1525,8 +1525,8 @@ function approvalTitle(ap: Approval) {
                   <div class="mono muted">{{ sn.command }}</div>
                 </div>
                 <div class="row">
-                  <button class="btn" type="button" @click="insertCmd(sn.command)">插入到终端</button>
-                  <button class="btn primary" type="button" @click="submitCommand(sn.command, 'snippet')">运行</button>
+                  <el-button class="btn"  @click="insertCmd(sn.command)">插入到终端</el-button>
+                  <el-button type="primary" class="btn primary"  @click="submitCommand(sn.command, 'snippet')">运行</el-button>
                 </div>
               </div>
             </template>
@@ -1554,8 +1554,8 @@ function approvalTitle(ap: Approval) {
     <div v-if="showNew" class="glass-strong modal show" role="dialog">
       <div class="sec-title">新建会话</div>
       <div class="types">
-        <button type="button" :class="{ on: newKind === 'local' }" @click="newKind = 'local'">本机壳</button>
-        <button type="button" :class="{ on: newKind === 'ssh' }" @click="newKind = 'ssh'">SSH</button>
+        <el-button text :class="{ on: newKind === 'local' }" @click="newKind = 'local'">本机壳</el-button>
+        <el-button text :class="{ on: newKind === 'ssh' }" @click="newKind = 'ssh'">SSH</el-button>
       </div>
       <template v-if="newKind === 'local'">
         <div class="field">
@@ -1610,8 +1610,8 @@ function approvalTitle(ap: Approval) {
       </div>
       <div v-if="newError" class="err-text">{{ newError }}</div>
       <div class="row" style="justify-content:flex-end;margin-top:12px">
-        <button class="btn" type="button" @click="showNew = false">取消</button>
-        <button class="btn primary" type="button" data-testid="st-new-session-submit" @click="submitNew">打开</button>
+        <el-button class="btn"  @click="showNew = false">取消</el-button>
+        <el-button type="primary" class="btn primary"  data-testid="st-new-session-submit" @click="submitNew">打开</el-button>
       </div>
     </div>
 
@@ -1626,8 +1626,8 @@ function approvalTitle(ap: Approval) {
       </div>
       <div v-if="passwordError" class="err-text">{{ passwordError }}</div>
       <div class="row" style="justify-content:flex-end;margin-top:12px">
-        <button class="btn" type="button" data-testid="st-ssh-cancel" @click="cancelPassword">取消</button>
-        <button class="btn primary" type="button" data-testid="st-ssh-connect" @click="confirmPassword">连接</button>
+        <el-button class="btn"  data-testid="st-ssh-cancel" @click="cancelPassword">取消</el-button>
+        <el-button type="primary" class="btn primary"  data-testid="st-ssh-connect" @click="confirmPassword">连接</el-button>
       </div>
     </div>
 
@@ -1636,8 +1636,8 @@ function approvalTitle(ap: Approval) {
       <pre class="mono" data-testid="st-approval-cmd">{{ visibleApproval.command }}</pre>
       <div class="key-hint">默认权限闸为 AskWrite。取消不执行，草稿可留在提示符。</div>
       <div class="row" style="justify-content:flex-end;margin-top:12px">
-        <button class="btn" type="button" data-testid="st-approval-cancel" @click="cancelApproval">取消</button>
-        <button class="btn primary" type="button" data-testid="st-approval-confirm" @click="confirmApproval">批准并运行</button>
+        <el-button class="btn"  data-testid="st-approval-cancel" @click="cancelApproval">取消</el-button>
+        <el-button type="primary" class="btn primary"  data-testid="st-approval-confirm" @click="confirmApproval">批准并运行</el-button>
       </div>
     </div>
 

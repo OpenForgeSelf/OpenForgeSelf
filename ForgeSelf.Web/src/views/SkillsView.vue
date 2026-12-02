@@ -197,7 +197,7 @@ function getSkillIcon(name: string): string {
               aria-label="搜索技能"
             />
           </div>
-          <button class="btn-create" @click="openCreateModal">
+          <el-button type="primary" class="btn-create" @click="openCreateModal">
             <svg
               width="14"
               height="14"
@@ -212,7 +212,7 @@ function getSkillIcon(name: string): string {
               <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
             <span>创建技能</span>
-          </button>
+          </el-button>
         </template>
       </PageHead>
 
@@ -230,7 +230,7 @@ function getSkillIcon(name: string): string {
         :sub="error"
       >
         <template #action>
-          <button class="btn-create" @click="loadSkills">重试</button>
+          <el-button type="primary" class="btn-create" @click="loadSkills">重试</el-button>
         </template>
       </EmptyState>
 
@@ -242,7 +242,7 @@ function getSkillIcon(name: string): string {
         :sub="searchKeyword ? '换个关键字试试' : '从第一件工具开始打造你的匣'"
       >
         <template v-if="!searchKeyword" #action>
-          <button class="btn-create" @click="openCreateModal">创建技能</button>
+          <el-button type="primary" class="btn-create" @click="openCreateModal">创建技能</el-button>
         </template>
       </EmptyState>
 
@@ -371,7 +371,7 @@ function getSkillIcon(name: string): string {
           <div class="skill-card__foot">
             <span class="skill-card__meta">{{ skill.category || '未分类' }} · {{ skill.usageCount }} 次</span>
             <div class="skill-card__actions">
-              <button class="skill-card__edit" @click="openEditModal(skill)">编辑</button>
+              <el-button text size="small" class="skill-card__edit" @click="openEditModal(skill)">编辑</el-button>
               <button
                 class="skill-toggle"
                 :class="{ on: skill.isEnabled }"
@@ -402,7 +402,7 @@ function getSkillIcon(name: string): string {
             <AppLogo :size="26" />
             <h2 class="modal-title">{{ isEditing ? '编辑技能' : '创建技能' }}</h2>
           </div>
-          <button class="modal-close" @click="closeFormModal">
+          <el-button text circle class="modal-close" @click="closeFormModal">
             <svg
               width="16"
               height="16"
@@ -416,7 +416,7 @@ function getSkillIcon(name: string): string {
               <line x1="18" y1="6" x2="6" y2="18" />
               <line x1="6" y1="6" x2="18" y2="18" />
             </svg>
-          </button>
+          </el-button>
         </div>
       </template>
       <form class="modal-body" @submit.prevent="handleFormSubmit">
@@ -444,10 +444,10 @@ function getSkillIcon(name: string): string {
         <div v-if="formError" class="form-error">{{ formError }}</div>
 
         <div class="form-actions">
-          <button type="button" class="btn-cancel" @click="closeFormModal">取消</button>
-          <button type="submit" class="btn-submit" :disabled="formSubmitting">
+          <el-button class="btn-cancel" @click="closeFormModal">取消</el-button>
+          <el-button type="primary" native-type="submit" class="btn-submit" :disabled="formSubmitting">
             {{ formSubmitting ? '提交中...' : isEditing ? '保存修改' : '创建技能' }}
-          </button>
+          </el-button>
         </div>
       </form>
     </el-dialog>

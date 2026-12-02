@@ -89,14 +89,16 @@ function handleKeydown(event: KeyboardEvent): void {
         <h3 class="workflow-name">{{ workflow.name }}</h3>
         <span class="workflow-steps">{{ workflow.steps.length }} 个步骤</span>
       </div>
-      <button
+      <el-button
+        text
+        circle
         class="favorite-btn"
         :class="{ active: workflow.isFavorite }"
         :aria-label="workflow.isFavorite ? '取消收藏' : '收藏'"
         @click="handleFavoriteClick"
       >
         {{ workflow.isFavorite ? '⭐' : '☆' }}
-      </button>
+      </el-button>
     </div>
 
     <div class="card-body">
@@ -113,29 +115,31 @@ function handleKeydown(event: KeyboardEvent): void {
         </span>
       </div>
       <div class="card-actions">
-        <button
+        <el-button
+          type="primary"
           class="action-btn execute-btn"
           :disabled="workflow.status === 'running'"
           aria-label="执行工作流"
           @click="handleExecuteClick"
         >
           ▶
-        </button>
+        </el-button>
         <div class="more-actions">
-          <button
+          <el-button
             class="action-btn"
             aria-label="编辑工作流"
             @click="handleEditClick"
           >
             ✏️
-          </button>
-          <button
+          </el-button>
+          <el-button
+            type="danger"
             class="action-btn delete-btn"
             aria-label="删除工作流"
             @click="handleDeleteClick"
           >
             🗑️
-          </button>
+          </el-button>
         </div>
       </div>
     </div>

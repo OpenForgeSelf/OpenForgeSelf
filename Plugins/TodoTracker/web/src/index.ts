@@ -13,6 +13,7 @@
 import { createApp, h } from 'vue'
 import './styles/tailwind.css'
 import TodoView from './TodoView.vue'
+import 'element-plus/es/components/button/style/css'
 
 export { TodoView }
 export default TodoView

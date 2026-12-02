@@ -6,20 +6,21 @@
     >
       <template #actions>
         <div class="time-range-selector">
-          <button
+          <el-button
             v-for="range in timeRanges"
             :key="range.value"
+            size="small"
             class="range-btn"
             :class="{ active: currentTimeRange === range.value }"
             @click="changeTimeRange(range.value)"
           >
             {{ range.label }}
-          </button>
+          </el-button>
         </div>
-        <button class="refresh-btn" :disabled="isLoading" @click="loadAllData">
+        <el-button size="small" class="refresh-btn" :disabled="isLoading" @click="loadAllData">
           <i class="fa-solid fa-rotate-right" :class="{ 'fa-spin': isLoading }" />
           刷新
-        </button>
+        </el-button>
       </template>
     </PageHead>
 
@@ -30,7 +31,7 @@
         sub="请检查后端服务后重试"
       >
         <template #action>
-          <button class="retry-btn" @click="loadAllData">重新加载</button>
+          <el-button size="small" class="retry-btn" @click="loadAllData">重新加载</el-button>
         </template>
       </EmptyState>
     </div>

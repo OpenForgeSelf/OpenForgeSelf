@@ -32,6 +32,11 @@ if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 Copy-Item -Recurse (Join-Path $src 'src') (Join-Path $tmp 'src')
 Copy-Item (Join-Path $src 'vite.config.ts') (Join-Path $tmp 'vite.config.ts')
+# plugin.json 一并拷入：个别插件（如 SmartTerminal）构建期读清单注入版本号，
+# 出树后其相对路径从上级变同级（见该插件 vite.config.ts 的两路探测）。
+if (Test-Path (Join-Path $repo "Plugins/$PluginDirName/plugin.json")) {
+  Copy-Item (Join-Path $repo "Plugins/$PluginDirName/plugin.json") (Join-Path $tmp 'plugin.json')
+}
 
 $wrapper = @'
 import { defineConfig } from 'vite'

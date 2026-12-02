@@ -13,6 +13,7 @@
     "@vitejs/plugin-vue": "^5.2.1",
     "element-plus": "^2.14.5",
     "vite": "^6.2.4",
-    "vitest": "^3.2.4"
+    "vitest": "^3.2.4",
+    "test": "pnpm -C ../../../ForgeSelf.Web exec vitest run ../Plugins/AgentHub/web/src"
   }
 }

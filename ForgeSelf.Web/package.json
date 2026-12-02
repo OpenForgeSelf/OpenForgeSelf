@@ -17,7 +17,7 @@
     "lint": "eslint . --ext .vue,.ts,.tsx",
     "lint:fix": "eslint . --ext .vue,.ts,.tsx --fix",
     "type-check": "vue-tsc -b",
-    "check": "vue-tsc -b && eslint . --ext .vue,.ts,.tsx && node scripts/check-component-conventions.mjs",
+    "check": "vue-tsc -b && eslint . --ext .vue,.ts,.tsx && node scripts/check-component-conventions.mjs && node ../scripts/check-shared-deps.mjs",
     "design:check": "node ../scripts/check-style-tokens.mjs && node ../scripts/check-design-compliance.mjs",
     "ct:server": "vite --config ct/vite.config.ts",
     "test:ct": "playwright test --config playwright-ct.config.ts",
@@ -29,7 +29,8 @@
     "browsers:install": "node scripts/install-browsers.mjs",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "test:e2e:published": "playwright test --config=playwright.e2e-published.config.ts"
+    "test:e2e:published": "playwright test --config=playwright.e2e-published.config.ts",
+    "check:shared-deps": "node ../scripts/check-shared-deps.mjs"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",

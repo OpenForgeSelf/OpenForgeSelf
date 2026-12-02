@@ -146,3 +146,73 @@ export async function deleteGitBranch(projectId: number, name: string): Promise<
     `/api/projects/${projectId}/git/branches?name=${encodeURIComponent(name)}`)
   return unwrapBranchOp(resp, '删除分支失败')
 }
+
+/* ------------------------------------------------------------------ *
+ * 分支提交分页（需求 04-git-branches 追加）：展开分支 → 每批 50 条，「更多」续载
+ * ------------------------------------------------------------------ */
+
+export interface GitCommitInfo {
+  /** 提交短哈希（7 位） */
+  sha: string
+  author: string
+  /** 严格 ISO 8601（含时区偏移）；异常缺省为 null */
+  date: string | null
+  /** 提交标题（首行） */
+  subject: string
+}
+
+export interface GitCommitListData {
+  /** 本页提交（从新到旧） */
+  commits: GitCommitInfo[]
+  /** 还有更旧的提交未加载（后端 take+1 探测） */
+  hasMore: boolean
+}
+
+/** 每批条数（后端 GitCommits.DefaultPageSize 同口径，用户 2026-12-02 拍板）。 */
+export const GIT_COMMIT_PAGE_SIZE = 50
+
+function isCommitList(resp: unknown): resp is GitCommitListData {
+  return !!resp && typeof resp === 'object' && Array.isArray((resp as GitCommitListData).commits)
+}
+
+/**
+ * 读取某分支的提交一页（skip 为已加载条数偏移）。
+ * 失败抛中文原因（404 分支不存在 / 400 非法名 / 200+success=false 设计内不可用），界面行内留痕。
+ */
+export async function getGitBranchCommits(
+  projectId: number, name: string, skip = 0, take = GIT_COMMIT_PAGE_SIZE,
+): Promise<GitCommitListData> {
+  const qs = `name=${encodeURIComponent(name)}&skip=${skip}&take=${take}`
+  const resp = await apiGet<GitCommitListData | GitUnavailable>(
+    `/api/projects/${projectId}/git/branches/commits?${qs}`)
+  if (isCommitList(resp)) return resp
+  if (resp && typeof resp === 'object' && (resp as GitUnavailable).success === false) {
+    throw new Error((resp as GitUnavailable).message ?? '读取提交历史失败')
+  }
+  if (isCommitList((resp as { data?: unknown })?.data)) {
+    // 防御：http.ts 未解封时兜底取 data
+    return (resp as { data: GitCommitListData }).data
+  }
+  throw new Error('读取提交历史失败：后端未返回 data')
+}
+
+/**
+ * 提交时间 → 相对时间文案（竞品 GitHub 口径）：刚刚 / x 分钟前 / x 小时前 / x 天内显示「x 天前」，
+ * 更早显示绝对日期「YYYY年M月D日」。iso 无效时原样返回（空值返回 ''），不抛。
+ */
+export function formatCommitTime(iso: string | null | undefined, now: number = Date.now()): string {
+  if (!iso) return ''
+  const t = Date.parse(iso)
+  if (Number.isNaN(t)) return iso
+  const diff = now - t
+  if (diff < 0) return '刚刚'
+  const min = Math.floor(diff / 60_000)
+  if (min < 1) return '刚刚'
+  if (min < 60) return `${min} 分钟前`
+  const hours = Math.floor(min / 60)
+  if (hours < 24) return `${hours} 小时前`
+  const days = Math.floor(hours / 24)
+  if (days <= 30) return `${days} 天前`
+  const d = new Date(t)
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`
+}

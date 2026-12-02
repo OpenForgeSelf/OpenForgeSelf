@@ -3,11 +3,13 @@
  * 列表沿用「设计内不可用 → available=false + reason」口径（同 getGitStatus）；
  * 写操作把 success=false（HTTP 200 设计内不可用）转成抛错，供界面统一 catch 留痕；
  * 删除走 query 参数并对含 / 的分支名做 URL 编码；取消确认 → 一个请求都不发。
+ * 提交分页（需求 04 追加）：query 参数 name/skip/take、success=false 转抛、相对时间文案边界。
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  createGitBranch, deleteGitBranch, getGitBranches, switchGitBranch,
-  type GitBranchListData,
+  createGitBranch, deleteGitBranch, formatCommitTime, getGitBranches, getGitBranchCommits, switchGitBranch,
+  GIT_COMMIT_PAGE_SIZE,
+  type GitBranchListData, type GitCommitListData,
 } from './gitApi'
 import { apiDelete, apiGet, apiPost } from './http'
 import { deleteBranchMessage, runWithConfirm } from './confirmOps'
@@ -126,5 +128,68 @@ describe('删除分支确认编排', () => {
     })
     expect(r.outcome).toBe('done')
     expect(r.data).toBe(list)
+  })
+})
+
+/* ---------------- 提交分页（需求 04 追加） ---------------- */
+
+const commitPage: GitCommitListData = {
+  commits: [
+    { sha: 'a1b2c3d', author: 't', date: '2026-12-02T10:00:00+08:00', subject: 'feat: 页签化' },
+    { sha: '9f8e7d6', author: 'lily', date: null, subject: 'fix: 修一个 bug' },
+  ],
+  hasMore: true,
+}
+
+describe('getGitBranchCommits', () => {
+  it('默认每批 50，query 带 name/skip/take 且分支名 URL 编码', async () => {
+    vi.mocked(apiGet).mockResolvedValue(commitPage)
+    const r = await getGitBranchCommits(42, 'feature/x', 50)
+    expect(GIT_COMMIT_PAGE_SIZE).toBe(50)
+    expect(vi.mocked(apiGet)).toHaveBeenCalledWith(
+      '/api/projects/42/git/branches/commits?name=feature%2Fx&skip=50&take=50')
+    expect(r.commits).toHaveLength(2)
+    expect(r.hasMore).toBe(true)
+    expect(r.commits[1].date).toBeNull()
+  })
+
+  it('后端 success=false（设计内不可用）→ 抛中文原因', async () => {
+    vi.mocked(apiGet).mockResolvedValue({ success: false, message: '该目录不是 Git 仓库' })
+    await expect(getGitBranchCommits(1, 'main')).rejects.toThrow('不是 Git 仓库')
+  })
+
+  it('兼容未解封 envelope（防御 http.ts 行为变化）', async () => {
+    vi.mocked(apiGet).mockResolvedValue({ success: true, data: commitPage } as never)
+    const r = await getGitBranchCommits(1, 'main')
+    expect(r.commits).toHaveLength(2)
+  })
+
+  it('后端未返回提交数据 → 抛错', async () => {
+    vi.mocked(apiGet).mockResolvedValue(undefined)
+    await expect(getGitBranchCommits(1, 'main')).rejects.toThrow('后端未返回')
+  })
+})
+
+describe('formatCommitTime', () => {
+  const now = Date.parse('2026-12-02T12:00:00Z')
+
+  it('空值 → 空串；非法 ISO → 原样返回', () => {
+    expect(formatCommitTime(null, now)).toBe('')
+    expect(formatCommitTime(undefined, now)).toBe('')
+    expect(formatCommitTime('not-a-date', now)).toBe('not-a-date')
+  })
+
+  it('GitHub 口径：刚刚 / 分钟前 / 小时前 / 天前', () => {
+    expect(formatCommitTime(new Date(now - 30_000).toISOString(), now)).toBe('刚刚')
+    expect(formatCommitTime(new Date(now + 60_000).toISOString(), now)).toBe('刚刚') // 未来时间兜底
+    expect(formatCommitTime(new Date(now - 5 * 60_000).toISOString(), now)).toBe('5 分钟前')
+    expect(formatCommitTime(new Date(now - 2 * 3600_000).toISOString(), now)).toBe('2 小时前')
+    expect(formatCommitTime(new Date(now - 3 * 86400_000).toISOString(), now)).toBe('3 天前')
+    expect(formatCommitTime(new Date(now - 30 * 86400_000).toISOString(), now)).toBe('30 天前')
+  })
+
+  it('超过 30 天 → 绝对日期 YYYY年M月D日', () => {
+    expect(formatCommitTime(new Date(now - 31 * 86400_000).toISOString(), now))
+      .toMatch(/^\d{4}年\d{1,2}月\d{1,2}日$/)
   })
 })

@@ -154,6 +154,22 @@ public class ProjectsController : ControllerBase
         return BranchResult(_branches.DeleteBranch(id, name ?? string.Empty));
     }
 
+    /// <summary>
+    /// 某分支的提交分页（需求 04-git-branches 追加）：从新到旧，默认每批 50 条；
+    /// hasMore=true 时界面显示「更多」，下一次请求带 skip += 已加载条数。
+    /// 分支不存在 → 404 + 中文原因；非 git 仓库等设计内不可用 → 200 + success=false。
+    /// </summary>
+    [HttpGet("{id:int}/git/branches/commits")]
+    public ActionResult<object> GetGitBranchCommits(
+        int id, [FromQuery] string? name, [FromQuery] int skip = 0, [FromQuery] int take = GitCommits.DefaultPageSize)
+    {
+        var result = _branches.ListCommits(id, name ?? string.Empty, skip, take);
+        if (!result.Success)
+            return StatusCode(result.StatusCode, new { success = false, message = result.Error });
+
+        return Ok(new { success = true, data = result.Data });
+    }
+
     private ActionResult<object> BranchResult(SemsResult<GitBranchListData> result)
     {
         if (!result.Success)

@@ -1,9 +1,9 @@
 ---
-title: Sems Git 分支管理页签需求文档（页签化 + 本地分支管理）
-status: 已实现（2026-12-02，随 sems 1.4.0 落地）
+title: Sems Git 分支管理页签需求文档（页签化 + 本地分支管理 + 提交分页）
+status: 已实现（分支管理 2026-12-02 随 sems 1.4.0 落地；提交分页随 sems 1.5.0 落地）
 last_updated: 2026-12-02
 plugin: sems
-plugin_version_at_writing: 1.4.0
+plugin_version_at_writing: 1.5.0
 ---
 
 # Sems Git 分支管理页签需求文档
@@ -12,7 +12,8 @@ plugin_version_at_writing: 1.4.0
 
 把项目工作台的「Git」栏从单一「改动」视图改为**页签形式**：默认显示「改动」（内容与 03-git-panel 完全一致），
 新增「分支管理」页签提供本地分支能力：**列出本地分支并标识当前分支、创建分支、切换分支、安全删除分支**。
-仍不做：远端分支 / 推送拉取 / 暂存提交 / diff 视图 / 强制删除（`-D`）。
+追加（1.5.0）：分支管理每行可**展开该分支的提交历史**，从新到旧分页加载（每批 50 条，「更多」续载直到到底）。
+仍不做：远端分支 / 推送拉取 / 暂存提交 / diff 视图 / 强制删除（`-D`）/ 提交详情（正文、改动文件、cherry-pick 等）。
 
 ## 1. 与 03-git-panel 的关系
 
@@ -68,19 +69,56 @@ plugin_version_at_writing: 1.4.0
 | POST | `/api/projects/{id}/git/branches` | 体 `{name, checkout?}`；成功返回最新列表 |
 | POST | `/api/projects/{id}/git/branches/switch` | 体 `{name}`；成功返回最新列表 |
 | DELETE | `/api/projects/{id}/git/branches?name=<urlencoded>` | 分支名可含 `/`，故走 query；成功返回最新列表 |
+| GET | `/api/projects/{id}/git/branches/commits?name=<urlencoded>&skip=<n>&take=<n>` | 提交分页（1.5.0）：`{success,data:{commits:[{sha,author,date,subject}],hasMore}}` |
 
 全部挂 `ApiKeyPolicy`（ProjectsController 类级既有）；失败封套 `{success:false,message}`，
 状态码映射：Invalid→400、NotFound→404、Conflict→409、GitUnavailable→200（设计内不可用）。
 
+## 3b. 提交分页需求与验收标准（`C-FR*` / `C-AC*`，1.5.0 追加）
+
+竞品口径（承 docs/03 结论）：信息组织学 **VS Code**（分支可展开其提交历史，每行 = 短哈希 + 标题 + 作者 +
+相对时间）；分页学 **GitHub commits**（从新到旧、按批追加「更多/Older」按钮，到底显式结束态）。
+每批 **50 条**（用户 2026-12-02 拍板，替代 GitHub 的 35）。
+
+**C-FR1** 每个分支行应可点开展开该分支的提交历史（`git log <name>`，参数列表传递不经 shell）。
+
+- C-AC1.1 展开首屏加载最新 50 条；行内展示：7 位短哈希（等宽字体）、标题（超长省略 + title 悬浮全文）、作者、相对时间。
+- C-AC1.2 相对时间口径：刚刚 / x 分钟前 / x 小时前 / x 天内显示「x 天前」，更早显示绝对日期「YYYY年M月D日」（GitHub 口径）。
+- C-AC1.3 提交日期后端输出 `%aI`（严格 ISO 8601 含时区），界面负责格式化；异常缺省 `date=null` 时时间位留空不报错。
+- C-AC1.4 中文作者/标题不被转义或破坏（`core.quotepath=false` + NUL 分隔解析；单测覆盖 tab/中文/冒号标题）。
+
+**C-FR2** 分页：`hasMore=true` 时显示「更多」，点击续载下一批 50 条，直到加载完。
+
+- C-AC2.1 后端 `--max-count=take+1` 探测（多取一条判断是否还有），返回恰好 `take` 条 + `hasMore`；**不多显示幽灵条目、不足量不误报 hasMore**。
+- C-AC2.2 「更多」仅在 `hasMore=true` 时出现（条件显示）；到底后替换为显式结束态「已加载全部 N 条提交」。
+- C-AC2.3 `skip` 为已加载条数偏移；`take` 上限 200 钳制，`take<=0` 回退默认 50。
+- C-AC2.4 加载中：行内 spinner 文案（首屏）/「更多」按钮 loading（续载），不允许「点了没反应」。
+- C-AC2.5 分页读取失败行内留痕 + 重试按钮，不影响分支行其余操作；已成功加载的页保留。
+
+**C-FR3** 状态与边界。
+
+- C-AC3.1 空态：分支无提交显示「该分支暂无提交记录。」。
+- C-AC3.2 展开态按分支名缓存，切收再开不重复请求；分支列表刷新或任何写操作（建/切/删）成功后整体重置
+  （分支头可能已变，旧提交页视为过期）。
+- C-AC3.3 分支不存在 → 404 + 中文原因（git stderr `unknown revision / ambiguous argument / invalid reference` 归入 NotFound）；
+  非法名 → 400（复用 `GitBranchNames.Validate`）；非 git 仓库等 → HTTP 200 + success=false（设计内不可用口径不变）。
+- C-AC3.4 skip 超出历史长度返回空列表 + `hasMore=false`（git 原生行为，非错误）。
+
 ## 4. 实现落点
 
-- 后端：`Services/GitBranchService.cs`（`GitBranchNames` 校验 / `GitBranchListParser` 解析 / `GitBranchErrors` 分类均为纯函数）、
-  `Controllers/ProjectsController.cs` 四端点、`SemsPlugin.Apply` 注册 `IGitBranchService`。
-- 前端：`workbench/views/ProjectGitView.vue`（页签壳，默认「改动」）、`workbench/views/GitBranchesView.vue`（分支面板）、
-  `gitApi.ts`（列表 available/reason + 写操作拆包抛错）、`confirmOps.ts`（`deleteBranchMessage`）。
-- 测试：`Plugins/Sems.Tests/GitBranchNamesAndParserTests.cs`、`GitBranchServiceIntegrationTests.cs`（真实 git 全链路）；
-  `ForgeSelf.Api.Tests/Plugins/Sems/SemsControllerTests.cs`（端点状态码矩阵）；
-  `web/src/gitBranchApi.test.ts`（API 语义 + 取消不发请求）。
+- 后端：`Services/GitBranchService.cs`（`GitBranchNames` 校验 / `GitBranchListParser` 解析 / `GitBranchErrors` 分类均为纯函数；
+  1.5.0 追加 `GitCommits.DefaultPageSize=50` / `GitCommitListParser`（`%h%x00%an%x00%aI%x00%s` NUL 分隔；
+  实证：log 的 pretty 语法 NUL 须写 `%x00`，`%00` 会原样输出——与 for-each-ref 不同）/
+  `ListCommits`（take+1 探测、上限 200 钳制））、
+  `Controllers/ProjectsController.cs` 五端点、`SemsPlugin.Apply` 注册 `IGitBranchService`。
+- 前端：`workbench/views/ProjectGitView.vue`（页签壳，默认「改动」）、`workbench/views/GitBranchesView.vue`（分支面板；
+  1.5.0 追加分支行展开提交列表：`reactive Map<branch, {open,loading,moreLoading,error,commits,hasMore,loaded}>`）、
+  `gitApi.ts`（列表 available/reason + 写操作拆包抛错 + `getGitBranchCommits` + `formatCommitTime`）、
+  `confirmOps.ts`（`deleteBranchMessage`）。
+- 测试：`Plugins/Sems.Tests/GitBranchNamesAndParserTests.cs`（含 `GitCommitListParserTests`）、
+  `GitBranchServiceIntegrationTests.cs`（真实 git 全链路，含 56 提交分页 / 越界 skip / 默认量 / 404 / 400）；
+  `ForgeSelf.Api.Tests/Plugins/Sems/SemsControllerTests.cs`（端点状态码矩阵，含 commits 端点）；
+  `web/src/gitBranchApi.test.ts`（API 语义 + 取消不发请求 + 分页拆包 + 相对时间边界）。
 
 ## 5. 已拍板 / 假设
 
@@ -90,3 +128,6 @@ plugin_version_at_writing: 1.4.0
 | V2 | 是否新增 `sems_git_branches` 等对外工具 | 本期否 | 对外写能力需单独拍板；UI 与 MCP 结果一致性暂不受影响（无对应工具） |
 | V3 | 页签是否入 hash | 否 | 与 03 的「进页拉一次 + 手动刷新」策略一致，视图内状态足够 |
 | V4 | 操作后返回形态 | 一律返回刷新后的列表 | 前端一次拿全，避免二次请求竞态 |
+| V5 | 提交分页批大小 | 50 条/批（用户 2026-12-02 拍板） | GitHub 竞品默认 35；50 更贴合本项目「上限从简」纪律（同状态栏 500 上限口径），后端仍钳制上限 200 防滥用 |
+| V6 | 分页方向 | skip/take 偏移追加（非游标） | 本地 git log 顺序稳定、量级小；写操作成功后整体重置缓存，规避 HEAD 变化的陈旧问题 |
+| V7 | 提交行是否可点进详情 | 本期否 | 无 diff/详情端点配套；展示信息按 VS Code 分支树口径已够用 |

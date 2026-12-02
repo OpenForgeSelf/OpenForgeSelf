@@ -2,7 +2,7 @@
   "Id": "sems",
   "toolPrefix": "sems",
   "Name": "软件工程管理系统",
-  "Version": "1.4.0",
+  "Version": "1.5.0",
   "Author": "ForgeSelf Team",
   "Description": "软件工程管理系统：按「项目工作台」交接包重构界面（11 屏 / 6 流程：项目列表、新建四步向导、导入目录浏览、仪表盘、插件能力、命令依赖、配置、任务运行、规格），同时完整保留原界面为「经典视图」。原有能力不变：项目档案 CRUD（含目录浏览）、运行命令维护、进程启停与本机检测、规格版本/关联/反查/验收标准用例覆盖；对外仍提供 23 个 sems_* 工具，经 mcp-center 的 list_tools / universal_tool 调用。",
   "IconUrl": "https://example.com/sems-icon.png",

@@ -404,6 +404,52 @@ public class SemsControllerTests
     }
 
     [Fact]
+    public void GitBranchCommits_Endpoint_Maps_Service_Results()
+    {
+        // 需求 04 追加：GET /git/branches/commits 端点矩阵 ——
+        // 成功 200+data(commits/hasMore)；分支不存在 404；非法名 400；设计内不可用 200+success=false
+        var branches = new Mock<IGitBranchService>();
+        var controller = new ProjectsController(
+            new Mock<IProjectService>().Object, new Mock<IGitStatusService>().Object, branches.Object);
+
+        branches.Setup(b => b.ListCommits(1, "main", 0, 50)).Returns(SemsResult<GitCommitListData>.Ok(
+            new GitCommitListData
+            {
+                Commits =
+                [
+                    new GitCommitInfo
+                    {
+                        Sha = "a1b2c3d", Author = "t",
+                        Date = "2026-12-02T10:00:00+08:00", Subject = "feat: 页签化",
+                    },
+                ],
+                HasMore = true,
+            }));
+        var page = Decode(controller.GetGitBranchCommits(1, "main", 0, 50).Result);
+        page.Status.Should().Be(200);
+        page.Body.GetProperty("success").GetBoolean().Should().BeTrue();
+        var data = page.Body.GetProperty("data");
+        data.GetProperty("hasMore").GetBoolean().Should().BeTrue();
+        var first = data.GetProperty("commits")[0];
+        first.GetProperty("sha").GetString().Should().Be("a1b2c3d");
+        first.GetProperty("subject").GetString().Should().Be("feat: 页签化");
+
+        branches.Setup(b => b.ListCommits(1, "nope", 0, 50))
+            .Returns(SemsResult<GitCommitListData>.Fail(SemsOpStatus.NotFound, "分支不存在：读取提交历史失败（nope）。"));
+        Decode(controller.GetGitBranchCommits(1, "nope", 0, 50).Result).Status.Should().Be(404);
+
+        branches.Setup(b => b.ListCommits(1, "bad name", 0, 50))
+            .Returns(SemsResult<GitCommitListData>.Fail(SemsOpStatus.Invalid, "分支名包含非法字符"));
+        Decode(controller.GetGitBranchCommits(1, "bad name", 0, 50).Result).Status.Should().Be(400);
+
+        branches.Setup(b => b.ListCommits(1, "main", 50, 50))
+            .Returns(SemsResult<GitCommitListData>.Fail(SemsOpStatus.GitUnavailable, "该目录不是 Git 仓库，无法查看变更。"));
+        var unavail = Decode(controller.GetGitBranchCommits(1, "main", 50, 50).Result);
+        unavail.Status.Should().Be(200);
+        unavail.Body.GetProperty("success").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
     public void All_Endpoints_Return_503_When_Seam_Unavailable()
     {
         var emptyCtx = new Mock<IContext>();

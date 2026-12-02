@@ -200,4 +200,85 @@ public class GitBranchServiceIntegrationTests : IDisposable
         var result = svc.ListBranches(999);
         Assert.Equal(SemsOpStatus.NotFound, result.Status);
     }
+
+    /* ---------------- 提交分页（需求 04 追加） ---------------- */
+
+    /// <summary>在当前分支追加空提交（--allow-empty，专供分页用例造历史）。</summary>
+    private void AddCommits(int count)
+    {
+        for (var i = 1; i <= count; i++)
+            RunGit("commit", "--allow-empty", "-qm", $"c{i:D3}");
+    }
+
+    [Fact]
+    public void ListCommits_Paginates_FiftyThenRest()
+    {
+        AddCommits(55); // 含 init 共 56 条
+
+        var svc = NewService();
+        var page1 = svc.ListCommits(1, "main", skip: 0, take: 50);
+
+        Assert.True(page1.Success, page1.Error);
+        Assert.Equal(50, page1.Data!.Commits.Count);
+        Assert.True(page1.Data.HasMore);
+        // 从新到旧：最新一条排第一
+        Assert.Equal("c055", page1.Data.Commits[0].Subject);
+        Assert.All(page1.Data.Commits, c =>
+        {
+            Assert.Equal(7, c.Sha.Length);
+            Assert.Equal("t", c.Author);
+            Assert.NotNull(c.Date);
+        });
+
+        var page2 = svc.ListCommits(1, "main", skip: 50, take: 50);
+        Assert.True(page2.Success, page2.Error);
+        Assert.Equal(6, page2.Data!.Commits.Count);
+        Assert.False(page2.Data.HasMore);
+        Assert.Equal("init", page2.Data.Commits[^1].Subject);
+    }
+
+    [Fact]
+    public void ListCommits_SkipBeyondHistory_ReturnsEmpty()
+    {
+        var svc = NewService();
+        var result = svc.ListCommits(1, "main", skip: 100, take: 50);
+
+        Assert.True(result.Success, result.Error);
+        Assert.Empty(result.Data!.Commits);
+        Assert.False(result.Data.HasMore);
+    }
+
+    [Fact]
+    public void ListCommits_ZeroTake_UsesDefaultPageSize()
+    {
+        AddCommits(60); // 共 61 条，take=0 应回退默认 50
+
+        var svc = NewService();
+        var result = svc.ListCommits(1, "main", skip: 0, take: 0);
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(50, result.Data!.Commits.Count);
+        Assert.True(result.Data.HasMore);
+    }
+
+    [Fact]
+    public void ListCommits_UnknownBranch_NotFound404()
+    {
+        var svc = NewService();
+        var result = svc.ListCommits(1, "nope", skip: 0, take: 50);
+
+        Assert.False(result.Success);
+        Assert.Equal(SemsOpStatus.NotFound, result.Status);
+        Assert.Equal(404, result.StatusCode);
+    }
+
+    [Fact]
+    public void ListCommits_InvalidName_ReturnsInvalid400()
+    {
+        var svc = NewService();
+        var result = svc.ListCommits(1, "bad name", skip: 0, take: 50);
+
+        Assert.Equal(SemsOpStatus.Invalid, result.Status);
+        Assert.Equal(400, result.StatusCode);
+    }
 }

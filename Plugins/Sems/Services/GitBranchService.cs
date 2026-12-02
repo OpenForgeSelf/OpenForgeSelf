@@ -124,6 +124,97 @@ public static class GitBranchListParser
     }
 }
 
+/// <summary>提交分页常量（页大小真源，前后端一致口径 50，见 docs/04 §C 契约）。</summary>
+public static class GitCommits
+{
+    /// <summary>默认页大小：用户 2026-12-02 拍板每批 50 条。</summary>
+    public const int DefaultPageSize = 50;
+}
+
+/// <summary>单条提交条目（需求 04-git-branches 追加：分支展开提交列表）。</summary>
+public class GitCommitInfo
+{
+    /// <summary>提交短哈希（git %h，默认 7 位）。</summary>
+    [JsonPropertyName("sha")]
+    public string Sha { get; set; } = string.Empty;
+
+    /// <summary>作者名（git %an）。</summary>
+    [JsonPropertyName("author")]
+    public string Author { get; set; } = string.Empty;
+
+    /// <summary>作者时间，严格 ISO 8601 含时区偏移（git %aI）；解析失败为 null。</summary>
+    [JsonPropertyName("date")]
+    public string? Date { get; set; }
+
+    /// <summary>提交标题（git %s，首行）。</summary>
+    [JsonPropertyName("subject")]
+    public string Subject { get; set; } = string.Empty;
+}
+
+/// <summary>分支提交分页数据：HTTP 端点 <c>data</c> 契约。</summary>
+public class GitCommitListData
+{
+    /// <summary>本页提交（从新到旧）。</summary>
+    [JsonPropertyName("commits")]
+    public List<GitCommitInfo> Commits { get; set; } = new();
+
+    /// <summary>是否还有更旧的提交未返回（take+1 探测，竞品 GitHub「Older」同款语义）。</summary>
+    [JsonPropertyName("hasMore")]
+    public bool HasMore { get; set; }
+}
+
+/// <summary>
+/// <c>git log</c> 输出解析器（纯函数，供服务与单测共用）。
+/// 输入为 <c>--format=%h%x00%an%x00%aI%x00%s</c> 的 stdout：记录以换行分隔、字段以 NUL 分隔；
+/// 注意 log 的 pretty 语法与 for-each-ref 不同——NUL 必须写 <c>%x00</c>，<c>%00</c> 会原样输出。
+/// %s 为提交标题（仅首行），记录内不含换行，按行切分安全。
+/// </summary>
+public static class GitCommitListParser
+{
+    /// <summary>git log 使用的完整 --format 值（真源单点，服务与测试共用）。</summary>
+    public const string LogFormat = "%h%x00%an%x00%aI%x00%s";
+
+    /// <summary>
+    /// 解析一页提交：多取一条（take+1）仅用于探测 <see cref="GitCommitListData.HasMore"/>，
+    /// 超出 take 的记录被丢弃且不返回。
+    /// </summary>
+    public static GitCommitListData Parse(string? raw, int take)
+    {
+        var commits = new List<GitCommitInfo>();
+        var hasMore = false;
+        if (!string.IsNullOrEmpty(raw))
+        {
+            foreach (var line in raw.Split('\n'))
+            {
+                if (line.Length == 0) continue;
+                var fields = line.Split('\0');
+                if (fields.Length < 4) continue;
+
+                if (commits.Count >= take)
+                {
+                    hasMore = true;
+                    break;
+                }
+                commits.Add(new GitCommitInfo
+                {
+                    Sha = fields[0].Trim(),
+                    Author = fields[1].Trim(),
+                    Date = NormalizeDate(fields[2]),
+                    Subject = fields[3].TrimEnd('\r'),
+                });
+            }
+        }
+        return new GitCommitListData { Commits = commits, HasMore = hasMore };
+    }
+
+    /// <summary>%aI 原样透传（前端转相对时间）；异常缺省归 null。</summary>
+    private static string? NormalizeDate(string field)
+    {
+        var v = field.Trim();
+        return v.Length == 0 ? null : v;
+    }
+}
+
 /// <summary>分支错误 reason 分类（HTTP 与后续工具两个消费面共用，单测可直测）。</summary>
 public static class GitBranchErrors
 {
@@ -138,6 +229,8 @@ public static class GitBranchErrors
         if (detail.Contains("already exists", StringComparison.OrdinalIgnoreCase))
             return (SemsOpStatus.Conflict, $"分支已存在：{operation}失败，目标分支名已被占用。");
         if (detail.Contains("invalid reference", StringComparison.OrdinalIgnoreCase) ||
+            detail.Contains("unknown revision", StringComparison.OrdinalIgnoreCase) ||
+            detail.Contains("ambiguous argument", StringComparison.OrdinalIgnoreCase) ||
             detail.Contains("not found", StringComparison.OrdinalIgnoreCase))
             return (SemsOpStatus.NotFound, $"目标分支不存在（{operation}）。");
         if (detail.Contains("Cannot delete branch", StringComparison.OrdinalIgnoreCase))
@@ -172,6 +265,12 @@ public interface IGitBranchService
 
     /// <summary>删除分支（git branch -d，安全删除）。</summary>
     SemsResult<GitBranchListData> DeleteBranch(int projectId, string name);
+
+    /// <summary>
+    /// 列出某分支的提交（git log，从新到旧分页）：skip 为偏移、take 为页大小（服务端封顶）；
+    /// 多取一条探测 hasMore，界面据此决定「更多」按钮。
+    /// </summary>
+    SemsResult<GitCommitListData> ListCommits(int projectId, string name, int skip, int take);
 }
 
 /// <inheritdoc />
@@ -230,6 +329,40 @@ public class GitBranchService : IGitBranchService
             svc.RunOpsResult(root, new[] { "branch", "-d", name }, "删除分支"), projectId);
     }
 
+    /// <summary>页大小上限（防误传超大参数把整仓 log 拉进内存；竞品 GitHub 单页 35，本处取 50 默认）。</summary>
+    public const int MaxCommitPageSize = 200;
+
+    /// <inheritdoc />
+    public SemsResult<GitCommitListData> ListCommits(int projectId, string name, int skip, int take)
+    {
+        if (GitBranchNames.Validate(name) is { } error)
+            return SemsResult<GitCommitListData>.Fail(SemsOpStatus.Invalid, error);
+        var pageSize = take <= 0 ? GitCommits.DefaultPageSize : Math.Min(take, MaxCommitPageSize);
+        var offset = Math.Max(skip, 0);
+
+        return WithCommits(root =>
+        {
+            // take+1 条仅用于探测「是否还有更多」，Parse 截断后不返回多余那条
+            var exec = Execute(root, new[]
+            {
+                "-c", "core.quotepath=false",
+                "log", name,
+                $"--format={GitCommitListParser.LogFormat}",
+                $"--skip={offset}",
+                $"--max-count={pageSize + 1}",
+            });
+            if (exec == null)
+                return SemsResult<GitCommitListData>.Fail(SemsOpStatus.GitUnavailable, GitStatusText.GitMissingMessage);
+            var (exit, stdout, stderr) = exec.Value;
+            if (exit != 0)
+            {
+                var (status, message) = GitBranchErrors.Classify("读取提交历史", stderr);
+                return SemsResult<GitCommitListData>.Fail(status, message);
+            }
+            return SemsResult<GitCommitListData>.Ok(GitCommitListParser.Parse(stdout, pageSize));
+        }, projectId);
+    }
+
     private static SemsResult<GitBranchListData> FailList(SemsOpStatus status, string error) =>
         SemsResult<GitBranchListData>.Fail(status, error);
 
@@ -244,6 +377,19 @@ public class GitBranchService : IGitBranchService
         if (!Directory.Exists(project.Root))
             return FailList(SemsOpStatus.GitUnavailable, $"项目目录不可达：{project.Root}");
         return action(this, project.Root);
+    }
+
+    /// <summary>提交分页操作的项目解析（与 WithProject 同型，结果类型不同）。</summary>
+    private SemsResult<GitCommitListData> WithCommits(
+        Func<string, SemsResult<GitCommitListData>> action,
+        int projectId)
+    {
+        var project = _projects.GetProjects().FirstOrDefault(p => p.Id == projectId);
+        if (project == null)
+            return SemsResult<GitCommitListData>.Fail(SemsOpStatus.NotFound, $"项目 id={projectId} 不存在，请先在 sems 登记项目");
+        if (!Directory.Exists(project.Root))
+            return SemsResult<GitCommitListData>.Fail(SemsOpStatus.GitUnavailable, $"项目目录不可达：{project.Root}");
+        return action(project.Root);
     }
 
     /// <summary>执行写操作，成功后刷新分支列表返回；任何失败转 SemsResult（不抛）。</summary>

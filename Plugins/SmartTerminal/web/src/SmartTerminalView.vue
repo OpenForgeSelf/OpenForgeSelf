@@ -604,6 +604,22 @@ function closeQuickMenuOnOutside(e: MouseEvent) {
   if (!el?.closest?.('.stab-add')) quickMenuOpen.value = false
 }
 
+const quickCaretEl = ref<HTMLElement | null>(null)
+/** 菜单位置（视口坐标）：.quick-menu 为 position:fixed，脱离 .tabbar overflow 裁剪 */
+const quickMenuStyle = ref<Record<string, string>>({})
+
+/** 开/收「+」旁下拉；展开时按 caret 视口矩形锚定（右对齐 caret 右缘） */
+function toggleQuickMenu() {
+  quickMenuOpen.value = !quickMenuOpen.value
+  if (!quickMenuOpen.value) return
+  const r = quickCaretEl.value?.getBoundingClientRect()
+  if (!r) return
+  quickMenuStyle.value = {
+    top: `${Math.round(r.bottom + 4)}px`,
+    right: `${Math.max(8, Math.round(window.innerWidth - r.right))}px`,
+  }
+}
+
 /** 可下拉选择的本机壳（与新建弹窗同源，仅 available） */
 const quickShells = computed(() => shells.value.filter((s) => s.available))
 /** 系统默认终端显示名（「+」按钮 title 提示用） */
@@ -1552,15 +1568,16 @@ function approvalTitle(ap: Approval) {
                   @click="quickOpenPty()"
                 >+</button>
                 <button
+                  ref="quickCaretEl"
                   class="quick-caret"
                   type="button"
                   data-testid="st-quick-caret"
                   :class="{ on: quickMenuOpen }"
                   title="选择终端"
                   aria-haspopup="menu"
-                  @click="quickMenuOpen = !quickMenuOpen"
+                  @click="toggleQuickMenu"
                 >▾</button>
-                <div v-if="quickMenuOpen" class="quick-menu" role="menu" data-testid="st-quick-menu">
+                <div v-if="quickMenuOpen" class="quick-menu" role="menu" data-testid="st-quick-menu" :style="quickMenuStyle">
                   <div class="quick-menu-hd">打开终端</div>
                   <button
                     v-for="sh in quickShells"

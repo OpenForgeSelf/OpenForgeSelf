@@ -262,4 +262,60 @@ public class PtyTerminalTests
                 svc.DefaultShellId.Should().BeNull("不支持时前端应据 supported=false 隐藏入口，默认壳无意义");
         }
     }
+
+    /// <summary>列表顺序与首选壳刻意不一致的桩：复现「meta 报 pwsh 但 Create(null) 实际开 cmd」的双默认源缺陷。</summary>
+    private sealed class StubShellsOrderTrap : IShellProfileDetector
+    {
+        private static readonly ShellProfileDto Cmd = new()
+        {
+            Id = "cmd",
+            DisplayName = "Command Prompt",
+            Executable = "cmd.exe",
+            ArgumentsTemplate = "/d /c {command}",
+            Kind = "cmd",
+            Available = true,
+        };
+
+        // 真实进程仍用 cmd.exe 承载（测试只断言壳选择逻辑，不关心语言）
+        private static readonly ShellProfileDto Preferred = new()
+        {
+            Id = "pwsh",
+            DisplayName = "PowerShell 7+ (stub)",
+            Executable = "cmd.exe",
+            ArgumentsTemplate = null,
+            Kind = "cmd",
+            Available = true,
+        };
+
+        public IReadOnlyList<ShellProfileDto> ListProfiles() => new[] { Cmd, Preferred };
+
+        public ShellProfileDto? Find(string shellId) =>
+            string.Equals(shellId, Cmd.Id, StringComparison.OrdinalIgnoreCase) ? Cmd
+            : string.Equals(shellId, Preferred.Id, StringComparison.OrdinalIgnoreCase) ? Preferred
+            : null;
+
+        public string? PreferDefaultShellId() => Preferred.Id;
+    }
+
+    [Fact]
+    public void Create_省略壳_用首选壳而非列表顺序()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var svc = new PtySessionService(new StubShellsOrderTrap(), new MemoryAudit());
+        using (svc)
+        {
+            if (!svc.IsSupported) return;
+            svc.DefaultShellId.Should().Be("pwsh", "meta 应报检测器首选壳");
+            var session = svc.Create(null, null, "order-trap", 100, 30, "unit");
+            try
+            {
+                // 回归守卫：缺省壳必须与 DefaultShellId 同源；按列表顺序回落会错选排前的 cmd
+                session.ShellId.Should().Be("pwsh");
+            }
+            finally
+            {
+                svc.Close(session.Id);
+            }
+        }
+    }
 }

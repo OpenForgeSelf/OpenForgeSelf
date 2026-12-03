@@ -6,7 +6,8 @@
     { "name": "--dur-", "reason": "动效时长档（instant/fast/base/slow）：EP 无时长 token" },
     { "name": "--glass-", "reason": "玻璃材质面（bg/border/radius/blur/saturate/shadow/strong-bg）：DESIGN.md 玻璃语汇档位，EP 无对应" },
     { "name": "--ink-", "reason": "ink 遮罩体系（950/veil）：App.vue 背景遮罩 color-mix 供给，EP 无对应" },
-    { "name": "--aiw-", "reason": "AIAgent 插件 widget 私有体系（primary 阶梯/space/shadow/off/scale/panel）：插件自带设计语言，随插件交付" }
+    { "name": "--aiw-", "reason": "AIAgent 插件 widget 私有体系（primary 阶梯/space/shadow/off/scale/panel）：插件自带设计语言，随插件交付" },
+    { "name": "--pty-", "reason": "SmartTerminal PTY 真终端固定深色面（bg/fg/bar-fg/bar-border/thumb）：xterm 默认 ANSI 色板按深底设计，浅色宿主主题下半透明面会变灰底白字；用户 2026-12-03 拍板终端面恒定深色（对齐 Windows Terminal 观感），值定义在插件 themes/smart-terminal-dark.css" }
   ],
   "tokens": [
     { "name": "--border-subtle", "reason": "边框档位：EP 仅有 light/lighter/extra-light，无 subtle/default/hairline/strong 品牌档" },

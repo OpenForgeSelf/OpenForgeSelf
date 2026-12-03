@@ -81,7 +81,8 @@
 .smart-terminal .quick-add{font-size:16px;padding:0 12px}
 .smart-terminal .quick-caret{border:none;background:none;color:var(--el-text-color-regular);font-size:11px;padding:0 6px;height:36px;cursor:pointer;border-bottom:2px solid transparent;line-height:1}
 .smart-terminal .quick-caret:hover,.smart-terminal .quick-caret.on{color:var(--el-color-primary-light-3);background:var(--el-fill-color-light)}
-.smart-terminal .quick-menu{position:absolute;top:36px;right:0;z-index:30;min-width:220px;max-height:340px;overflow:auto;background:var(--el-bg-color-overlay);border:1px solid var(--hair);border-radius:8px;box-shadow:var(--shadow-glass);padding:4px}
+/* position:fixed + 脚本内联 top/right（锚 caret 视口矩形）：absolute 会被 .tabbar 的 overflow-x:auto 裁剪不可见 */
+.smart-terminal .quick-menu{position:fixed;z-index:45;min-width:220px;max-height:340px;overflow:auto;background:var(--el-bg-color-overlay);border:1px solid var(--hair);border-radius:8px;box-shadow:var(--shadow-glass);padding:4px}
 .smart-terminal .quick-menu-hd{font-size:11px;color:var(--el-text-color-secondary);padding:6px 10px 4px;letter-spacing:.04em}
 .smart-terminal .quick-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:none;background:none;color:var(--el-text-color-regular);font-size:12px;padding:7px 10px;border-radius:6px;cursor:pointer;text-align:left}
 .smart-terminal .quick-item:hover{background:var(--el-fill-color-light);color:var(--el-color-primary-light-3)}
@@ -92,14 +93,14 @@
 .smart-terminal .pane{display:flex;flex-direction:column;min-width:0;min-height:0}
 .smart-terminal .pane-head{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;font:10px var(--font-mono);color:var(--el-text-color-secondary);border-bottom:1px solid var(--hair);letter-spacing:.04em;flex-shrink:0}
 .smart-terminal .term{flex:1;overflow:auto;padding:10px 12px 14px;font:12px/1.6 var(--font-mono);background:var(--surface-sunk);min-height:0;cursor:text}
-/* PTY 真终端面板（xterm.js 宿主）：终端下沉面（--surface-sunk，与伪终端 .term 同档），xterm 底色运行时读取本面板 */
-.smart-terminal .pty-panel{flex:1;display:flex;flex-direction:column;min-height:0;background:var(--surface-sunk);overflow:hidden}
-.smart-terminal .pty-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 10px;border-bottom:1px solid var(--glass-border);font:10px var(--font-mono);color:var(--el-text-color-secondary);flex-shrink:0}
+/* PTY 真终端面板（xterm.js 宿主）：固定深色终端面（--pty-*，浅色主题下同样深色，对齐 Windows Terminal 观感） */
+.smart-terminal .pty-panel{flex:1;display:flex;flex-direction:column;min-height:0;background:var(--pty-bg);overflow:hidden}
+.smart-terminal .pty-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 10px;border-bottom:1px solid var(--pty-bar-border);font:10px var(--font-mono);color:var(--pty-bar-fg);flex-shrink:0}
 .smart-terminal .pty-bar .muted{color:inherit}
 .smart-terminal .pty-host{flex:1;min-height:0;padding:6px 2px 6px 10px}
 .smart-terminal .pty-host .xterm{height:100%}
 .smart-terminal .pty-host .xterm-viewport::-webkit-scrollbar{width:8px}
-.smart-terminal .pty-host .xterm-viewport::-webkit-scrollbar-thumb{background:var(--el-border-color);border-radius:4px}
+.smart-terminal .pty-host .xterm-viewport::-webkit-scrollbar-thumb{background:var(--pty-thumb);border-radius:4px}
 .smart-terminal .block{margin:0 0 10px;padding:8px 9px;border:1px solid var(--hair);border-radius:6px;background:var(--surface-block);cursor:pointer}
 .smart-terminal .block:hover,.smart-terminal .block.sel{border-color:color-mix(in srgb,var(--el-color-primary) 40%,transparent)}
 .smart-terminal .block.sel{background:color-mix(in srgb,var(--el-color-primary) 8%,transparent)}

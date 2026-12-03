@@ -31,7 +31,10 @@
     "paths": {
       "@/*": ["./src/*"],
       /* 插件源码（Plugins/<X>/web/src）经 story 壳进本 program，但其包是独立 workspace 未装依赖：vue 统一映射到宿主 node_modules，防 setup ctx 推断塌陷（ADR-0002） */
-      "vue": ["./node_modules/vue"]
+      "vue": ["./node_modules/vue"],
+      /* SmartTerminal PTY 面板 import 的 @xterm 同理走宿主这一份（2026-12-03，宿主 package.json 直依赖） */
+      "@xterm/xterm": ["./node_modules/@xterm/xterm"],
+      "@xterm/addon-fit": ["./node_modules/@xterm/addon-fit"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.vue"]

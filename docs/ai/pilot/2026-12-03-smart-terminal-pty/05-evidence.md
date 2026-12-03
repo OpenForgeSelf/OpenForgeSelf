@@ -53,6 +53,17 @@
 - 本地预览（用户 2026-12-03 授权停旧实例后从本 worktree 起）：vite http://localhost:7399/smart-terminal + 后端 :7301 存活；`GET /pty/meta` 实测 `{"supported":true,"maxSessions":8,"ticketTtlSeconds":60,"defaultShellId":"pwsh"}`。
 - 环境坑登记：①从 Git Bash 起 dev-stack 会把 `SHELL=/bin/bash.exe` 继承进后端，使 `PreferDefaultShellId()` 误报 bash——须 `env -u SHELL pwsh -File scripts/dev-stack.ps1` 启动（本轮已如此）；②e2e globalSetup 会清杀本 worktree 残留宿主，跑 e2e 与保预览互斥。
 
+## 用户实点反馈四缺陷修复（2026-12-03 第二轮，Verified）
+
+用户预览实点反馈：①白色主题终端面难看；②下拉看不到终端列表；③默认终端非 ps7；④输入 `cd` 无 PSReadLine 历史建议。逐条浏览器复现定位（一次性诊断脚本，未入库）：
+
+- **③④同根因（后端双默认源）**：复现实测「+」直开会话 `shellId=cmd`——meta 的 `DefaultShellId` 走 `PreferDefaultShellId()`（pwsh），而 `Create(null)` 的 `ResolveShell` 按检测列表顺序取首个 pwsh/powershell/cmd（cmd 排前）。cmd 无 PSReadLine ⇒ ④随③消。修复：`ResolveShell(null)` 优先取 `PreferDefaultShellId()` 结果（与 meta 同源），回落链保留。回归守卫单测 `Create_省略壳_用首选壳而非列表顺序`（列表顺序与首选刻意错位的陷阱桩）→ PtyTerminalTests **10/10 绿**。
+- **②菜单被裁剪**：DOM 里菜单存在（10 项）但 `document.elementFromPoint` 命中 `.pty-bar`——`.tabbar{overflow-x:auto}` 裁剪了 `position:absolute` 子元素；原 e2e `toBeVisible()` 拦不住（裁剪元素仍有包围盒）。修复：`.quick-menu` 改 `position:fixed` + 开启时按 caret 视口矩形内联锚定（fixed 不受祖先 overflow 裁剪）。e2e 加强：真 `click()` 首个菜单项（Playwright 命中测试即回归守卫）并断言新建会话 `shellId='cmd'`。
+- **①浅色主题终端面**：上一轮为过 design 门禁把固定深色改成 `--surface-sunk`（半透明黑），浅色主题下成灰底白字。修复：插件主题文件（token 定义层，门禁豁免）新增 `--pty-bg/fg/bar-fg/bar-border/thumb` 固定深色面，styles.css 只 `var()` 引用；`PtyTerminal.vue` 运行时读面板计算底色 + `--pty-fg` 传 xterm theme；`scripts/custom-tokens-allow.json` 登记 `--pty-` 前缀（理由含用户拍板记录）。
+- **验证（真实浏览器 + 白色主题截图）**：修复后复跑诊断——`NEW_SESSION_SHELL= pwsh`、输入 `cd` 后缓冲区出现 PSReadLine 历史建议（`cd <本仓库根>\` 灰字预测）、菜单命中测试 `itemIsInsideMenu=true`。截图 `.temp/repro-shots/1-light-cd-suggest.png`（深色终端面+建议行）/ `2-quick-menu.png`（下拉 10 项含「默认」徽标）。
+- **存量断裂补修（收口时发现的 `pnpm check` 红）**：宿主 `SmartTerminalStoryHost.vue` story 壳把 `PtyTerminal.vue` 拉进 tsconfig.app/ct 两个 program（ADR-0002 通道），但其 `@xterm/*` import 在宿主 program 内不可解析（插件目录向上无 node_modules 祖先）→ 按「vue 统一映射」同 precedent 给 `tsconfig.app.json` / `tsconfig.ct.json` 补 `@xterm/xterm`、`@xterm/addon-fit` 的 paths → `pnpm check` **exit 0**（vue-tsc + eslint 0 errors/28 存量 warning + 组件约定 PASS + shared-deps PASS）。
+- **resize e2e 时序**：加强断言后测试 2 过；测试 1 的「服务端同步」比对原用固定 1200ms 等待，pwsh 重绘洪峰下控制帧排队误报（客户端 38x11 vs 服务端 122x31）→ 改轮询至一致（20s 上限），非产品缺陷（用户拖窗口实测同步正常）。**根因判定（2026-12-03 收口，Verified）**：轮询版双 worker 仍确定性失败 → ①活预览按测试1 完整时序回放（1280×720 视口、弹窗新建、`keyboard.type` echo 突发、缩 640×420、轮询）：**2ms 即同步、state=connected 全程**，产品链路排除缺陷；②`--workers=1` 复跑 → **2 passed**；③给 spec 加 `test.describe.configure({ mode: 'serial' })`（根因 = 测试2 并行连开 3 个 ConPTY 会话抢宿主线程池/会话资源，干扰测试1 的 resize 控制帧泵；仓内 im-gateway/design-system 有同型先例）→ 默认并行度复跑自动降为 1 worker，**2 passed (45.9s)**（/tmp/e2e-pty7.log、/tmp/e2e-pty8.log）。
+
 ## 诚实边界（Unverified，如实说明）
 
 - 运行实例 :51888 未侧载本插件新版（红线：agent 不停启用户进程）——发布走 plugin-publish-verify 流程后另行生效。

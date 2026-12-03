@@ -16,6 +16,10 @@ const ROUTE = manifest.frontend?.route ?? '/smart-terminal'
 const SHOTS = path.resolve(fileURLToPath(new URL('../../../screenshots/e2e/smart-terminal', import.meta.url)))
 
 test.describe('smart-terminal PTY smoke', () => {
+  // PTY 会话共享同一宿主（8 会话上限、ConPTY 子进程启动洪峰、WS 泵线程池）：
+  // 两用例并行时测试1 的 resize 端到端同步会被测试2 连开 3 终端干扰而超时（2026-12-03 双 worker 确定性失败、
+  // 单 worker 2/2 绿；真实预览按测试1 全时序回放 2ms 即同步，产品链路无缺陷）。参照 im-gateway 先例串行化。
+  test.describe.configure({ mode: 'serial' })
   test.describe.configure({ timeout: 240_000 })
 
   async function ptySessionDto(page: import('@playwright/test').Page, id: string) {
@@ -92,7 +96,14 @@ test.describe('smart-terminal PTY smoke', () => {
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { __ST_PTY_DEBUG__?: { size: () => { cols: number; rows: number } | null } }).__ST_PTY_DEBUG__?.size()?.cols ?? 0), { timeout: 15_000 })
       .toBeLessThan(size0!.cols)
-    await page.waitForTimeout(1200) // 控制帧到达 + 服务端翻转
+    // 轮询等到服务端尺寸跟上（固定短等待在 pwsh 重绘洪峰下会误报：控制帧落库有排队）
+    await expect
+      .poll(async () => {
+        const d = await ptySessionDto(page, sid!)
+        const s = await page.evaluate(() => (window as unknown as { __ST_PTY_DEBUG__?: { size: () => { cols: number; rows: number } | null } }).__ST_PTY_DEBUG__?.size() ?? null)
+        return s !== null && d.cols === s.cols && d.rows === s.rows
+      }, { timeout: 20_000, intervals: [500, 1000, 2000] })
+      .toBe(true)
     const sizeNow = await page.evaluate(() => (window as unknown as { __ST_PTY_DEBUG__?: { size: () => { cols: number; rows: number } | null } }).__ST_PTY_DEBUG__?.size() ?? null)
     const dto = await ptySessionDto(page, sid!)
     expect(
@@ -127,11 +138,17 @@ test.describe('smart-terminal PTY smoke', () => {
 
     // 记录既有 PTY 会话，点「打开终端」应免弹窗直建一个
     const token = await page.evaluate(() => localStorage.getItem('forge_api_token'))
-    const listJson = async (): Promise<{ id: string; cwd?: string }[]> => {
+    const metaRes = await page.request.get('/api/smart-terminal/pty/meta', {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
+    expect(metaRes.ok()).toBe(true)
+    const meta = (await metaRes.json()) as { supported: boolean; defaultShellId?: string | null }
+    expect(meta.supported, 'PTY meta supported=false？').toBe(true)
+    const listJson = async (): Promise<{ id: string; cwd?: string; shellId?: string }[]> => {
       const res = await page.request.get('/api/smart-terminal/pty/sessions', {
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       })
-      const body = (await res.json()) as { data?: { id: string; cwd?: string }[] } | { id: string; cwd?: string }[]
+      const body = (await res.json()) as { data?: { id: string; cwd?: string; shellId?: string }[] } | { id: string; cwd?: string; shellId?: string }[]
       return Array.isArray(body) ? body : (body.data ?? [])
     }
     const beforeIds = new Set((await listJson()).map((s) => s.id))
@@ -142,6 +159,8 @@ test.describe('smart-terminal PTY smoke', () => {
     expect(created, '「打开终端」未创建 PTY 会话').toBeTruthy()
     // 工作目录回落用户主目录（后端 StStartDir.Resolve(null)）
     expect(created!.cwd, '默认终端工作目录应为用户主目录').toBeTruthy()
+    // 单一真源回归守卫：缺省壳实建 == meta.defaultShellId（曾有「meta 报 pwsh 实开 cmd」双源缺陷）
+    expect(created!.shellId, '「+」直开的壳应与 meta.defaultShellId 同源').toBe(meta.defaultShellId)
 
     // WS 接入 connected
     await expect
@@ -154,6 +173,16 @@ test.describe('smart-terminal PTY smoke', () => {
     await expect(menu).toBeVisible()
     await expect(menu.locator('.qi-def').first(), '下拉未标注默认终端').toBeVisible()
     await expect(menu.getByTestId('st-quick-other')).toBeVisible()
+
+    // 真点菜单项（Playwright 命中测试会拦截被 .tabbar overflow 裁剪的假可见——曾有此缺陷）
+    const idsBeforeItem = new Set((await listJson()).map((s) => s.id))
+    await menu.locator('.quick-item').first().click()
+    await expect
+      .poll(async () => (await listJson()).filter((s) => !idsBeforeItem.has(s.id)).length, { timeout: 30_000 })
+      .toBe(1)
+    const picked = (await listJson()).find((s) => !idsBeforeItem.has(s.id))!
+    // 列表首项 = cmd 壳（检测器输出顺序），确认点到的是真实终端项
+    expect(picked.shellId).toBe('cmd')
 
     // 主按钮「+」再直开第二个默认终端标签。注意：面板只渲染活动标签（单 pane），
     // 所以断言 = 后端多出第二个会话 + 新标签出现 + 活动面板仍为 1 个。

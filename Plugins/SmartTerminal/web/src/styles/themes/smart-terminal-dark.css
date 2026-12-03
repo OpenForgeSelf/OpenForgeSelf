@@ -13,6 +13,8 @@
   --surface-sunk:rgba(0,0,0,.28);--surface-block:rgba(0,0,0,.18);--surface-cmd:rgba(0,0,0,.3);--overlay:rgba(0,0,0,.55);
   --shadow-glass:0 6px 24px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.04);
   --shadow-pop:0 24px 60px rgba(0,0,0,.65);
+  /* PTY 真终端固定深色面：xterm 默认 ANSI 色板按深底设计，浅色宿主主题下半透明下沉面会变灰底白字（用户 2026-12-03 拍板终端面恒定深色，对齐 Windows Terminal 观感） */
+  --pty-bg:#101014;--pty-fg:#C9CED8;--pty-bar-fg:#9AA0B4;--pty-bar-border:rgba(255,255,255,.08);--pty-thumb:rgba(255,255,255,.18);
   --font-display:"Noto Serif SC","LXGW WenKai","Songti SC",ui-serif,serif;
   --font-serif:"LXGW WenKai","Noto Serif SC","Songti SC",serif;
   --font-sans:"Inter","PingFang SC","Microsoft YaHei",system-ui,sans-serif;

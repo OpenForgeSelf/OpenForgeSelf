@@ -7,6 +7,7 @@
 - **宿主基建修复**：vite '/api' 代理 `ws: true`；插件 web check 路径深度 bug 与 tsconfig 类型解析（依赖统一批遗留断裂）；宿主 package.json + @xterm/xterm、@xterm/addon-fit（MIT，仅内联进插件 bundle）。
 - **e2e**：`smart-terminal-pty.spec.ts` 真实浏览器全链路冒烟（双向 I/O、端到端 resize、exit 帧、关标签、无 JS 异常）。
 - **增量（用户追加）：Windows Terminal 式「+」快捷开终端**：`PtySessionService.DefaultShellId` + meta 下发 `defaultShellId`（系统环境默认终端单一真源）；tabbar 分体「+」——主按钮免弹窗直开默认终端（cwd 回落用户主目录）、箭头下拉列可用终端并标「默认」+「其他会话」入口、点外收起；空态「打开终端」快捷按钮；新建弹窗默认壳从硬编码 bash 改为跟随检测器。
+- **二轮修复（用户实点反馈四缺陷）**：①终端面恒定深色（新增 `--pty-*` token 面 + xterm 运行时读取，浅色主题不再灰底白字；`--pty-` 前缀登记例外册）；②下拉菜单 `position:fixed` 锚定逃逸 `.tabbar` overflow 裁剪（此前 e2e `toBeVisible` 假阳性，已加真点击命中守卫）；③④后端 `Create(null)` 默认壳与 meta 同源（修复「meta 报 pwsh 实开 cmd」，PSReadLine 历史建议随之生效）。resize e2e 双 worker 确定性超时经「预览全时序回放 2ms 同步 + 单 worker 复跑绿」判定为**用例并行互扰非产品缺陷**，spec 已串行化（详见 05 二轮段）。
 
 ## Validation
 

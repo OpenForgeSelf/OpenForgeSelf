@@ -1,7 +1,7 @@
 ﻿# 11-troubleshooting — 故障知识库
 
 > 状态：在役（2026-10-17 升级为「问题类闭环」知识库）
-> 最后更新：2026-11-21
+> 最后更新：2026-12-04
 
 本目录三层分工（同一事实只放一处）：
 - **[problem-classes/](problem-classes/README.md)** — 问题类台账：不变量 + 特征签名 + canonical fix + 守卫（「这类事为什么再犯、怎么防」的唯一真源，设计/修复前先查tags检索表）
@@ -21,6 +21,8 @@
 | 根 `pnpm dev` 需启动宿主前后端 | case [2026-11-16 根开发入口](cases/2026-11-16-dev-api-multi-instance.md) → [PC-007](problem-classes/PC-007-manual-dev-launch-silent-trap.md) |
 | Agent 委派「成功」但进程未退出/状态不一致 | [PC-004](problem-classes/PC-004-agent-report-vs-process-terminal-state.md)（候选，待定性） |
 | OAR 过早 Succeeded / 假 bundled available | case [2026-11-20](cases/2026-11-20-oar-early-exit-and-bundled-fake.md) → [PC-037](problem-classes/PC-037-oar-honesty-without-evidence.md) |
+| Agent 任务成功但结果为空、JSON 截断、text_delta 被错误换行 | case [2026-11-30 可读回复投影](cases/2026-11-30-agenthub-readable-reply-projection.md) → [PC-055](problem-classes/PC-055-readable-reply-evidence-projection.md) |
+| 会话/任务详情长期「模型未记录」、运行时 `session.status` 的模型没落库 | case [2026-12-04 会话模型未记录](cases/2026-12-04-agenthub-session-model-not-recorded.md) → [PC-056](problem-classes/PC-056-runtime-metadata-not-persisted-folded-shape.md) |
 | 外部 MCP 握手 `-32602 Invalid request parameters`、新增连接/测试失败、握手成功仍报「测试失败」、编辑不回显 | case [2026-10-17 外部 MCP 客户端合规](cases/2026-10-17-mcp-external-client-protocol.md) → [PC-008](problem-classes/PC-008-mcp-external-client-protocol.md) |
 | 外部 MCP stdio 配 `npx` 报 400「无法启动外部 MCP 进程…系统找不到指定的文件」，或进程起了但 tools/list 永远超时（服务器沉默） | case [2026-10-18 npx 三层全灭](cases/2026-10-18-mcp-stdio-npx-windows-shim.md) → [PC-010](problem-classes/PC-010-mcp-stdio-launch-and-framing.md) |
 | 子进程命令输出中文乱码（全 `?`/U+FFFD）、`run_terminal_command` 返回坏文本而 `read_file` 正常 | case [2026-10-22 固定码页解码](cases/2026-10-22-process-output-fixed-codepage-decode.md) → [PC-011](problem-classes/PC-011-process-output-fixed-codepage-decode.md) |

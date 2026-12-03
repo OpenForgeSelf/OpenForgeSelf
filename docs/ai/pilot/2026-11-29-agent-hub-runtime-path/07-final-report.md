@@ -20,7 +20,7 @@
 - Worker：`Plugins/AgentHub/RuntimeWorker/{package.json,tsconfig.json,src/handlers.ts,src/stdio.ts,src/stdio.test.ts}`。
 - 后端测试：`ForgeSelf.Api.Tests/Plugins/AgentHub/{AgentHubDelegationRuntimeTests.cs,AgentHubRegistryTests.cs,AgentHubRuntimeEventStoreTests.cs,AgentHubRuntimeProviderTests.cs,AgentHubTransportRoutingTests.cs,OarTransportTurnSettleTests.cs}`。
 - 浏览器测试：`ForgeSelf.Web/e2e/plugins/agent-hub/agent-hub.spec.ts`、`ForgeSelf.Web/e2e/trust/feature-map-reach.spec.ts`。
-- 真源与归档：`Plugins/AgentHub/docs/ui-design-brief.md`、`docs/02-features/032-agent-hub.md`、`docs/feature-map/agent-hub.md`、`docs/04-standards/packaging-upgrade-backup.md`、PC-053 与 case 文件及三处索引。
+- 真源与归档：`Plugins/AgentHub/docs/ui-design-brief.md`、`docs/02-features/032-agent-hub.md`、`docs/feature-map/agent-hub.md`、`docs/04-standards/packaging-upgrade-backup.md`、PC-055 与 case 文件及三处索引。
 - 工件与队列：`docs/ai/pilot/2026-11-29-agent-hub-runtime-path/00-07`、`TODO.md`、当天工作日记。
 - `ForgeSelf.Web/components.d.ts` 出现在工作树状态中，但 `git diff --` 无内容差异，只有换行提示；无业务语义改动（Verified）。
 
@@ -77,7 +77,7 @@ L4。核心真实执行链未通过；新增后端关键行为没有执行证据
 | 首次 Session 读取 500 | TODO「AgentHub 刷新后首次会话读取 500」 |
 | 当前 OAR 续接实际新建 Worker 会话 | TODO「AgentHub 恢复会话时保持原模型」 |
 | Worker stderr/URL 内嵌凭据脱敏未专项验证 | TODO「AgentHub Worker stderr 与 URL 凭据脱敏专项验证」 |
-| 任务结果空、JSON 截断、text_delta 错误换行 | PC-053 与 case `2026-11-30-agenthub-readable-reply-projection` |
+| 任务结果空、JSON 截断、text_delta 错误换行 | PC-055 与 case `2026-11-30-agenthub-readable-reply-projection` |
 
 ## 9. Process Evaluation
 
@@ -98,7 +98,7 @@ L4。核心真实执行链未通过；新增后端关键行为没有执行证据
 
 ## 10. 问题类归档
 
-- **PC-053**：任务结果投影丢弃可恢复的真实回复。真源 `docs/11-troubleshooting/problem-classes/PC-053-readable-reply-evidence-projection.md`。
+- **PC-055**：任务结果投影丢弃可恢复的真实回复。真源 `docs/11-troubleshooting/problem-classes/PC-055-readable-reply-evidence-projection.md`。
 - **case**：`docs/11-troubleshooting/cases/2026-11-30-agenthub-readable-reply-projection.md`。
 - **守卫**：`runtimePresent.spec.ts` 覆盖真实旧事件形状、完整事件恢复、流式分片与 reasoning 排除；`check-problem-classes.ps1` 已通过 53 个 PC 检查。
 - 其余阻断是测试环境、运行态激活或既有公共协议边界，已逐项映射到 TODO，不强行新建问题类。
@@ -116,4 +116,4 @@ L4。核心真实执行链未通过；新增后端关键行为没有执行证据
 
 ## 12. 悬空教训清单（必须为空）
 
-无。本报告每条问题、遗留和建议均已映射到 PC-053、case 或 `TODO.md` 逐字可检索条目。
+无。本报告每条问题、遗留和建议均已映射到 PC-055、case 或 `TODO.md` 逐字可检索条目。

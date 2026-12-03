@@ -16,7 +16,6 @@ import codebuddySvg from './assets/brands/codebuddy.svg?raw'
 import cursorSvg from './assets/brands/cursor.svg?raw'
 import dshSvg from './assets/brands/dsh.svg?raw'
 import factorySvg from './assets/brands/factory.svg?raw'
-import antigravitySvg from './assets/brands/antigravity.svg?raw'
 import devinSvg from './assets/brands/devin.svg?raw'
 import morphSvg from './assets/brands/morph.svg?raw'
 
@@ -33,19 +32,21 @@ const RAW: Record<string, string> = {
   cursor: cursorSvg,
   dsh: dshSvg,
   factory: factorySvg,
-  antigravity: antigravitySvg,
   devin: devinSvg,
   morph: morphSvg,
 }
 
 const dataUrlCache = new Map<string, string>()
 
-function toDataUrl(svg: string): string {
-  // <img> does not inherit CSS color — replace currentColor so brand marks stay visible.
+function toDataUrl(key: string, svg: string, ink: string): string {
+  // <img> 不继承文字颜色。浅色底上 fill="#fff" 的标志（如 Kimi）会看不见，改成当前文字色。
   const normalized = svg
     .trim()
-    .replace(/currentColor/gi, '#1f1a17')
-  const encoded = encodeURIComponent(normalized)
+    .replace(/currentColor/gi, ink)
+  const recolored = key === 'kimi' ? normalized
+    .replace(/fill="#fff(?:fff)?"/gi, `fill="${ink}"`)
+    .replace(/fill="white"/gi, `fill="${ink}"`) : normalized
+  const encoded = encodeURIComponent(recolored)
     .replace(/'/g, '%27')
     .replace(/"/g, '%22')
   return `data:image/svg+xml,${encoded}`
@@ -60,15 +61,16 @@ export function normalizeBrandKey(id?: string | null): string {
  * Resolve brand icon data URL for a runtimeId or vendor.
  * Returns null when no asset — UI should fall back to a glyph.
  */
-export function brandIconUrl(runtimeOrVendor?: string | null): string | null {
+export function brandIconUrl(runtimeOrVendor?: string | null, ink = '#1f1a17'): string | null {
   const key = normalizeBrandKey(runtimeOrVendor)
   if (!key || key === 'scripted') return null
   const raw = RAW[key]
   if (!raw) return null
-  let url = dataUrlCache.get(key)
+  const cacheKey = `${key}|${ink}`
+  let url = dataUrlCache.get(cacheKey)
   if (!url) {
-    url = toDataUrl(raw)
-    dataUrlCache.set(key, url)
+    url = toDataUrl(key, raw, ink)
+    dataUrlCache.set(cacheKey, url)
   }
   return url
 }

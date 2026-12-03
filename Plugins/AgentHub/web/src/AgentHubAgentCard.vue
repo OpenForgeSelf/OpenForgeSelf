@@ -12,7 +12,6 @@ import { ElButton } from 'element-plus'
 
 const props = defineProps<{
   agent: AgentDto
-  probing: boolean
 }>()
 
 /** Prefer Oar AccessPoint RuntimeId for brand icon; else vendor. */
@@ -25,7 +24,6 @@ function brandRuntimeId(): string | undefined {
 const emit = defineEmits<{
   edit: []
   remove: []
-  probe: []
   trust: []
   revoke: []
 }>()
@@ -71,7 +69,7 @@ function healthLabel(): string {
     case 'Missing':
       return '不可用'
     default:
-      return '未探测'
+      return '未知'
   }
 }
 
@@ -84,7 +82,7 @@ function apHealthLabel(h?: string): string {
     case 'Missing':
       return '缺失'
     default:
-      return '未探测'
+      return '未知'
   }
 }
 </script>

@@ -2,9 +2,8 @@
 /**
  * Agent 登记 / 编辑表单（内联展开，不用弹窗——弹窗与后面授信弹窗的 z-index 会打架）。
  *
- * 关键设计：交互口「不填 = 按 profile 预填」。所以新增时默认把交互口区域留空，
- * 只在编辑已有 agent 时展示其交互口（只读展示，不改——改交互口属高级操作，
- * 首版收敛到「用 profile 默认」这一条路径，避免把手写参数模板的口子开太大）。
+ * 关键设计：新增时按厂商标识写入 OAR 交互口（RuntimeId = vendor）。
+ * 编辑不改已有交互口。没有内置 CLI profile 的运行时也必须有这一口，否则委派会被拒。
  */
 
 import { computed, reactive, watch } from 'vue'
@@ -14,6 +13,8 @@ import { ElButton } from 'element-plus'
 const props = defineProps<{
   agents: AgentDto[]
   editingId: number | null
+  /** 从某条运行时点「登记」时预填名称和厂商。 */
+  preset?: { name: string; vendor: string } | null
 }>()
 
 const emit = defineEmits<{
@@ -50,10 +51,15 @@ const isEdit = computed(() => props.editingId != null)
 
 /** 进入编辑时回填表单。 */
 watch(
-  () => props.editingId,
-  (id) => {
+  () => [props.editingId, props.preset?.name, props.preset?.vendor] as const,
+  () => {
+    const id = props.editingId
     if (id == null) {
       resetForm()
+      if (props.preset) {
+        form.name = props.preset.name
+        form.vendor = props.preset.vendor
+      }
       return
     }
     const a = props.agents.find((x) => x.id === id)
@@ -130,8 +136,16 @@ function onSubmit() {
       allowedCwds: splitLines(form.allowedCwdsText),
       writableCwds: splitLines(form.writableCwdsText),
     },
-    // 新增时不传 accessPoints → 后端按 profile 预填默认交互口
-    accessPoints: isEdit.value ? undefined : undefined,
+    // 新增时按厂商标识建 OAR 交互口。没有内置 CLI profile 的运行时（如 grok）否则会登记成功但委派 400。
+    accessPoints: isEdit.value
+      ? undefined
+      : [{
+          transport: 'Oar',
+          runtimeId: vendor,
+          mode: 'Session',
+          isDefault: true,
+          cancelSupported: true,
+        }],
   }
   emit('submit', body, props.editingId)
 }
@@ -140,80 +154,81 @@ function onSubmit() {
 <template>
   <div class="ok-formbox">
     <div class="ok-formbox__title">{{ isEdit ? '编辑 Agent' : '登记新 Agent' }}</div>
+    <div class="ok-formbox__body">
 
     <div class="ok-grid2">
       <div>
-        <label class="ok-flabel">显示名 *</label>
-        <input class="ok-input" v-model="form.name" placeholder="例如：本机 Codex" />
+        <label class="ok-flabel" for="ok-agent-name">显示名 *</label>
+        <input id="ok-agent-name" name="name" class="ok-input" v-model="form.name" placeholder="例如：本机 Codex" />
       </div>
       <div>
-        <label class="ok-flabel">厂商标识 *（决定用哪个 profile 预填交互口）</label>
-        <input class="ok-input" v-model="form.vendor" list="ok-vendor-presets" placeholder="opencode / codex / qodercli / claude" />
+        <label class="ok-flabel" for="ok-agent-vendor">厂商标识 *（决定用哪个 profile 预填交互口）</label>
+        <input id="ok-agent-vendor" name="vendor" class="ok-input" v-model="form.vendor" list="ok-vendor-presets" placeholder="opencode / codex / qodercli / claude" />
         <datalist id="ok-vendor-presets">
           <option v-for="v in VENDOR_PRESETS" :key="v.value" :value="v.value">{{ v.label }}</option>
         </datalist>
       </div>
       <div>
-        <label class="ok-flabel">类型</label>
-        <select class="ok-input" v-model="form.kind">
+        <label class="ok-flabel" for="ok-agent-kind">类型</label>
+        <select id="ok-agent-kind" name="kind" class="ok-input" v-model="form.kind">
           <option value="Coding">Coding（写代码）</option>
           <option value="Generic">Generic（通用）</option>
         </select>
       </div>
       <div>
-        <label class="ok-flabel">擅长标签（逗号分隔）</label>
-        <input class="ok-input" v-model="form.tagsText" placeholder="refactor, test, docs" />
+        <label class="ok-flabel" for="ok-agent-tags">擅长标签（逗号分隔）</label>
+        <input id="ok-agent-tags" name="tags" class="ok-input" v-model="form.tagsText" placeholder="refactor, test, docs" />
       </div>
       <div>
-        <label class="ok-flabel">默认工作目录</label>
-        <input class="ok-input" v-model="form.defaultCwd" placeholder="D:\\src\\my-proj\\xxx" />
+        <label class="ok-flabel" for="ok-agent-cwd">默认工作目录</label>
+        <input id="ok-agent-cwd" name="defaultCwd" class="ok-input" v-model="form.defaultCwd" placeholder="选择 Agent 运行时的默认工作目录" />
       </div>
       <div>
-        <label class="ok-flabel">选路优先级（大者优先）</label>
-        <input class="ok-input" type="number" v-model.number="form.priority" />
+        <label class="ok-flabel" for="ok-agent-priority">选路优先级（大者优先）</label>
+        <input id="ok-agent-priority" name="priority" class="ok-input" type="number" v-model.number="form.priority" />
       </div>
     </div>
 
     <div class="ok-formbox__sect">策略</div>
     <div class="ok-grid3">
       <div>
-        <label class="ok-flabel">默认权限模式</label>
-        <select class="ok-input" v-model="form.permissionMode">
+        <label class="ok-flabel" for="ok-agent-permission">默认权限模式</label>
+        <select id="ok-agent-permission" name="permissionMode" class="ok-input" v-model="form.permissionMode">
           <option value="read-only">read-only</option>
           <option value="workspace-write">workspace-write</option>
           <option value="accept-edits">accept-edits</option>
         </select>
       </div>
       <div>
-        <label class="ok-flabel">执行超时（秒）</label>
-        <input class="ok-input" type="number" v-model.number="form.timeoutSeconds" />
+        <label class="ok-flabel" for="ok-agent-timeout">执行超时（秒）</label>
+        <input id="ok-agent-timeout" name="timeoutSeconds" class="ok-input" type="number" v-model.number="form.timeoutSeconds" />
       </div>
       <div>
-        <label class="ok-flabel">审批超时（秒，超时按拒绝）</label>
-        <input class="ok-input" type="number" v-model.number="form.approvalTimeoutSeconds" />
+        <label class="ok-flabel" for="ok-agent-approval-timeout">审批超时（秒，超时按拒绝）</label>
+        <input id="ok-agent-approval-timeout" name="approvalTimeoutSeconds" class="ok-input" type="number" v-model.number="form.approvalTimeoutSeconds" />
       </div>
       <div>
-        <label class="ok-flabel">并发上限</label>
-        <input class="ok-input" type="number" v-model.number="form.maxConcurrency" />
+        <label class="ok-flabel" for="ok-agent-concurrency">并发上限</label>
+        <input id="ok-agent-concurrency" name="maxConcurrency" class="ok-input" type="number" v-model.number="form.maxConcurrency" />
       </div>
       <div>
-        <label class="ok-flabel">允许的工作目录（每行一个，空=仅默认目录）</label>
-        <textarea class="ok-input ok-textarea ok-textarea--sm" v-model="form.allowedCwdsText" rows="3"></textarea>
+        <label class="ok-flabel" for="ok-agent-allowed-cwds">允许的工作目录（每行一个，空=仅默认目录）</label>
+        <textarea id="ok-agent-allowed-cwds" name="allowedCwds" class="ok-input ok-textarea ok-textarea--sm" v-model="form.allowedCwdsText" rows="3"></textarea>
       </div>
       <div>
-        <label class="ok-flabel">允许写操作的目录（每行一个，空=全禁写）</label>
-        <textarea class="ok-input ok-textarea ok-textarea--sm" v-model="form.writableCwdsText" rows="3"></textarea>
+        <label class="ok-flabel" for="ok-agent-writable-cwds">允许写操作的目录（每行一个，空=全禁写）</label>
+        <textarea id="ok-agent-writable-cwds" name="writableCwds" class="ok-input ok-textarea ok-textarea--sm" v-model="form.writableCwdsText" rows="3"></textarea>
       </div>
     </div>
 
     <div class="ok-grid2">
       <div>
-        <label class="ok-flabel">备注</label>
-        <input class="ok-input" v-model="form.notes" placeholder="可选" />
+        <label class="ok-flabel" for="ok-agent-notes">备注</label>
+        <input id="ok-agent-notes" name="notes" class="ok-input" v-model="form.notes" placeholder="可选" />
       </div>
       <div class="ok-checkline">
         <label class="ok-scope">
-          <input type="checkbox" v-model="form.enabled" />
+          <input id="ok-agent-enabled" name="enabled" type="checkbox" v-model="form.enabled" />
           <span>启用（启用后才可被委派选中）</span>
         </label>
       </div>
@@ -222,7 +237,8 @@ function onSubmit() {
     <div class="ok-formbox__note">
       {{ isEdit
         ? '交互口沿用登记时按 profile 预填的配置，此处不展示。需要改参数模板请直接改数据根下的 Profiles 覆盖版本。'
-        : '交互口留空 = 按厂商 profile 预填（推荐）。登记后可用「探测」验证可执行文件与版本，并显式「授信」放开自动放行范围。' }}
+        : '登记会按厂商标识建立 OAR 交互口，委派走这一口。本机是否已安装，到「本机 Agent」看；要自动放行再显式「授信」。' }}
+    </div>
     </div>
 
     <div class="ok-formbox__actions">
@@ -236,6 +252,12 @@ function onSubmit() {
 
 <style>
 .ok-formbox {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  max-height: 100%;
+  box-sizing: border-box;
   background: var(--el-bg-color);
   border: 1px solid var(--el-color-primary-light-7);
   border-radius: var(--el-border-radius-base, 6px);
@@ -243,9 +265,16 @@ function onSubmit() {
   margin-bottom: 14px;
 }
 .ok-formbox__title {
+  flex-shrink: 0;
   font-size: 15px;
   font-weight: 600;
   margin-bottom: 12px;
+}
+.ok-formbox__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 .ok-formbox__sect {
   font-size: 13px;
@@ -265,9 +294,14 @@ function onSubmit() {
   border-radius: var(--el-border-radius-base, 6px);
 }
 .ok-formbox__actions {
+  flex-shrink: 0;
   display: flex;
+  justify-content: flex-end;
   gap: 10px;
   margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
+  background: var(--el-bg-color);
 }
 .ok-flabel {
   display: block;

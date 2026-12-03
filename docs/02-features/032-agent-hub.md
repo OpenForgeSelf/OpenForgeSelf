@@ -2,7 +2,7 @@
 feature_key: F032
 feature_no: 032
 status: implemented
-last_updated: 2026-11-20
+last_updated: 2026-11-30
 aliases: ["032-agent-hub"]
 ---
 
@@ -45,14 +45,18 @@ aliases: ["032-agent-hub"]
 
 持久化位置：**插件数据目录** `{数据根}/plugins/agent-hub/config.json`（生产即 `~/.forgeself/plugins/agent-hub/config.json`），随数据走、发布覆盖不影响；文件损坏时退回默认并告警，不阻断插件。
 
-## 4. 前端（AgentHubView.vue 扫描区）
+## 4. 前端产品路径
 
-Agent 目录 tab 工具栏下方新增「附加扫描目录」配置块：textarea（每行一个目录）+ 保存按钮；保存后回填后端规范化结果并提示「重新扫描即生效」；读取失败红色提示（操作成败可见，§3.4 交互要求）。
+当前主路径不是旧的「Agent 目录」页，而是「本机 Agent → 模型 / 安装 → 发起委派 → 任务台 / 会话」。产品 Runtime 列表只展示 OAR 运行时；卡片安装态与委派下拉共用同一判定。委派不再限于已登记 Agent，已安装的 Runtime 可直接选用；新会话携带用户点选的模型，续接沿用会话模型。
+
+任务标题、任务回复、事件流和会话 Records 默认显示可读投影，协议 JSON 收进可展开原文。安装与模型异步操作先显示局部加载，旧请求不得覆盖新结果。完整交互与五态由 [`Plugins/AgentHub/docs/ui-design-brief.md`](../../Plugins/AgentHub/docs/ui-design-brief.md) 维护，本节不重复交互细节。
+
+附加扫描目录仍由 `api/agent-hub/settings` 读写，但不再作为产品页独立「目录页」描述。
 
 ## 5. 验证与已知事项
 
 - 单测 `AgentHubProbeSettingsTests`（8 个）：附加目录命中 / Windows 扩展名补全 / 绝对路径回归 / 空目录不抛 / 设置存储默认值·落盘重载·规范化·损坏文件容错。
-- e2e `ForgeSelf.Web/e2e/plugins/agent-hub/agent-hub.spec.ts`：新增「设置写往返（GET→PUT→GET 持久化）」+「扫描区配置输入 UI 交互」两用例；并修复既有标题断言（版本徽标 → 前缀匹配）。
+- e2e `ForgeSelf.Web/e2e/plugins/agent-hub/agent-hub.spec.ts`：保留一条真实主链路冒烟，覆盖已安装 Runtime、模型点选、委派 POST、任务终态与会话模型读回；不 mock 模型或执行结果。
 - **发布坑（v1.0.9 实证）**：版本化更新（`POST /api/plugin/update`）只把新前端产物放进 `versions/<v>/web/dist`，但前端中间件解析**插件根目录 `web/dist`** → 页面仍跑旧 bundle。发布后必须补拷：`versions/<v>/web/dist/*` → 根 `web/dist/`，并 grep 新增关键词核验（见 `plugin-publish-verify` troubleshooting）。
 - **已闭合（2026-11-19 remaining-close）**：`AgentHubAgentsController` / `AgentHubTasksController` 类级 `[Authorize("ApiKeyPolicy")]` + `AgentHubAuthTests` 程序集守卫。
 
@@ -90,8 +94,12 @@ Agent 目录 tab 工具栏下方新增「附加扫描目录」配置块：textar
 | 安装态诚实 | Worker 补充项须读 `runtime.installation`；仅 `kind=available && via=executable` → `Available=true`；无 `installation` → `not_found`（**禁止** `{available, via:bundled}` 假绿）；`bundled` 仅当 installation 原样声明 |
 | Prompt 结算诚实 | `OarTransport.RunPromptBufferedAsync` 经 `OarPromptTurnGate` 等待 `session.status` idle+turn / `turn_ended`（可超时取消）；**禁止** `Delay(50)` 后早退 `Succeeded`（PC-037） |
 | 品牌图标 | 插件前端内联 `@botiverse/oar` brands SVG；缺图标用字母 glyph，禁止统一占位 |
-| 页签分区 | 「Runtime 检测」与「会话」**分属两个顶栏页签**（2026-11-20）：检测页仅 Runtime 库存（发现/安装/一键探测）；会话页仅 Steer/Abort/Records，不叠长 Runtime 列表 |
-| Runtime / Agent 探测粒度 | **Runtime**：单卡「检查」+ 库存区主操作「一键探测」（对当前产品面列表并发调用既有 `POST …/runtimes/{id}/probe`，并发上限 3；每卡进度 + 聚合成功/失败；无 batch 端点）。**Agent**：仍仅单卡「探测」`POST …/agents/{id}/probe`。面板「刷新」只重拉列表（`listRuntimes`/`listSessions`），**不**触发探测。pilot：`docs/ai/pilot/2026-11-19-oar-runtime-probe-all/`（证据：`AgentHubView.vue` `runProbeAllRuntimes` / `runRuntimeProbe`） |
+| 页签分区 | 「本机 Agent」与「会话」分属顶栏页签（2026-11-29）：安装态、登记授信、模型弹窗在同一页；会话页仅 Steer/Abort/Records。不再单独设「Agent 目录」 |
+| 探测粒度 | 产品面只有「一键探测」：对当前列表并发调用既有 `POST …/runtimes/{id}/probe`，并发上限 3；每卡进度 + 聚合成功/失败；不展开原始 JSON。会话页「刷新」只重拉 Runtime/Session 列表，**不**触发探测。单卡「检查」和目录页「探测」已从界面移除 |
+| Runtime 身份 | 探测与委派使用同一 Runtime 记录；无 CLI profile 的 Runtime 也以自身 RuntimeId 获得默认 OAR 交互口，不因没有登记 Agent 而变成「没有可用交互口」 |
+| 模型选择 | 模型弹窗先加载再显示名单，只有用户点选才在卡片标记「已选」；新会话把模型送入 OAR `session.open` 并随会话保存。向已有会话提交时沿用保存的模型，但当前 Transport 仍新建 Worker 会话执行，不声称已调用 `session.resume` |
+| 可读输出 | 任务标题使用提示词摘要；任务结果、事件与 Records 默认可读，原始 JSON 折叠；损坏或乱码内容有明确替代文案 |
+| 安装态 | 卡片和委派下拉统一使用 `installBadge` 的人类可读安装态；`not_found` / `unsupported` / `bundled` 不直接暴露给用户 |
 
 真源审计样例（Cloud Agent 机）：仅 Grok 为 executable+登录；Claude/Codex/OpenCode=`not_found`。pilot：`docs/ai/pilot/2026-11-19-oar-agenthub-ux-real/`。  
 prod-honesty 闭环：`docs/ai/pilot/2026-11-20-oar-prod-honesty/` · PC-037。

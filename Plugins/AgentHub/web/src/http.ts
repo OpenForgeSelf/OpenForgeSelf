@@ -209,6 +209,8 @@ export interface DelegationRequest {
   accessPointId?: number
   cwd?: string
   permissionMode?: string
+  /** 本次委派显式选择的模型；续接时以会话已保存的模型为准。 */
+  model?: string
   /** P3 续接 SessionKey */
   sessionKey?: string
   sessionRef?: string
@@ -301,6 +303,7 @@ export interface TaskEventDto {
   seq: number
   type: string
   payload?: string | null
+  payloadJson?: string | null
   truncated?: boolean
   timestamp?: string
 }
@@ -674,7 +677,10 @@ export function streamTaskEvents(
 
 /** 读取本插件当前运行版本（宿主 /api/plugin 清单，request 已解包 data），用于界面展示自身版本。 */
 export async function fetchPluginVersion(pluginId: string): Promise<string> {
-  const list = await request<Array<{ id: string; version: string }>>('/api/plugin', { method: 'GET' })
+  const list = await request<Array<{ id: string; version: string }>>('/api/plugin', {
+    method: 'GET',
+    signal: AbortSignal.timeout(10_000),
+  })
   const mine = (list ?? []).find((p) => p?.id === pluginId)
   return mine?.version ?? ''
 }

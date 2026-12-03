@@ -153,6 +153,14 @@ public sealed class PtySessionService : IDisposable
                 throw new SmartTerminalException("shell_unavailable", "壳当前不可用: " + byId.DisplayName, 400);
             return byId;
         }
+        // 省略壳 = 系统默认终端：必须与 DefaultShellId/meta.defaultShellId 同源（PreferDefaultShellId）。
+        // 直接按检测列表顺序回落会选中排前的 cmd，与前端下拉「默认」标记不一致（2026-12-03 用户实测纠偏）。
+        var preferredId = _shells.PreferDefaultShellId();
+        if (!string.IsNullOrWhiteSpace(preferredId))
+        {
+            var preferred = _shells.Find(preferredId!);
+            if (preferred is { Available: true }) return preferred;
+        }
         var fallback = _shells.ListProfiles()
             .FirstOrDefault(p => p.Available && (p.Kind == "pwsh" || p.Kind == "powershell" || p.Kind == "cmd"))
             ?? _shells.ListProfiles().FirstOrDefault(p => p.Available);

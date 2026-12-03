@@ -41,14 +41,19 @@ function setState(next: PanelState) {
   else if (next === 'exited' || next === 'closed') emit('status', 'disconnected')
 }
 
-/** 解析 .pty-panel 计算底色供 xterm 使用（它不解析 CSS 变量）；全透明时返回 undefined 走 xterm 默认 */
-function resolvePanelBg(): string | undefined {
+/** 解析终端面配色供 xterm 使用（它不解析 CSS 变量）：底色读 .pty-panel 计算值，前景取 --pty-fg token */
+function resolvePanelTheme(): { background?: string; foreground?: string } {
   const el = hostEl.value
-  if (!el) return undefined
+  const out: { background?: string; foreground?: string } = {}
+  if (!el) return out
   const src = el.closest('.pty-panel') ?? el
-  const bg = getComputedStyle(src).backgroundColor
+  const cs = getComputedStyle(src)
+  const bg = cs.backgroundColor
   // 结尾 alpha=0 视为全透明，交给 xterm 默认底色
-  return bg && !/0\)$/.test(bg.trim()) ? bg : undefined
+  if (bg && !/0\)$/.test(bg.trim())) out.background = bg
+  const fg = cs.getPropertyValue('--pty-fg').trim()
+  if (fg) out.foreground = fg
+  return out
 }
 
 function ensureTerminal(): Terminal {
@@ -60,8 +65,8 @@ function ensureTerminal(): Terminal {
     fontFamily: 'ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace',
     fontSize: 13,
     scrollback: 5000,
-    // 底色同理：运行时读 .pty-panel 计算值（--surface-sunk 终端下沉面），保持与主题 token 单一真源
-    theme: { background: resolvePanelBg() },
+    // 底色/字色同理：运行时读固定深色终端面，保持与主题 token 单一真源
+    theme: resolvePanelTheme(),
   })
   fit = new FitAddon()
   term.loadAddon(fit)

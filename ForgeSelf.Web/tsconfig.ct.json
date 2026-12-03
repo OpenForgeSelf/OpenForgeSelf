@@ -30,7 +30,10 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
-      "vue": ["./node_modules/vue"]
+      "vue": ["./node_modules/vue"],
+      /* 同 tsconfig.app：插件 PTY 面板的 @xterm import 统一解析到宿主这一份 */
+      "@xterm/xterm": ["./node_modules/@xterm/xterm"],
+      "@xterm/addon-fit": ["./node_modules/@xterm/addon-fit"]
     }
   },
   /* 只收画廊自身与 CT 配置：src/** 的 story / ct.spec 由 tsconfig.app.json 负责（避免重复进两个 program） */

@@ -9,16 +9,20 @@
 
 import { computed, ref } from 'vue'
 import type { TaskEventDto } from './http'
+import { hasReadablePayload, readablePayload, taskEventPayload } from './runtimePresent'
 
 const props = defineProps<{
   events: TaskEventDto[]
+  loading?: boolean
 }>()
 
 /** 折叠开关：默认只展开「有内容」的事件类型，噪音类型（Meta）默认收起。 */
 const showMeta = ref(false)
 
 const visibleEvents = computed(() =>
-  showMeta.value ? props.events : props.events.filter((e) => e.type !== 'Meta'),
+  showMeta.value ? props.events : props.events.filter(
+    (e) => e.type === 'Exit' || hasReadablePayload(taskEventPayload(e), e.type),
+  ),
 )
 
 const hiddenCount = computed(() => props.events.length - visibleEvents.value.length)
@@ -51,21 +55,8 @@ function typeMeta(type: string): { label: string; cls: string } {
   }
 }
 
-/** 从 payload JSON 中尽力抽取可读文本（payload 是上游原始片段，结构不保证统一）。 */
 function payloadText(evt: TaskEventDto): string {
-  if (!evt.payload) return ''
-  try {
-    const obj = JSON.parse(evt.payload) as Record<string, unknown>
-    // 常见的几个载荷字段，按优先级取；都没有就原样展示 JSON
-    for (const k of ['text', 'message', 'content', 'detail', 'command', 'path', 'name']) {
-      const v = obj[k]
-      if (typeof v === 'string' && v) return v
-    }
-    return evt.payload
-  } catch {
-    // 非 JSON 载荷（如纯文本片段）原样返回
-    return evt.payload
-  }
+  return readablePayload(taskEventPayload(evt), evt.type)
 }
 
 function timeText(ts?: string): string {
@@ -78,14 +69,22 @@ function timeText(ts?: string): string {
 <template>
   <div class="ok-stream">
     <div class="ok-stream__head">
-      <span class="ok-stream__title">事件流（{{ events.length }}）</span>
+      <span class="ok-stream__title">
+        事件流（{{ visibleEvents.length }}<template v-if="hiddenCount > 0"> / {{ events.length }}</template>）
+      </span>
       <label v-if="hiddenCount >= 0" class="ok-stream__toggle">
-        <input type="checkbox" v-model="showMeta" />
+        <input id="agent-hub-show-meta" name="showMeta" type="checkbox" v-model="showMeta" />
         <span>显示元信息{{ hiddenCount > 0 && !showMeta ? `（已折叠 ${hiddenCount} 条）` : '' }}</span>
       </label>
     </div>
 
-    <div v-if="!visibleEvents.length" class="ok-stream__empty">暂无事件。</div>
+    <div v-if="loading" class="ok-stream__empty">正在读取事件…</div>
+    <div v-else-if="!visibleEvents.length" class="ok-stream__empty">
+      <template v-if="events.length">
+        暂无可读事件。另有 {{ events.length }} 条元信息，勾选上方「显示元信息」可查看。
+      </template>
+      <template v-else>暂无事件。</template>
+    </div>
 
     <ul v-else class="ok-stream__list">
       <li v-for="e in visibleEvents" :key="e.seq" class="ok-evt" :class="'ok-evt--' + typeMeta(e.type).cls">
@@ -93,10 +92,14 @@ function timeText(ts?: string): string {
         <span class="ok-evt__type">{{ typeMeta(e.type).label }}</span>
         <span class="ok-evt__body">
           <template v-if="e.type === 'Exit'">
-            退出码 {{ (() => { try { return JSON.parse(e.payload ?? '{}').exitCode ?? '—' } catch { return '—' } })() }}
+            退出码 {{ (() => { try { return JSON.parse(taskEventPayload(e) ?? '{}').exitCode ?? '—' } catch { return '—' } })() }}
           </template>
           <template v-else>{{ payloadText(e) || '（无内容）' }}</template>
           <span v-if="e.truncated" class="ok-evt__trunc">内容已截断</span>
+          <details v-if="taskEventPayload(e)" class="ok-raw">
+            <summary>查看事件原文</summary>
+            <pre class="ok-evt__raw">{{ taskEventPayload(e) }}</pre>
+          </details>
         </span>
         <span class="ok-evt__time">{{ timeText(e.timestamp) }}</span>
       </li>
@@ -174,6 +177,15 @@ function timeText(ts?: string): string {
   margin-left: 6px;
   font-size: 11px;
   color: var(--el-color-warning);
+}
+.ok-evt__raw {
+  margin: 6px 0 0;
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
 }
 /* 按事件语义着色（全部走 --el-* token） */
 .ok-evt--text {

@@ -3,10 +3,10 @@
  * Agent 中枢主界面（AgentHubView）。
  *
  * 职责：把后端「Agent 注册表 + 委派总线」可视化——
- *  1) Agent 目录：本机已登记的其它 agent，含健康灯与 F1-F6 能力矩阵；
+ *  1) 本机 Agent：安装态、登记授信、模型弹窗（同一页）；
  *  2) 委派面板：选 agent、填提示词/工作目录/权限模式，发起一次委派；
- *  3) 任务台：任务列表 + 实时事件流（SSE）+ 取消；
- *  4) 审批台：人在回路——外部 agent 申请权限时在此放行/拒绝（仅本次）。
+ *  4) 任务台：任务列表 + 实时事件流（SSE）+ 取消；
+ *  5) 审批台：人在回路——外部 agent 申请权限时在此放行/拒绝（仅本次）。
  *
  * 约束（plugin-development 铁律 §4）：插件是独立预编译产物，不能用 <ElXxx>，
  * 一律原生 HTML + --el-* token 变量；不定义任何自定义颜色 token。
@@ -23,13 +23,29 @@ import {
 } from './probeAllRuntimes'
 import { taskIdFromSearch } from './deepLink'
 import {
+  advanceTaskStatus,
+  parseInstallOutcome,
+  parseInstallPreview,
+  parseModelMenu,
+  modelFailure,
+  installBadge as runtimeInstallBadge,
+  isFinalTaskStatus,
+  isInstalledRuntime,
+  readablePayload,
+  readableTaskReply,
+  resumeAfterSeq,
+  resumeAfterSequence,
+  taskTitle,
+  type InstallOutcome,
+  type InstallPreview,
+  type ModelMenu,
+} from './runtimePresent'
+import {
   listAgents,
   createAgent,
   updateAgent,
   deleteAgent,
   setTrust,
-  discoverAgents,
-  probeAgent,
   listTasks,
   taskStats,
   cancelTask,
@@ -38,8 +54,6 @@ import {
   listPendingPermissions,
   resolvePermission,
   streamTaskEvents,
-  getSettings,
-  saveSettings,
   listRuntimes,
   listSessions,
   probeRuntime,
@@ -53,12 +67,9 @@ import {
   streamSessionRecords,
   type AgentDto,
   type AgentSaveRequest,
-  type DiscoveredAgentDto,
   type PendingPermissionDto,
-  type ProbeResultDto,
   type RuntimeDescriptorDto,
   type RuntimeProbeDto,
-  type RuntimeModelsDto,
   type SessionDto,
   type SessionRecordDto,
   type TaskDto,
@@ -67,12 +78,14 @@ import {
 } from './http'
 import AgentHubAgentCard from './AgentHubAgentCard.vue'
 import AgentHubAgentForm from './AgentHubAgentForm.vue'
+import AgentHubConversation from './AgentHubConversation.vue'
 import AgentHubEventStream from './AgentHubEventStream.vue'
 import RuntimeBrandIcon from './RuntimeBrandIcon.vue'
+import { flattenMarkdown, previewText } from './friendlyStream'
 
-/** 当前页签。Runtime 检测与会话分开展示，避免长列表叠会话操作。 */
-type TabKey = 'agents' | 'delegate' | 'tasks' | 'runtimes' | 'sessions'
-const tab = ref<TabKey>('agents')
+/** 当前页签。会话不再单独成页，随任务详情展示。 */
+type TabKey = 'delegate' | 'tasks' | 'runtimes'
+const tab = ref<TabKey>('runtimes')
 const pluginVersion = ref('')
 
 /** 全局提示条。 */
@@ -83,17 +96,11 @@ const messageType = ref<'ok' | 'err'>('ok')
 
 const agents = ref<AgentDto[]>([])
 const loadingAgents = ref(false)
-const discovering = ref(false)
-const discovered = ref<DiscoveredAgentDto[]>([])
-
-/** 附加扫描目录：每行一个，探测时除 PATH 外额外查找（解决装在不进 PATH 目录的 CLI 扫不到）。 */
-const searchDirsText = ref('')
-const savingDirs = ref(false)
-const probingId = ref<number | null>(null)
 
 /** 新增/编辑表单：editingId 为 null 表示「新增」。 */
 const showForm = ref(false)
 const editingId = ref<number | null>(null)
+const createPreset = ref<{ name: string; vendor: string } | null>(null)
 
 /** 授信对话框。 */
 const trustTarget = ref<AgentDto | null>(null)
@@ -115,6 +122,16 @@ function isProductAgent(a: AgentDto): boolean {
   return !aps.some((p) => (p.runtimeId || '').toLowerCase() === 'scripted')
 }
 
+function oarAccessPoint(runtimeId: string) {
+  return {
+    transport: 'Oar',
+    runtimeId,
+    mode: 'Session',
+    isDefault: true,
+    cancelSupported: true,
+  }
+}
+
 async function loadAgents() {
   loadingAgents.value = true
   try {
@@ -127,70 +144,12 @@ async function loadAgents() {
   }
 }
 
-async function runDiscover() {
-  discovering.value = true
-  try {
-    discovered.value = (await discoverAgents()) ?? []
-    // 已在注册表中的候选无需展示（UI 不给「添加」按钮反而更吵）
-    discovered.value = discovered.value.filter((d) => !d.alreadyRegistered)
-    setMsg(`扫描完成，发现 ${discovered.value.length} 个未登记的 agent`)
-  } catch (e) {
-    setMsg(`扫描失败：${(e as Error).message}`, 'err')
-  } finally {
-    discovering.value = false
-  }
-}
-
-/** 从一个发现候选快速登记（按 profile 预填交互口）。 */
-async function registerDiscovered(d: DiscoveredAgentDto) {
-  try {
-    await createAgent({
-      name: d.displayName || d.vendor,
-      vendor: d.vendor,
-      enabled: true,
-      notes: `由扫描登记（${d.executable}${d.version ? ' @ ' + d.version : ''}）`,
-    })
-    discovered.value = discovered.value.filter((x) => x.vendor !== d.vendor)
-    await loadAgents()
-    setMsg(`已登记「${d.displayName || d.vendor}」`)
-  } catch (e) {
-    setMsg(`登记失败：${(e as Error).message}`, 'err')
-  }
-}
-
-// ────────────────────────────── 附加扫描目录 ──────────────────────────────
-
-/** 读取设置并回填文本框（每行一个目录）。读失败不打断主流程。 */
-async function loadScanDirs() {
-  try {
-    const s = (await getSettings()) ?? {}
-    searchDirsText.value = (s.searchDirectories ?? []).join('\n')
-  } catch (e) {
-    setMsg(`读取扫描目录配置失败：${(e as Error).message}`, 'err')
-  }
-}
-
-/** 保存附加扫描目录（点即保存落盘，重新扫描即生效）。 */
-async function saveScanDirs() {
-  savingDirs.value = true
-  try {
-    const dirs = searchDirsText.value
-      .split('\n')
-      .map((d) => d.trim())
-      .filter(Boolean)
-    const saved = (await saveSettings({ searchDirectories: dirs })) ?? { searchDirectories: [] }
-    // 回填后端规范化后的结果（去重/去空白后的真实值）
-    searchDirsText.value = (saved.searchDirectories ?? []).join('\n')
-    setMsg(`已保存 ${saved.searchDirectories?.length ?? 0} 个附加扫描目录，重新扫描即生效`)
-  } catch (e) {
-    setMsg(`保存失败：${(e as Error).message}`, 'err')
-  } finally {
-    savingDirs.value = false
-  }
-}
-
-function openCreate() {
+function openCreateFrom(r: RuntimeDescriptorDto) {
   editingId.value = null
+  createPreset.value = {
+    name: r.name || r.runtimeId || '',
+    vendor: r.runtimeId || r.vendor || '',
+  }
   showForm.value = true
 }
 
@@ -224,26 +183,6 @@ async function removeAgent(a: AgentDto) {
     setMsg(`已删除「${a.name}」`)
   } catch (e) {
     setMsg(`删除失败：${(e as Error).message}`, 'err')
-  }
-}
-
-async function runProbe(a: AgentDto) {
-  if (a.id == null) return
-  probingId.value = a.id
-  try {
-    const r = (await probeAgent(a.id)) as ProbeResultDto | undefined
-    const tip =
-      r?.health === 'Ok'
-        ? `「${a.name}」可用（${r.version ?? '版本未知'}）`
-        : r?.health === 'Degraded'
-          ? `「${a.name}」降级：${r?.error ?? r?.profileWarning ?? '详见交互口'}`
-          : `「${a.name}」不可用：${r?.error ?? '未找到可执行文件'}`
-    setMsg(tip, r?.health === 'Missing' ? 'err' : 'ok')
-    await loadAgents()
-  } catch (e) {
-    setMsg(`探测失败：${(e as Error).message}`, 'err')
-  } finally {
-    probingId.value = null
   }
 }
 
@@ -296,9 +235,9 @@ async function revokeTrust(a: AgentDto) {
 
 // ────────────────────────────── 委派 ──────────────────────────────
 
-/** 委派表单。 */
+/** 委派表单。目标是已安装的运行时，不是一份可能没有交互口的登记。 */
 const delegate = reactive({
-  agentId: null as number | null,
+  runtimeId: '',
   prompt: '',
   cwd: '',
   permissionMode: 'read-only',
@@ -309,16 +248,24 @@ const delegate = reactive({
 /** Runtime / Session 面（P3 + remaining-close）。 */
 const runtimes = ref<RuntimeDescriptorDto[]>([])
 const sessions = ref<SessionDto[]>([])
+const loadingRuntimes = ref(false)
 const loadingSessions = ref(false)
+let surfaceRequestSeq = 0
+let runtimeRequestSeq = 0
+let sessionRecordRequestSeq = 0
 const activeSessionKey = ref<string | null>(null)
 const sessionRecords = ref<SessionRecordDto[]>([])
+const loadingSessionRecords = ref(false)
 const sessionInputText = ref('')
 const sessionBusy = ref(false)
+let sessionActionSeq = 0
 const runtimeProbeMap = reactive<Record<string, RuntimeProbeDto | undefined>>({})
-const runtimeModelsMap = reactive<Record<string, RuntimeModelsDto | undefined>>({})
 const runtimeBusyId = ref<string | null>(null)
-/** Which runtime rows have expanded probe/models JSON (default collapsed — reduce clutter). */
-const runtimeDetailOpen = reactive<Record<string, boolean>>({})
+const modelMenus = reactive<Record<string, ModelMenu & { loading?: boolean }>>({})
+const modelChoice = reactive<Record<string, string>>({})
+const modelDialog = ref<{ runtimeId: string; name: string } | null>(null)
+const modelLoadingId = ref<string | null>(null)
+const modelRequestSeq = new Map<string, number>()
 
 /** 一键探测全部 Runtime（前端并发调用既有 per-id probe；≠ 面板「刷新」）。 */
 type ProbeCardStatus = 'idle' | 'running' | 'ok' | 'err'
@@ -327,9 +274,15 @@ const probeAllProgress = ref({ done: 0, total: 0, ok: 0, err: 0 })
 const runtimeProbeStatus = reactive<Record<string, ProbeCardStatus>>({})
 const runtimeProbeErrors = reactive<Record<string, string>>({})
 
-/** 安装确认对话框。 */
-const installTarget = ref<{ runtimeId: string; planJson: string } | null>(null)
-const installBusy = ref(false)
+/** 安装对话框：计划 → 执行 → 结果，三步都用人话。 */
+type InstallDialog = {
+  runtimeId: string
+  name: string
+  preview: InstallPreview
+  phase: 'preview' | 'running' | 'done'
+  outcome: InstallOutcome | null
+}
+const installDialog = ref<InstallDialog | null>(null)
 
 /** Product surface never lists scripted (Worker smoke-only). */
 function isProductRuntime(r: RuntimeDescriptorDto): boolean {
@@ -339,24 +292,79 @@ function isProductRuntime(r: RuntimeDescriptorDto): boolean {
 
 /** Honest install badge from OAR snapshot fields (never fake green). */
 function installBadge(r: RuntimeDescriptorDto): { label: string; cls: string } {
-  const kind = (r.installationKind || '').toLowerCase()
-  const via = (r.installationVia || '').toLowerCase()
-  if (kind === 'not_found') return { label: '未安装', cls: 'ok-badge--err' }
-  if (via === 'bundled') return { label: '内置捆绑', cls: 'ok-badge--idle' }
-  if (kind === 'unsupported') return { label: '不支持', cls: 'ok-badge--idle' }
-  if (via === 'executable') return { label: '已安装', cls: 'ok-badge--ok' }
-  if (r.available) return { label: '已安装', cls: 'ok-badge--ok' }
-  if (r.unavailableReason?.includes('not_found')) return { label: '未安装', cls: 'ok-badge--err' }
-  if (r.unavailableReason) return { label: '不可用', cls: 'ok-badge--err' }
-  return { label: '未探测', cls: 'ok-badge--idle' }
+  return runtimeInstallBadge(r)
 }
 
-const productRuntimes = computed(() => runtimes.value.filter(isProductRuntime))
-const installedRuntimes = computed(() => productRuntimes.value.filter((r) => r.available))
-const missingRuntimes = computed(() => productRuntimes.value.filter((r) => !r.available))
+/** 内置捆绑不提供安装；已安装的走模型下拉。 */
+function showInstall(r: RuntimeDescriptorDto): boolean {
+  const label = installBadge(r).label
+  return label === '未安装' || label === '待确认'
+}
+
+/** 本机 Agent 只展示 OAR 运行时。对不上的登记列在同一页下方。 */
+const productRuntimes = computed(() =>
+  runtimes.value.filter(
+    (r) => isProductRuntime(r) && (r.transport || '').toLowerCase() === 'oar',
+  ),
+)
+const installedRuntimes = computed(() => productRuntimes.value.filter(isInstalledRuntime))
+const missingRuntimes = computed(() => productRuntimes.value.filter((r) => !isInstalledRuntime(r)))
+
+function agentOf(r: RuntimeDescriptorDto): AgentDto | undefined {
+  const id = (r.runtimeId || '').toLowerCase()
+  const vendor = (r.vendor || '').toLowerCase()
+  return agents.value.find((a) => {
+    const points = a.accessPoints ?? []
+    if (id && points.some((p) => (p.runtimeId || '').toLowerCase() === id)) return true
+    const av = (a.vendor || '').toLowerCase()
+    return (id && av === id) || (vendor && av === vendor)
+  })
+}
+
+const extraAgents = computed(() => {
+  if (loadingAgents || loadingRuntimes || loadingSessions) return []
+  const taken = new Set<number>()
+  for (const r of productRuntimes.value) {
+    const a = agentOf(r)
+    if (a?.id != null) taken.add(a.id)
+  }
+  return agents.value.filter((a) => a.id == null || !taken.has(a.id))
+})
 
 /** 停止会话 Record SSE。 */
 let stopSessionStream: (() => void) | null = null
+
+function runtimeName(runtimeId?: string | null): string {
+  if (!runtimeId) return '未知 Agent'
+  return runtimes.value.find((r) => r.runtimeId === runtimeId)?.name || runtimeId
+}
+
+function sessionTitle(session: SessionDto): string {
+  const agent = agents.value.find((a) => a.id === session.agentId)
+  return agent?.displayName || agent?.name || runtimeName(session.runtimeId)
+}
+
+/** 列表里的任务标题与摘要都去掉 Markdown 标记，避免露出 ** 与反引号。 */
+function taskHeadline(prompt?: string): string {
+  return taskTitle(flattenMarkdown(prompt ?? ''))
+}
+
+function taskPreview(...texts: Array<string | null | undefined>): string {
+  const text = texts.find((item) => item && item.trim()) ?? ''
+  return previewText(text)
+}
+
+function sessionStatusLabel(status?: string): string {
+  return ({
+    Running: '运行中',
+    Idle: '空闲',
+    Open: '可继续',
+    Closed: '已关闭',
+    Interrupted: '已中断',
+    Failed: '失败',
+    Unknown: '状态未知',
+  } as Record<string, string>)[status || ''] || status || '状态未知'
+}
 
 function capsForRuntime(runtimeId?: string | null): string[] {
   if (!runtimeId) return []
@@ -387,34 +395,90 @@ function canAbort(runtimeId?: string | null): { ok: boolean; reason: string } {
 const activeSession = computed(() =>
   sessions.value.find((s) => s.sessionKey === activeSessionKey.value) ?? null,
 )
-const activeSteer = computed(() => canSteer(activeSession.value?.runtimeId))
-const activeAbort = computed(() => canAbort(activeSession.value?.runtimeId))
+function sessionClosed(s?: SessionDto | null): boolean {
+  return s?.status === 'Closed' || s?.status === 'Interrupted'
+}
+const activeSteer = computed(() => sessionClosed(activeSession.value)
+  ? { ok: false, reason: `会话已${activeSession.value?.status === 'Closed' ? '关闭' : '中断'}，不能发送` }
+  : canSteer(activeSession.value?.runtimeId))
+const activeAbort = computed(() => sessionClosed(activeSession.value)
+  ? { ok: false, reason: `会话已${activeSession.value?.status === 'Closed' ? '关闭' : '中断'}，不能 Abort` }
+  : canAbort(activeSession.value?.runtimeId))
+
+/** 当前任务关联的会话：会话归入任务详情，不再单独成页。 */
+const activeTaskSession = computed<SessionDto | null>(() => {
+  const key = activeTask.value?.sessionKey || activeTask.value?.sessionRef
+  return key ? sessions.value.find((s) => s.sessionKey === key) ?? null : null
+})
+
+/** 没有关联任务的会话：留在任务台作为一组入口，避免丢数据。 */
+const orphanSessions = computed(() =>
+  sessions.value.filter((s) => !!s.sessionKey && !s.lastTaskId),
+)
 
 const submitting = ref(false)
 
-/** 可委派的 agent（启用的）。 */
-const delegatableAgents = computed(() => agents.value.filter((a) => a.enabled))
+/** 当前选中的已安装运行时。 */
+const selectedRuntime = computed(() =>
+  installedRuntimes.value.find((r) => r.runtimeId === delegate.runtimeId),
+)
 
-/** 当前选中 agent 的默认工作目录，用于占位提示。 */
-const selectedAgent = computed(() => delegatableAgents.value.find((a) => a.id === delegate.agentId))
+/**
+ * 委派前保证这条运行时有默认 OAR 交互口。
+ * 没登记就建；登记了但口是空的或仍是旧 CLI profile，就把 OAR 口设为默认。
+ */
+async function ensureDelegatable(runtime: RuntimeDescriptorDto): Promise<number> {
+  const runtimeId = runtime.runtimeId || ''
+  if (!runtimeId) throw new Error('运行时没有标识')
+  let agent = agentOf(runtime)
+  if (agent?.id == null) {
+    const created = await createAgent({
+      name: runtime.name || runtimeId,
+      vendor: runtimeId,
+      enabled: true,
+      accessPoints: [oarAccessPoint(runtimeId)],
+    })
+    if (created?.id == null) throw new Error('没能建立交互口')
+    await loadAgents()
+    return created.id
+  }
+  const points = agent.accessPoints ?? []
+  const ready = points.some(
+    (p) =>
+      (p.transport || '').toLowerCase() === 'oar'
+      && (p.runtimeId || '').toLowerCase() === runtimeId.toLowerCase()
+      && p.isDefault,
+  )
+  if (!ready) {
+    const kept = points
+      .filter((p) => (p.runtimeId || '').toLowerCase() !== runtimeId.toLowerCase())
+      .map((p) => ({ ...p, isDefault: false }))
+    await updateAgent(agent.id, { accessPoints: [oarAccessPoint(runtimeId), ...kept] })
+    await loadAgents()
+  }
+  return agent.id
+}
 
 async function submitDelegate() {
   if (!delegate.prompt.trim()) {
     setMsg('请填写委派给外部 agent 的提示词', 'err')
     return
   }
-  if (delegate.agentId == null) {
-    setMsg('请选择目标 agent', 'err')
+  const runtime = selectedRuntime.value
+  if (!runtime) {
+    setMsg('请选择已安装的 Agent', 'err')
     return
   }
   submitting.value = true
   try {
+    const agentId = await ensureDelegatable(runtime)
     const sessionKey = delegate.sessionKey.trim() || undefined
     const task = await createTask({
-      agentId: delegate.agentId,
+      agentId,
       prompt: delegate.prompt.trim(),
       cwd: delegate.cwd.trim() || undefined,
       permissionMode: delegate.permissionMode,
+      model: sessionKey ? undefined : modelChoice[runtime.runtimeId || ''],
       sessionKey,
       sessionRef: sessionKey,
       createdBy: 'ui',
@@ -441,15 +505,24 @@ async function submitDelegate() {
 // ────────────────────────────── 任务台 ──────────────────────────────
 
 const tasks = ref<TaskDto[]>([])
+const loadingTasks = ref(false)
 const stats = ref<Record<string, number>>({})
 const statusFilter = ref('')
 const activeTaskId = ref<number | null>(null)
 const events = ref<TaskEventDto[]>([])
+const loadingEvents = ref(false)
 const activeTask = ref<TaskDto | null>(null)
 const pendingPermissions = ref<PendingPermissionDto[]>([])
+const activeTaskReply = computed(() => readableTaskReply(activeTask.value?.resultText, events.value))
 
 /** 停止函数：切换任务/卸载时调用，防 SSE 连接泄漏。 */
 let stopStream: (() => void) | null = null
+let taskRequestSeq = 0
+let pendingRequestSeq = 0
+let taskListRequestSeq = 0
+/** 有未终态任务时按间隔静默刷新列表，否则卡片状态会停在首轮快照上。 */
+let taskPollTimer: number | null = null
+const TASK_POLL_INTERVAL = 4000
 
 const STATUS_FILTERS = [
   { value: '', label: '全部' },
@@ -460,38 +533,112 @@ const STATUS_FILTERS = [
   { value: 'Failed', label: '失败' },
 ] as const
 
-async function loadTasks() {
+function stopTaskPoll() {
+  if (taskPollTimer != null) {
+    window.clearTimeout(taskPollTimer)
+    taskPollTimer = null
+  }
+}
+
+function hasUnfinishedTask(): boolean {
+  return tasks.value.some((t) => !isFinalTaskStatus(t.status))
+}
+
+/** 列表里还有排队/执行中的任务时才继续静默轮询，全部终态即停。 */
+function syncTaskPoll() {
+  if (!hasUnfinishedTask()) {
+    stopTaskPoll()
+    return
+  }
+  if (taskPollTimer != null) return
+  taskPollTimer = window.setTimeout(async () => {
+    taskPollTimer = null
+    await refreshTasksQuietly()
+    syncTaskPoll()
+  }, TASK_POLL_INTERVAL)
+}
+
+/** 与 refreshTask 同源但不亮加载态：用于后台轮询，避免列表每 4 秒闪一次。 */
+async function refreshTasksQuietly() {
+  const requestId = ++taskListRequestSeq
   try {
-    tasks.value = (await listTasks(statusFilter.value || undefined)) ?? []
+    const fresh = (await listTasks(statusFilter.value || undefined)) ?? []
+    if (requestId !== taskListRequestSeq) return
+    tasks.value = fresh
+    if (activeTaskId.value != null) {
+      const hit = fresh.find((t) => t.id === activeTaskId.value)
+      if (hit) activeTask.value = hit
+    }
     stats.value = (await taskStats()) ?? {}
+  } catch {
+    /* 轮询失败不打断界面，下个周期再试 */
+  }
+}
+
+async function loadTasks() {
+  const requestId = ++taskListRequestSeq
+  loadingTasks.value = true
+  try {
+    const fresh = (await listTasks(statusFilter.value || undefined)) ?? []
+    if (requestId !== taskListRequestSeq) return
+    tasks.value = fresh
+    stats.value = (await taskStats()) ?? {}
+    syncTaskPoll()
   } catch (e) {
-    setMsg(`加载任务失败：${(e as Error).message}`, 'err')
+    if (requestId === taskListRequestSeq) setMsg(`加载任务失败：${(e as Error).message}`, 'err')
+  } finally {
+    if (requestId === taskListRequestSeq) loadingTasks.value = false
   }
 }
 
 /** 选中任务：拉历史事件 → 起 SSE 续读。 */
 async function selectTask(id: number) {
+  const requestId = ++taskRequestSeq
   stopStream?.()
   stopStream = null
+  stopSessionStream?.()
+  stopSessionStream = null
   activeTaskId.value = id
   events.value = []
+  loadingEvents.value = true
   activeTask.value = tasks.value.find((t) => t.id === id) ?? null
+  // 任务与会话合并：选中任务即关联它的会话（控制按钮直接用，不额外拉记录）
+  activeSessionKey.value = activeTask.value?.sessionKey || activeTask.value?.sessionRef || null
+  sessionRecords.value = []
 
   try {
-    // 先补一次历史（SSE 也会补，但先渲染出内容体验更好）
-    events.value = (await listTaskEvents(id, 0)) ?? []
+    const history = (await listTaskEvents(id, 0)) ?? []
+    if (requestId !== taskRequestSeq) return
+    events.value = history
     await refreshPending(id)
   } catch (e) {
-    setMsg(`加载事件失败：${(e as Error).message}`, 'err')
+    if (requestId === taskRequestSeq) setMsg(`加载事件失败：${(e as Error).message}`, 'err')
+  } finally {
+    if (requestId === taskRequestSeq) loadingEvents.value = false
   }
+  if (requestId !== taskRequestSeq) return
 
   // 终态任务不必再订阅流（不会有新事件）
   const st = activeTask.value?.status ?? ''
   if (['Succeeded', 'Failed', 'Cancelled', 'Timeout', 'Interrupted'].includes(st)) return
 
   // G1：带已有水位续读；SSE 断线时 onDone 收到 StreamError，这里做一次退化重连
-  const from = events.value.length ? events.value[events.value.length - 1].seq + 1 : 0
+  const from = resumeAfterSeq(events.value)
   startStream(id, from)
+}
+
+/** 收到任一事件即说明 Worker 已开工：把列表与详情里滞后的「排队中」当场改成「执行中」。 */
+function markTaskRunning(id: number) {
+  const targets = [tasks.value.find((t) => t.id === id), activeTask.value]
+  let flipped = false
+  for (const task of targets) {
+    if (!task) continue
+    const next = advanceTaskStatus(task.status)
+    if (!next) continue
+    task.status = next
+    flipped = true
+  }
+  if (flipped) syncTaskPoll()
 }
 
 function startStream(id: number, fromSeq: number) {
@@ -499,16 +646,20 @@ function startStream(id: number, fromSeq: number) {
     id,
     fromSeq,
     (evt) => {
+      if (activeTaskId.value !== id) return
       // 去重：SSE 补历史时可能与已渲染的重叠
       if (!events.value.some((e) => e.seq === evt.seq)) events.value.push(evt)
+      // 事件到达即证明 Worker 已开工，顺手纠正列表/详情里滞后的「排队中」
+      markTaskRunning(id)
       // 权限申请事件到达 → 立刻刷新待审批列表（审批台要即时可见）
       if (evt.type === 'PermissionRequest') void refreshPending(id)
     },
     (payload) => {
+      if (activeTaskId.value !== id) return
       stopStream = null
       if (payload.status === 'StreamError') {
-        // 网络抖动：退避重连一次（seq 已推进，不丢事件）
-        const last = events.value.length ? events.value[events.value.length - 1].seq + 1 : fromSeq
+        // 网络抖动：退避重连一次（水位 = 已渲染的最后一条序号，游标不含）
+        const last = resumeAfterSeq(events.value) || fromSeq
         window.setTimeout(() => {
           if (activeTaskId.value === id) startStream(id, last)
         }, 2000)
@@ -521,22 +672,27 @@ function startStream(id: number, fromSeq: number) {
 }
 
 async function refreshTask(id: number) {
+  const requestId = ++taskListRequestSeq
   try {
     const fresh = await listTasks(statusFilter.value || undefined)
+    if (requestId !== taskListRequestSeq) return
     tasks.value = fresh ?? []
-    activeTask.value = tasks.value.find((t) => t.id === id) ?? activeTask.value
+    if (activeTaskId.value === id) activeTask.value = tasks.value.find((t) => t.id === id) ?? activeTask.value
     stats.value = (await taskStats()) ?? {}
-    await refreshPending(id)
+    if (activeTaskId.value === id) await refreshPending(id)
+    syncTaskPoll()
   } catch {
     /* 刷新失败不打断界面 */
   }
 }
 
 async function refreshPending(id: number) {
+  const requestId = ++pendingRequestSeq
   try {
-    pendingPermissions.value = (await listPendingPermissions(id)) ?? []
+    const fresh = (await listPendingPermissions(id)) ?? []
+    if (activeTaskId.value === id && requestId === pendingRequestSeq) pendingPermissions.value = fresh
   } catch {
-    pendingPermissions.value = []
+    if (activeTaskId.value === id && requestId === pendingRequestSeq) pendingPermissions.value = []
   }
 }
 
@@ -599,52 +755,42 @@ function elapsedText(ms?: number): string {
   return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`
 }
 
-async function loadRuntimeSurface() {
-  loadingSessions.value = true
+async function loadRuntimes() {
+  const requestId = ++runtimeRequestSeq
+  loadingRuntimes.value = true
   try {
     const raw = (await listRuntimes()) ?? []
-    // Belt-and-suspenders: never show scripted on product UI even if API regresses.
+    if (requestId !== runtimeRequestSeq) return
     runtimes.value = raw.filter(isProductRuntime)
-    sessions.value = (await listSessions()) ?? []
   } catch (e) {
-    setMsg(`加载 Runtime/Session 失败：${(e as Error).message}`, 'err')
+    if (requestId === runtimeRequestSeq) setMsg(`加载 Runtime 失败：${(e as Error).message}`, 'err')
   } finally {
-    loadingSessions.value = false
+    if (requestId === runtimeRequestSeq) loadingRuntimes.value = false
   }
 }
 
-function toggleRuntimeDetail(runtimeId: string) {
-  runtimeDetailOpen[runtimeId] = !runtimeDetailOpen[runtimeId]
-}
-
-async function runRuntimeProbe(runtimeId?: string) {
-  if (!runtimeId) {
-    setMsg('RuntimeId 为空，无法探测', 'err')
-    return
-  }
-  if (probingAll.value) return
-  runtimeBusyId.value = runtimeId
-  runtimeProbeStatus[runtimeId] = 'running'
-  delete runtimeProbeErrors[runtimeId]
+async function loadSessions() {
+  const requestId = ++surfaceRequestSeq
+  loadingSessions.value = true
   try {
-    const r = await probeRuntime(runtimeId)
-    runtimeProbeMap[runtimeId] = r
-    runtimeDetailOpen[runtimeId] = true
-    runtimeProbeStatus[runtimeId] = 'ok'
-    setMsg(`已探测 ${runtimeId}`)
+    const fresh = (await listSessions()) ?? []
+    if (requestId !== surfaceRequestSeq) return
+    sessions.value = fresh
   } catch (e) {
-    const msg = (e as Error).message
-    runtimeProbeStatus[runtimeId] = 'err'
-    runtimeProbeErrors[runtimeId] = msg
-    setMsg(`探测失败：${msg}`, 'err')
+    if (requestId === surfaceRequestSeq) setMsg(`加载 Session 失败：${(e as Error).message}`, 'err')
   } finally {
-    runtimeBusyId.value = null
+    if (requestId === surfaceRequestSeq) loadingSessions.value = false
   }
+}
+
+async function loadRuntimeSurface() {
+  await Promise.allSettled([loadRuntimes(), loadSessions()])
 }
 
 /**
- * 对当前产品面 Runtime 列表一键探测：并发上限 PROBE_ALL_CONCURRENCY，
+ * 对当前产品面列表一键探测：并发上限 PROBE_ALL_CONCURRENCY，
  * 逐条复用 POST …/runtimes/{id}/probe；与「刷新」（只 list）分离。
+ * 结果只更新状态，不展开原始 JSON。
  */
 async function runProbeAllRuntimes() {
   if (probingAll.value) return
@@ -652,7 +798,7 @@ async function runProbeAllRuntimes() {
     .map((r) => r.runtimeId)
     .filter((id): id is string => !!id && id.trim().length > 0)
   if (!ids.length) {
-    setMsg('暂无 Runtime 可探测（先刷新列表或启动 OAR Worker）', 'err')
+    await loadRuntimeSurface()
     return
   }
   probingAll.value = true
@@ -667,7 +813,6 @@ async function runProbeAllRuntimes() {
     try {
       const r = await probeRuntime(id)
       runtimeProbeMap[id] = r
-      runtimeDetailOpen[id] = true
       runtimeProbeStatus[id] = 'ok'
       probeAllProgress.value.ok += 1
     } catch (e) {
@@ -683,6 +828,8 @@ async function runProbeAllRuntimes() {
   probingAll.value = false
   const summary = formatProbeAllMessage(probeAllProgress.value)
   setMsg(summary.text, summary.level === 'ok' ? undefined : 'err')
+  await loadRuntimeSurface()
+  await loadAgents()
 }
 
 function probeStatusLabel(runtimeId?: string | null): string {
@@ -694,22 +841,62 @@ function probeStatusLabel(runtimeId?: string | null): string {
   return ''
 }
 
-async function runRuntimeModels(runtimeId?: string) {
-  if (!runtimeId) {
-    setMsg('RuntimeId 为空，无法拉模型', 'err')
-    return
-  }
-  runtimeBusyId.value = runtimeId
+function menuOf(runtimeId?: string): ModelMenu & { loading?: boolean } {
+  if (!runtimeId) return { status: 'empty', models: [], message: '' }
+  return modelMenus[runtimeId] ?? { status: 'empty', models: [], message: '' }
+}
+
+function chosenModelLabel(runtimeId?: string): string {
+  if (!runtimeId) return ''
+  const id = modelChoice[runtimeId]
+  if (!id) return ''
+  const label = menuOf(runtimeId).models.find((m) => m.id === id)?.label || id
+  return label.length > 22 ? `${label.slice(0, 22)}…` : label
+}
+
+async function openModelDialog(r: RuntimeDescriptorDto) {
+  if (!r.runtimeId) return
+  modelDialog.value = { runtimeId: r.runtimeId, name: r.name || r.runtimeId }
+  await ensureModels(r.runtimeId, true)
+}
+
+function pickModel(runtimeId: string, modelId: string) {
+  modelChoice[runtimeId] = modelId
+}
+
+/** 点开下拉时才读模型，避免一进页面就把每个 CLI 都问一遍。 */
+async function ensureModels(runtimeId?: string, force = false) {
+  if (!runtimeId) return
+  const current = modelMenus[runtimeId]
+  if (!force && current?.loading) return
+  if (!force && current && (current.status === 'ok' || current.status === 'unauthenticated' || current.status === 'unsupported')) return
+  const requestId = (modelRequestSeq.get(runtimeId) ?? 0) + 1
+  modelRequestSeq.set(runtimeId, requestId)
+  modelLoadingId.value = runtimeId
+  modelMenus[runtimeId] = { status: 'empty', models: [], message: '正在读取模型…', loading: true }
   try {
     const r = await listRuntimeModels(runtimeId)
-    runtimeModelsMap[runtimeId] = r
-    runtimeDetailOpen[runtimeId] = true
-    setMsg(`已拉取模型 ${runtimeId}`)
+    if (requestId !== modelRequestSeq.get(runtimeId)) {
+      modelMenus[runtimeId] = { ...menuOf(runtimeId), loading: false }
+      return
+    }
+    modelMenus[runtimeId] = { ...parseModelMenu(r?.payloadJson), loading: false }
   } catch (e) {
-    setMsg(`模型失败：${(e as Error).message}`, 'err')
+    if (requestId !== modelRequestSeq.get(runtimeId)) {
+      modelMenus[runtimeId] = { ...menuOf(runtimeId), loading: false }
+      return
+    }
+    const failure = modelFailure((e as Error).message)
+    modelMenus[runtimeId] = { status: 'invalid', models: [], ...failure, loading: false }
   } finally {
-    runtimeBusyId.value = null
+    if (modelLoadingId.value === runtimeId && !menuOf(runtimeId).loading) modelLoadingId.value = null
   }
+}
+
+function authHint(runtimeId?: string): string {
+  if (!runtimeId) return ''
+  const err = runtimeProbeMap[runtimeId]?.authError
+  return err ? '登录状态：需要处理' : ''
 }
 
 async function openInstallConfirm(runtimeId?: string) {
@@ -720,9 +907,13 @@ async function openInstallConfirm(runtimeId?: string) {
   runtimeBusyId.value = runtimeId
   try {
     const plan = await getRuntimeInstallPlan(runtimeId)
-    installTarget.value = {
+    const name = productRuntimes.value.find((r) => r.runtimeId === runtimeId)?.name || runtimeId
+    installDialog.value = {
       runtimeId,
-      planJson: plan?.planJson ?? JSON.stringify({ reason: 'empty_plan' }),
+      name,
+      preview: parseInstallPreview(plan?.planJson),
+      phase: 'preview',
+      outcome: null,
     }
   } catch (e) {
     setMsg(`获取安装计划失败：${(e as Error).message}`, 'err')
@@ -731,56 +922,80 @@ async function openInstallConfirm(runtimeId?: string) {
   }
 }
 
+function closeInstall() {
+  if (installDialog.value?.phase === 'running') return
+  installDialog.value = null
+}
+
 async function confirmInstall() {
-  const target = installTarget.value
-  if (!target) return
-  installBusy.value = true
+  const target = installDialog.value
+  if (!target || !target.preview.canRun || target.phase !== 'preview') return
+  installDialog.value = { ...target, phase: 'running' }
   try {
     const result = await installRuntime(target.runtimeId, true)
-    setMsg(`安装已执行：${(result?.resultJson ?? '').slice(0, 200)}`)
-    installTarget.value = null
-    await runRuntimeProbe(target.runtimeId)
+    const outcome = parseInstallOutcome(result?.resultJson)
+    installDialog.value = { ...target, phase: 'done', outcome }
+    setMsg(outcome.text, outcome.level === 'ok' ? 'ok' : 'err')
+    await loadRuntimeSurface()
+    if (outcome.level === 'ok') await ensureModels(target.runtimeId, true)
   } catch (e) {
-    setMsg(`安装失败：${(e as Error).message}`, 'err')
-  } finally {
-    installBusy.value = false
+    const outcome: InstallOutcome = { level: 'err', text: `安装没有完成：${(e as Error).message}` }
+    installDialog.value = { ...target, phase: 'done', outcome }
+    setMsg(outcome.text, 'err')
   }
 }
 
 async function selectSession(sessionKey?: string) {
+  const requestId = ++sessionRecordRequestSeq
   stopSessionStream?.()
   stopSessionStream = null
   if (!sessionKey) {
     activeSessionKey.value = null
     sessionRecords.value = []
+    loadingSessionRecords.value = false
     return
   }
   activeSessionKey.value = sessionKey
   sessionRecords.value = []
+  loadingSessionRecords.value = true
   try {
-    sessionRecords.value = (await listSessionRecords(sessionKey)) ?? []
-    const from = sessionRecords.value.length
-      ? (sessionRecords.value[sessionRecords.value.length - 1].agentHubSequence ?? 0) + 1
-      : 0
+    const records = (await listSessionRecords(sessionKey)) ?? []
+    if (requestId !== sessionRecordRequestSeq || activeSessionKey.value !== sessionKey) return
+    sessionRecords.value = records
+    const from = resumeAfterSequence(records)
     stopSessionStream = streamSessionRecords(
       sessionKey,
       from,
       (rec) => {
-        sessionRecords.value = [...sessionRecords.value, rec]
+        if (activeSessionKey.value === sessionKey) sessionRecords.value = [...sessionRecords.value, rec]
       },
       () => {
         /* done / error：保留已有 records */
       },
     )
   } catch (e) {
-    setMsg(`加载会话 Record 失败：${(e as Error).message}`, 'err')
+    if (requestId === sessionRecordRequestSeq && activeSessionKey.value === sessionKey)
+      setMsg(`加载会话 Record 失败：${(e as Error).message}`, 'err')
+  } finally {
+    if (requestId === sessionRecordRequestSeq) loadingSessionRecords.value = false
   }
+}
+
+async function selectOrphanSession(sessionKey?: string) {
+  stopStream?.()
+  stopStream = null
+  taskRequestSeq += 1
+  activeTaskId.value = null
+  activeTask.value = null
+  events.value = []
+  loadingEvents.value = false
+  await selectSession(sessionKey)
 }
 
 async function runSessionInput() {
   const key = activeSessionKey.value
   if (!key) return
-  const steer = canSteer(activeSession.value?.runtimeId)
+  const steer = activeSteer.value
   if (!steer.ok) {
     setMsg(steer.reason || '不支持 Steer', 'err')
     return
@@ -790,45 +1005,56 @@ async function runSessionInput() {
     setMsg('请输入要投递的内容', 'err')
     return
   }
+  const requestId = ++sessionActionSeq
   sessionBusy.value = true
   try {
     const r = await sendSessionInput(key, text)
+    const recordRequestSeq = sessionRecordRequestSeq
+    if (activeSessionKey.value !== key || requestId !== sessionActionSeq || recordRequestSeq !== sessionRecordRequestSeq) return
     setMsg(r?.accepted ? `已投递（${r.code ?? 'ok'}）` : `投递被拒：${r?.reason ?? r?.code ?? 'rejected'}`, r?.accepted ? 'ok' : 'err')
     sessionInputText.value = ''
-    sessionRecords.value = (await listSessionRecords(key)) ?? sessionRecords.value
+    const records = (await listSessionRecords(key)) ?? sessionRecords.value
+    if (activeSessionKey.value === key && requestId === sessionActionSeq && recordRequestSeq === sessionRecordRequestSeq)
+      sessionRecords.value = records
   } catch (e) {
-    setMsg(`投递失败：${(e as Error).message}`, 'err')
+    if (activeSessionKey.value === key && requestId === sessionActionSeq)
+      setMsg(`投递失败：${(e as Error).message}`, 'err')
   } finally {
-    sessionBusy.value = false
+    if (requestId === sessionActionSeq) sessionBusy.value = false
   }
 }
 
 async function runSessionAbort() {
   const key = activeSessionKey.value
   if (!key) return
-  const ab = canAbort(activeSession.value?.runtimeId)
+  const ab = activeAbort.value
   if (!ab.ok) {
     setMsg(ab.reason || '不支持 abort', 'err')
     return
   }
+  const requestId = ++sessionActionSeq
   sessionBusy.value = true
   try {
     const r = await abortSession(key)
+    if (activeSessionKey.value !== key || requestId !== sessionActionSeq) return
     setMsg(r?.accepted ? `已 abort（${r.code ?? 'ok'}）` : `abort 被拒：${r?.reason ?? r?.code}`, r?.accepted ? 'ok' : 'err')
     await loadRuntimeSurface()
   } catch (e) {
-    setMsg(`abort 失败：${(e as Error).message}`, 'err')
+    if (activeSessionKey.value === key && requestId === sessionActionSeq)
+      setMsg(`abort 失败：${(e as Error).message}`, 'err')
   } finally {
-    sessionBusy.value = false
+    if (requestId === sessionActionSeq) sessionBusy.value = false
   }
 }
 
 async function runSessionClose() {
   const key = activeSessionKey.value
-  if (!key) return
+  if (!key || sessionClosed(activeSession.value)) return
+  const requestId = ++sessionActionSeq
   sessionBusy.value = true
   try {
     await closeSession(key)
+    if (activeSessionKey.value !== key || requestId !== sessionActionSeq) return
     setMsg(`会话 ${key} 已关闭`)
     stopSessionStream?.()
     stopSessionStream = null
@@ -836,24 +1062,27 @@ async function runSessionClose() {
     sessionRecords.value = []
     await loadRuntimeSurface()
   } catch (e) {
-    setMsg(`关闭失败：${(e as Error).message}`, 'err')
+    if (activeSessionKey.value === key && requestId === sessionActionSeq)
+      setMsg(`关闭失败：${(e as Error).message}`, 'err')
   } finally {
-    sessionBusy.value = false
+    if (requestId === sessionActionSeq) sessionBusy.value = false
   }
 }
 
 onMounted(async () => {
-  pluginVersion.value = await fetchPluginVersion('agent-hub')
-  await loadAgents()
-  await loadTasks()
-  await loadScanDirs()
   const taskId = taskIdFromSearch(window.location.search)
+  // 深链只依赖任务列表；本机 Agent 探测（listRuntimes）较慢，放后台并行，
+  // 否则 ?id= 打开任务会被探测拖住十余秒。
+  void Promise.allSettled([loadAgents(), loadRuntimeSurface()])
+  void fetchPluginVersion('agent-hub')
+    .then((version) => { pluginVersion.value = version })
+    .catch(() => { pluginVersion.value = '' })
   if (Number.isInteger(taskId) && taskId > 0) {
     tab.value = 'tasks'
     statusFilter.value = ''
-    await loadTasks()
-    await selectTask(taskId)
   }
+  await loadTasks()
+  if (Number.isInteger(taskId) && taskId > 0) await selectTask(taskId)
 })
 
 onBeforeUnmount(() => {
@@ -862,6 +1091,7 @@ onBeforeUnmount(() => {
   stopStream = null
   stopSessionStream?.()
   stopSessionStream = null
+  stopTaskPoll()
 })
 </script>
 
@@ -872,14 +1102,14 @@ onBeforeUnmount(() => {
         <div class="ok-eyebrow">AGENT HUB · 中枢调度</div>
         <div class="ok-title">Agent 中枢 <span v-if="pluginVersion" class="ok-version">v{{ pluginVersion }}</span></div>
         <div class="ok-subtitle">
-          登记本机的其它 agent，选路后把任务委派给它，并收回可复盘的结果。CLI 只是交互口之一。
+          本机装了哪些、有没有登记、用哪个模型，都在这一页。
         </div>
       </div>
       <div class="ok-stats">
-        <span class="ok-stat"><b>{{ agents.length }}</b> 已登记</span>
-        <span class="ok-stat"><b>{{ stats.Running ?? 0 }}</b> 执行中</span>
+        <span class="ok-stat"><b>{{ loadingAgents ? '—' : agents.length }}</b> 已登记</span>
+        <span class="ok-stat"><b>{{ loadingTasks ? '—' : (stats.Running ?? 0) }}</b> 执行中</span>
         <span class="ok-stat" :class="{ 'ok-stat--alert': (stats.PendingApprovals ?? 0) > 0 }">
-          <b>{{ stats.PendingApprovals ?? 0 }}</b> 待审批
+          <b>{{ loadingTasks ? '—' : (stats.PendingApprovals ?? 0) }}</b> 待审批
         </span>
       </div>
     </header>
@@ -889,143 +1119,85 @@ onBeforeUnmount(() => {
     </div>
 
     <nav class="ok-tabs">
-      <el-button text class="ok-tab" :class="{ 'ok-tab--on': tab === 'agents' }" @click="tab = 'agents'">
-        Agent 目录
-      </el-button>
-      <el-button text class="ok-tab" :class="{ 'ok-tab--on': tab === 'delegate' }" @click="tab = 'delegate'">
-        发起委派
-      </el-button>
-      <el-button text class="ok-tab" :class="{ 'ok-tab--on': tab === 'tasks' }" @click="tab = 'tasks'">
-        任务台
-      </el-button>
-      <el-button
-        text
+      <el-button text
         class="ok-tab"
         :class="{ 'ok-tab--on': tab === 'runtimes' }"
         @click="tab = 'runtimes'; loadRuntimeSurface()"
       >
-        Runtime 检测
+        本机 Agent
       </el-button>
-      <el-button
-        text
+      <el-button text class="ok-tab" :class="{ 'ok-tab--on': tab === 'delegate' }" @click="tab = 'delegate'">
+        发起委派
+      </el-button>
+      <el-button text
         class="ok-tab"
-        :class="{ 'ok-tab--on': tab === 'sessions' }"
-        @click="tab = 'sessions'; loadRuntimeSurface()"
+        :class="{ 'ok-tab--on': tab === 'tasks' }"
+        @click="tab = 'tasks'; loadSessions()"
       >
-        会话
+        任务台
       </el-button>
     </nav>
 
-    <!-- ─────────── Agent 目录 ─────────── -->
-    <section v-show="tab === 'agents'" class="ok-panel">
-      <div class="ok-toolbar">
-        <el-button type="primary" class="ok-btn ok-btn--primary" @click="openCreate">登记新 Agent</el-button>
-        <el-button class="ok-btn" :disabled="discovering" @click="runDiscover">
-          {{ discovering ? '扫描中…' : '扫描本机' }}
-        </el-button>
-        <el-button class="ok-btn" :disabled="loadingAgents" @click="loadAgents">刷新</el-button>
-        <span class="ok-hint">扫描只列出候选，不会自动登记——登记才写入注册表。</span>
-      </div>
-
-      <!-- 附加扫描目录：探测时除 PATH 外额外查找（装在不进 PATH 目录的 CLI 在这里补上） -->
-      <div class="ok-scan-dirs">
-        <div class="ok-scan-dirs__head">
-          <span class="ok-scan-dirs__label">附加扫描目录</span>
-          <span class="ok-hint">每行一个，探测时除 PATH 外额外查找；保存后点「扫描本机」即生效。</span>
-          <el-button size="small" class="ok-btn ok-btn--sm" :disabled="savingDirs" @click="saveScanDirs">
-            {{ savingDirs ? '保存中…' : '保存' }}
-          </el-button>
-        </div>
-        <textarea
-          class="ok-input ok-textarea ok-scan-dirs__input"
-          v-model="searchDirsText"
-          rows="3"
-          placeholder="例如：C:\Users\me\.local\bin"
-        ></textarea>
-      </div>
-
-      <div v-if="discovered.length" class="ok-discovered">
-        <div class="ok-discovered__title">扫描到 {{ discovered.length }} 个未登记的 agent</div>
-        <div class="ok-discovered__row" v-for="(d, i) in discovered" :key="`${d.vendor ?? 'v'}-${d.executable ?? i}`">
-          <span class="ok-discovered__name">{{ d.displayName || d.vendor }}</span>
-          <code class="ok-code">{{ d.executable }}</code>
-          <span v-if="d.version" class="ok-hint">{{ d.version }}</span>
-          <el-button size="small" class="ok-btn ok-btn--sm" @click="registerDiscovered(d)">登记</el-button>
-        </div>
-      </div>
-
-      <AgentHubAgentForm
-        v-if="showForm"
-        :agents="agents"
-        :editing-id="editingId"
-        @submit="submitForm"
-        @cancel="showForm = false"
-      />
-
-      <div v-if="!agents.length && !loadingAgents" class="ok-empty">
-        还没有登记任何 agent。点「扫描本机」自动发现，或点「登记新 Agent」手工填写。
-      </div>
-
-      <AgentHubAgentCard
-        v-for="a in agents"
-        :key="a.id"
-        :agent="a"
-        :probing="probingId === a.id"
-        @edit="openEdit(a)"
-        @remove="removeAgent(a)"
-        @probe="runProbe(a)"
-        @trust="openTrust(a)"
-        @revoke="revokeTrust(a)"
-      />
-    </section>
-
     <!-- ─────────── 发起委派 ─────────── -->
     <section v-show="tab === 'delegate'" class="ok-panel">
-      <div v-if="!delegatableAgents.length" class="ok-empty">
-        没有启用的 agent。先到「Agent 目录」登记并启用一个。
+      <div v-if="loadingRuntimes && !installedRuntimes.length" class="ok-empty">
+        正在读取已安装的 Agent…
+      </div>
+      <div v-else-if="!installedRuntimes.length" class="ok-empty">
+        没有已安装、可以发起的 Agent。未安装的先在「本机 Agent」安装。
       </div>
 
       <div v-else class="ok-form">
-        <label class="ok-form__label">目标 Agent</label>
-        <select class="ok-input" v-model.number="delegate.agentId">
-          <option :value="null">请选择…</option>
-          <option v-for="a in delegatableAgents" :key="a.id" :value="a.id">
-            {{ a.name }}{{ a.trusted ? '（已授信）' : '' }}
+        <label class="ok-form__label" for="agent-hub-runtime">目标 Agent</label>
+        <select id="agent-hub-runtime" class="ok-input" v-model="delegate.runtimeId">
+          <option value="">请选择…</option>
+          <option v-for="r in installedRuntimes" :key="r.runtimeId" :value="r.runtimeId">
+            {{ r.name || r.runtimeId }}
           </option>
         </select>
 
-        <label class="ok-form__label">提示词</label>
+        <div class="ok-form__note">
+          当前模型：{{ chosenModelLabel(delegate.runtimeId) || '尚未选择（由 Agent 使用自己的默认模型）' }}。
+          在「本机 Agent」点「模型」选择后，本次新会话会使用该模型。
+        </div>
+
+        <label class="ok-form__label" for="agent-hub-prompt">提示词</label>
         <textarea
+          id="agent-hub-prompt"
           class="ok-input ok-textarea"
           v-model="delegate.prompt"
           rows="6"
           placeholder="把要它做的事描述清楚：目标、约束、期望产出。"
         ></textarea>
 
-        <label class="ok-form__label">工作目录</label>
+        <label class="ok-form__label" for="agent-hub-cwd">工作目录</label>
         <input
+          id="agent-hub-cwd"
+          name="agent-hub-cwd"
           class="ok-input"
           v-model="delegate.cwd"
-          :placeholder="selectedAgent?.defaultCwd || '留空使用该 agent 的默认目录'"
+          :placeholder="(selectedRuntime && agentOf(selectedRuntime)?.defaultCwd) || '留空使用该 agent 的默认目录'"
         />
 
-        <label class="ok-form__label">权限模式</label>
-        <select class="ok-input" v-model="delegate.permissionMode">
+        <label class="ok-form__label" for="agent-hub-permission">权限模式</label>
+        <select id="agent-hub-permission" name="agent-hub-permission" class="ok-input" v-model="delegate.permissionMode">
           <option value="read-only">read-only（只读，最安全）</option>
           <option value="workspace-write">workspace-write（可写工作区）</option>
           <option value="accept-edits">accept-edits（自动接受编辑）</option>
         </select>
 
-        <label class="ok-form__label">SessionKey（可选，续接）</label>
+        <label class="ok-form__label" for="agent-hub-session-key">SessionKey（可选，续接）</label>
         <input
+          id="agent-hub-session-key"
+          name="agent-hub-session-key"
           class="ok-input"
           v-model="delegate.sessionKey"
           placeholder="留空开新会话；填入上次任务返回的 SessionKey 以续接"
         />
 
         <div class="ok-form__note">
-          默认只读。越权的写操作会被外部 agent 转成权限申请，回到「任务台 → 审批台」等你在场裁决；
-          对单个 agent 显式授信（带范围）后才自动放行。对外只使用 SessionKey，不暴露内部会话 id。
+          只列出探测结果里已安装的。提交时按这个运行时建立或补上 OAR 交互口，不依赖 CLI 配置是否存在。
+          默认只读。越权的写操作会回到「任务台 → 审批台」等你裁决；授信后才自动放行。
         </div>
 
         <div class="ok-form__actions">
@@ -1040,58 +1212,133 @@ onBeforeUnmount(() => {
     <!-- ─────────── 任务台 ─────────── -->
     <section v-show="tab === 'tasks'" class="ok-panel">
       <div class="ok-toolbar">
-        <select class="ok-input ok-input--inline" v-model="statusFilter" @change="loadTasks">
+        <select
+          id="agent-hub-status-filter"
+          name="statusFilter"
+          class="ok-input ok-input--inline"
+          aria-label="按任务状态筛选"
+          v-model="statusFilter"
+          @change="loadTasks"
+        >
           <option v-for="f in STATUS_FILTERS" :key="f.value" :value="f.value">{{ f.label }}</option>
         </select>
         <el-button class="ok-btn" @click="loadTasks">刷新</el-button>
-        <span class="ok-hint">共 {{ tasks.length }} 条</span>
+        <span class="ok-hint">
+          共 {{ tasks.length }} 条任务<template v-if="orphanSessions.length"> · {{ orphanSessions.length }} 个未关联会话</template>
+        </span>
       </div>
 
-      <div v-if="!tasks.length" class="ok-empty">还没有委派记录。</div>
+      <div v-if="loadingTasks" class="ok-empty">正在读取委派记录…</div>
+      <div v-else-if="!tasks.length && !orphanSessions.length" class="ok-empty">还没有委派记录。</div>
 
       <div v-else class="ok-split">
         <ul class="ok-tasklist">
           <li
             v-for="t in tasks"
             :key="t.id"
+            :data-task-id="t.id"
             class="ok-task"
             :class="{ 'ok-task--on': t.id === activeTaskId }"
             @click="t.id != null && selectTask(t.id)"
           >
             <div class="ok-task__top">
               <span class="ok-badge" :class="statusClass(t.status)">{{ statusLabel(t.status) }}</span>
-              <span class="ok-task__key">{{ t.taskKey }}</span>
+              <span class="ok-task__title">{{ taskHeadline(t.prompt) }}</span>
             </div>
-            <div class="ok-task__prompt">{{ t.prompt }}</div>
+            <div class="ok-task__prompt">{{ taskPreview(readablePayload(t.resultText), t.id === activeTaskId ? activeTaskReply : '', readablePayload(t.prompt)) }}</div>
             <div class="ok-task__meta">
               {{ t.agentName || ('agent #' + t.agentId) }} · {{ elapsedText(t.elapsedMs) }}
             </div>
           </li>
+
+          <template v-if="orphanSessions.length">
+            <li class="ok-tasklist__group">未关联任务的会话</li>
+            <li
+              v-for="s in orphanSessions"
+              :key="'sess-' + s.sessionKey"
+              :data-session-key="s.sessionKey || ''"
+              class="ok-task"
+              :class="{ 'ok-task--on': activeTaskId == null && s.sessionKey === activeSessionKey }"
+              @click="selectOrphanSession(s.sessionKey)"
+            >
+              <div class="ok-task__top">
+                <RuntimeBrandIcon :runtime-id="s.runtimeId" :name="s.runtimeId" :size="22" />
+                <span class="ok-task__title">{{ sessionTitle(s) }}</span>
+                <span class="ok-badge">{{ sessionStatusLabel(s.status) }}</span>
+              </div>
+              <div class="ok-task__meta">
+                {{ runtimeName(s.runtimeId) }}{{ s.model ? ` · ${s.model}` : ' · 模型未记录' }}
+              </div>
+              <div class="ok-task__key">{{ s.cwd || '默认工作目录' }}</div>
+            </li>
+          </template>
         </ul>
 
         <div class="ok-detail">
-          <div v-if="!activeTask" class="ok-empty">选一条任务看事件流。</div>
+          <div v-if="!activeTask && !activeSession" class="ok-empty">选一条任务，对话会显示在这里。</div>
 
           <template v-else>
-            <div class="ok-detail__head">
+            <div v-if="activeTask" class="ok-detail__head">
               <span class="ok-badge" :class="statusClass(activeTask.status)">
                 {{ statusLabel(activeTask.status) }}
               </span>
-              <code class="ok-code">{{ activeTask.taskKey }}</code>
-              <code
-                v-if="activeTask.sessionKey || activeTask.sessionRef"
-                class="ok-code"
-                title="SessionKey"
-              >{{ activeTask.sessionKey || activeTask.sessionRef }}</code>
-              <el-button type="danger" size="small" v-if="['Queued', 'Running', 'AwaitingPermission'].includes(activeTask.status ?? '')"
+              <span class="ok-task__title">{{ taskHeadline(activeTask.prompt) }}</span>
+              <details class="ok-raw">
+                <summary>任务与会话标识</summary>
+                <code class="ok-code">{{ activeTask.taskKey }}</code>
+                <code
+                  v-if="activeTask.sessionKey || activeTask.sessionRef"
+                  class="ok-code"
+                  title="SessionKey"
+                >{{ activeTask.sessionKey || activeTask.sessionRef }}</code>
+              </details>
+              <el-button type="danger" size="small"
+                v-if="['Queued', 'Running', 'AwaitingPermission'].includes(activeTask.status ?? '')"
                 class="ok-btn ok-btn--sm ok-btn--danger"
-                @click="doCancel(activeTask)">
+                @click="doCancel(activeTask)"
+              >
                 取消任务
               </el-button>
             </div>
 
+            <div v-else-if="activeSession" class="ok-detail__head">
+              <RuntimeBrandIcon
+                :runtime-id="activeSession.runtimeId"
+                :name="activeSession.runtimeId"
+                :size="28"
+              />
+              <span class="ok-task__title">{{ sessionTitle(activeSession) }}</span>
+              <span class="ok-badge">{{ sessionStatusLabel(activeSession.status) }}</span>
+              <details class="ok-raw">
+                <summary>会话标识与运行信息</summary>
+                <code class="ok-code">{{ activeSession.sessionKey }}</code>
+                <p class="ok-hint">
+                  agent #{{ activeSession.agentId }} · {{ activeSession.transport || '—' }} · gen {{ activeSession.generation ?? 0 }}
+                </p>
+              </details>
+            </div>
+
+            <div v-if="activeSession" class="ok-sessline">
+              <RuntimeBrandIcon
+                :runtime-id="activeSession.runtimeId"
+                :name="activeSession.runtimeId"
+                :size="20"
+              />
+              <span class="ok-hint">
+                {{ runtimeName(activeSession.runtimeId) }} · {{ activeSession.model || '模型未记录' }} · {{ sessionStatusLabel(activeSession.status) }}
+              </span>
+              <el-button size="small"
+                class="ok-btn ok-btn--sm"
+                :disabled="sessionClosed(activeSession)"
+                :title="sessionClosed(activeSession) ? '会话已关闭，不能续接' : '用这条会话继续委派'"
+                @click="delegate.sessionKey = (activeSession?.sessionKey || ''); tab = 'delegate'"
+              >
+                用此会话继续委派
+              </el-button>
+            </div>
+
             <!-- 审批台：人在回路 -->
-            <div v-if="pendingPermissions.length" class="ok-approvals">
+            <div v-if="activeTask && pendingPermissions.length" class="ok-approvals">
               <div class="ok-approvals__title">待审批 {{ pendingPermissions.length }} 项</div>
               <div class="ok-approval" v-for="p in pendingPermissions" :key="p.requestId">
                 <div class="ok-approval__body">
@@ -1107,45 +1354,98 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <AgentHubEventStream :events="events" />
+            <AgentHubConversation
+              v-if="activeTask"
+              :prompt="activeTask.prompt"
+              :events="events"
+              :running="!isFinalTaskStatus(activeTask.status)"
+            />
+            <template v-else>
+              <div v-if="loadingSessionRecords" class="ok-empty">正在读取会话记录…</div>
+              <AgentHubConversation v-else :records="sessionRecords" />
+            </template>
 
-            <div v-if="activeTask.resultText" class="ok-result">
-              <div class="ok-result__title">结果</div>
-              <pre class="ok-result__body">{{ activeTask.resultText }}</pre>
+            <div
+              v-if="activeTask && !loadingEvents && !events.length && activeTask.resultText"
+              class="ok-result"
+            >
+              <div class="ok-result__title">Agent 回复</div>
+              <div class="ok-result__prose">{{ activeTaskReply || 'Agent 未返回可显示的文本。' }}</div>
             </div>
+
+            <details v-if="activeTask" class="ok-raw ok-raw--events">
+              <summary>查看原始事件（{{ events.length }} 条）</summary>
+              <AgentHubEventStream :events="events" :loading="loadingEvents" />
+            </details>
+
+            <template v-if="activeSession">
+              <div class="ok-hint" v-if="!activeSteer.ok">发送已停用：{{ activeSteer.reason }}</div>
+              <div class="ok-hint" v-if="!activeAbort.ok">Abort 已停用：{{ activeAbort.reason }}</div>
+              <div class="ok-hint" v-if="sessionClosed(activeSession)">关闭已停用：会话{{ sessionStatusLabel(activeSession.status) }}。</div>
+              <div class="ok-form__row" style="margin-top: 8px">
+                <input
+                  id="agent-hub-session-input"
+                  name="sessionInput"
+                  class="ok-input"
+                  aria-label="向会话投递输入"
+                  v-model="sessionInputText"
+                  :disabled="!activeSteer.ok || sessionBusy"
+                  placeholder="向会话投递输入（Steer）"
+                  @keyup.enter="runSessionInput"
+                />
+              </div>
+              <div class="ok-form__actions">
+                <el-button size="small"
+                  class="ok-btn ok-btn--sm"
+                  :class="{ 'ok-btn--primary': activeSteer.ok }"
+                  :disabled="!activeSteer.ok || sessionBusy"
+                  :title="activeSteer.reason || '发送'"
+                  @click="runSessionInput"
+                >发送</el-button>
+                <el-button size="small"
+                  class="ok-btn ok-btn--sm"
+                  :disabled="!activeAbort.ok || sessionBusy"
+                  :title="activeAbort.reason || 'Abort'"
+                  @click="runSessionAbort"
+                >Abort</el-button>
+                <el-button type="danger" size="small"
+                  class="ok-btn ok-btn--sm ok-btn--danger"
+                  :disabled="sessionBusy || sessionClosed(activeSession)"
+                  :title="sessionClosed(activeSession) ? '会话已经关闭，无需重复关闭' : '关闭会话'"
+                  @click="runSessionClose"
+                >关闭会话</el-button>
+              </div>
+            </template>
           </template>
         </div>
       </div>
     </section>
 
-    <!-- ─────────── Runtime 检测（仅库存；会话见独立页签） ─────────── -->
-    <section v-show="tab === 'runtimes'" class="ok-panel ok-panel--stack">
+    <!-- ─────────── 本机 Agent（OAR 安装态；会话见独立页签） ─────────── -->
+    <section v-show="tab === 'runtimes'" class="ok-panel ok-panel--stack ok-panel--live">
       <div class="ok-toolbar">
-        <el-button class="ok-btn" :disabled="loadingSessions" @click="loadRuntimeSurface">
-          {{ loadingSessions ? '加载中…' : '刷新' }}
-        </el-button>
         <span class="ok-hint">
-          已装 {{ installedRuntimes.length }} · 未装/不可用 {{ missingRuntimes.length }}
-          · 会话请到「会话」页签（{{ sessions.length }}）
+          已装 {{ loadingAgents || loadingRuntimes ? '—' : installedRuntimes.length }}
+          · 未装 {{ loadingAgents || loadingRuntimes ? '—' : missingRuntimes.length }}
+          · 已登记 {{ loadingAgents ? '—' : agents.length }}
         </span>
       </div>
 
       <div class="ok-section">
         <div class="ok-section__head ok-section__head--row">
           <div class="ok-section__head-text">
-            <h3 class="ok-section__title">Runtime 库存</h3>
+            <h3 class="ok-section__title">本机 Agent</h3>
             <p class="ok-section__desc">
-              本机真实安装态（OAR installation）。仅 <code class="ok-code">via=executable</code> 标「已安装」；
-              未装显示 not_found，不假装成功。测试用 scripted 不在此列表。
-              「一键探测」会对列表逐条真实 probe；与上方「刷新」（只重拉列表）不同。
-              Steer / Abort / Records 在「会话」页签。
+              OAR 适配器已随插件内置。已安装的可直接「发起委派」，点「模型」可按需选型；还没有的点「安装」。登记只修改名称和策略，不是委派前置条件。复查用「一键探测」。
             </p>
           </div>
           <div class="ok-section__head-actions">
-            <el-button type="primary" class="ok-btn ok-btn--primary"
-              :disabled="probingAll || loadingSessions || !productRuntimes.length"
-              :title="productRuntimes.length ? '对当前列表全部 Runtime 调用 probe（并发上限 3）' : '暂无 Runtime'"
-              @click="runProbeAllRuntimes">
+            <el-button type="primary"
+              class="ok-btn ok-btn--primary"
+              :disabled="probingAll || loadingRuntimes"
+              :title="productRuntimes.length ? '复查当前列表的安装状态（同时最多 3 个）' : '再读一次本机 Agent'"
+              @click="runProbeAllRuntimes"
+            >
               {{ probingAll
                 ? `探测中… ${probeAllProgress.done}/${probeAllProgress.total}`
                 : '一键探测' }}
@@ -1160,17 +1460,21 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div v-if="!productRuntimes.length" class="ok-empty">
-          暂无 Runtime（启动 OAR Worker 后点刷新）。委派请先到「Agent 目录」登记。
+        <div v-if="loadingRuntimes && !productRuntimes.length" class="ok-empty">
+          正在读取本机 Agent…
+        </div>
+        <div v-else-if="!productRuntimes.length" class="ok-empty">
+          没有读到 Agent 列表。确认插件已启动后点「一键探测」。
         </div>
 
         <ul v-else class="ok-runtime-grid">
           <li
             v-for="(r, i) in productRuntimes"
             :key="(r.runtimeId || '') + '-' + i"
+            :data-runtime-id="r.runtimeId || ''"
             class="ok-runtime-card"
             :class="{
-              'ok-runtime-card--ok': r.available,
+              'ok-runtime-card--ok': isInstalledRuntime(r),
               'ok-runtime-card--probing': r.runtimeId && runtimeProbeStatus[r.runtimeId] === 'running',
               'ok-runtime-card--probe-err': r.runtimeId && runtimeProbeStatus[r.runtimeId] === 'err',
             }"
@@ -1202,145 +1506,55 @@ onBeforeUnmount(() => {
                 <span class="ok-badge" :class="installBadge(r).cls">{{ installBadge(r).label }}</span>
               </div>
             </div>
-            <p v-if="r.unavailableReason" class="ok-runtime-card__reason">{{ r.unavailableReason }}</p>
-            <p
-              v-if="r.runtimeId && runtimeProbeErrors[r.runtimeId]"
-              class="ok-runtime-card__reason ok-runtime-card__reason--err"
-            >{{ runtimeProbeErrors[r.runtimeId] }}</p>
+            <details v-if="r.unavailableReason || (r.runtimeId && runtimeProbeErrors[r.runtimeId])" class="ok-raw">
+              <summary>查看状态详情</summary>
+              <p class="ok-runtime-card__reason">{{ r.unavailableReason }}</p>
+              <p v-if="r.runtimeId && runtimeProbeErrors[r.runtimeId]" class="ok-runtime-card__reason ok-runtime-card__reason--err">{{ runtimeProbeErrors[r.runtimeId] }}</p>
+            </details>
+            <p v-if="authHint(r.runtimeId)" class="ok-hint">{{ authHint(r.runtimeId) }}</p>
+            <p v-if="chosenModelLabel(r.runtimeId)" class="ok-hint">已选 {{ chosenModelLabel(r.runtimeId) }}</p>
             <div class="ok-runtime-card__actions">
-              <el-button size="small" class="ok-btn ok-btn--sm"
-                :disabled="!r.runtimeId || probingAll || runtimeBusyId === r.runtimeId"
-                @click="runRuntimeProbe(r.runtimeId)">检查</el-button>
-              <el-button size="small" class="ok-btn ok-btn--sm"
-                :disabled="!r.runtimeId || probingAll || runtimeBusyId === r.runtimeId"
-                @click="runRuntimeModels(r.runtimeId)">模型</el-button>
-              <el-button size="small" class="ok-btn ok-btn--sm"
-                :disabled="!r.runtimeId || probingAll || runtimeBusyId === r.runtimeId || r.available"
-                :title="r.available ? '已安装，无需安装' : '查看安装计划（须确认才执行）'"
-                @click="openInstallConfirm(r.runtimeId)">安装</el-button>
-              <el-button size="small" v-if="r.runtimeId && (runtimeProbeMap[r.runtimeId] || runtimeModelsMap[r.runtimeId])"
+              <el-button size="small"
+                v-if="isInstalledRuntime(r) && r.runtimeId"
                 class="ok-btn ok-btn--sm"
-                @click="toggleRuntimeDetail(r.runtimeId!)">{{ runtimeDetailOpen[r.runtimeId!] ? '收起详情' : '展开详情' }}</el-button>
-            </div>
-            <div
-              v-if="r.runtimeId && runtimeDetailOpen[r.runtimeId] && runtimeProbeMap[r.runtimeId]"
-              class="ok-result ok-result--compact"
-            >
-              <div class="ok-result__title">installation</div>
-              <pre class="ok-result__body">{{ runtimeProbeMap[r.runtimeId]?.installationJson || '—' }}</pre>
-              <div class="ok-result__title">auth</div>
-              <pre class="ok-result__body">{{
-                runtimeProbeMap[r.runtimeId]?.authError
-                  ? ('错误: ' + runtimeProbeMap[r.runtimeId]?.authError)
-                  : (runtimeProbeMap[r.runtimeId]?.authJson || '—')
-              }}</pre>
-            </div>
-            <div
-              v-if="r.runtimeId && runtimeDetailOpen[r.runtimeId] && runtimeModelsMap[r.runtimeId]"
-              class="ok-result ok-result--compact"
-            >
-              <div class="ok-result__title">models</div>
-              <pre class="ok-result__body">{{ runtimeModelsMap[r.runtimeId]?.payloadJson || '—' }}</pre>
+                :disabled="probingAll || modelLoadingId === r.runtimeId"
+                @click="openModelDialog(r)"
+              >{{ modelLoadingId === r.runtimeId ? '读取中…' : '模型' }}</el-button>
+              <el-button size="small"
+                v-else-if="showInstall(r)"
+                class="ok-btn ok-btn--sm"
+                :disabled="!r.runtimeId || probingAll || runtimeBusyId === r.runtimeId"
+                @click="openInstallConfirm(r.runtimeId)"
+              >{{ runtimeBusyId === r.runtimeId ? '准备中…' : '安装' }}</el-button>
+              <template v-if="agentOf(r)">
+                <span class="ok-badge" :class="agentOf(r)?.trusted ? 'ok-badge--wait' : 'ok-badge--idle'">
+                  {{ agentOf(r)?.trusted ? '已授信' : '已登记' }}
+                </span>
+                <el-button size="small" v-if="!agentOf(r)?.trusted" class="ok-btn ok-btn--sm" @click="openTrust(agentOf(r)!)">授信</el-button>
+                <el-button size="small" v-else class="ok-btn ok-btn--sm" @click="revokeTrust(agentOf(r)!)">取消授信</el-button>
+                <el-button size="small" class="ok-btn ok-btn--sm" @click="openEdit(agentOf(r)!)">编辑</el-button>
+                <el-button type="danger" size="small" class="ok-btn ok-btn--sm ok-btn--danger" @click="removeAgent(agentOf(r)!)">删除</el-button>
+              </template>
+              <el-button size="small" v-else class="ok-btn ok-btn--sm" @click="openCreateFrom(r)">登记</el-button>
             </div>
           </li>
         </ul>
       </div>
-    </section>
 
-    <!-- ─────────── 会话（独立页签 · 不含 Runtime 长列表） ─────────── -->
-    <section v-show="tab === 'sessions'" class="ok-panel ok-panel--stack">
-      <div class="ok-toolbar">
-        <el-button class="ok-btn" :disabled="loadingSessions" @click="loadRuntimeSurface">
-          {{ loadingSessions ? '加载中…' : '刷新' }}
-        </el-button>
-        <span class="ok-hint">Session {{ sessions.length }} · Runtime 检测请切到「Runtime 检测」页签</span>
-      </div>
-
-      <div class="ok-section">
+      <div v-if="!loadingAgents && !loadingRuntimes && !loadingSessions && extraAgents.length" class="ok-section">
         <div class="ok-section__head">
-          <h3 class="ok-section__title">会话</h3>
-          <p class="ok-section__desc">
-            选会话 → Steer / Abort / 关闭。对外只展示 SessionKey，不暴露内部 OarSessionId。
-          </p>
+          <h3 class="ok-section__title">已登记、未对应到上面的运行时</h3>
+          <p class="ok-section__desc">这些登记还能授信和删除。本机检测以上面的列表为准。</p>
         </div>
-
-        <div v-if="!sessions.length" class="ok-empty">
-          还没有持久化会话。从「发起委派」对已装 Runtime（如 Grok）开新任务后会出现在这里。
-        </div>
-
-        <div v-else class="ok-split">
-          <ul class="ok-tasklist">
-            <li
-              v-for="s in sessions"
-              :key="s.sessionKey"
-              class="ok-task"
-              :class="{ 'ok-task--on': s.sessionKey === activeSessionKey }"
-              @click="selectSession(s.sessionKey)"
-            >
-              <div class="ok-task__top">
-                <RuntimeBrandIcon :runtime-id="s.runtimeId" :name="s.runtimeId" :size="22" />
-                <span class="ok-badge">{{ s.status || '—' }}</span>
-                <code class="ok-code">{{ s.sessionKey }}</code>
-              </div>
-              <div class="ok-task__meta">
-                agent #{{ s.agentId }} · {{ s.transport || '—' }} · {{ s.runtimeId || '—' }}
-                · gen {{ s.generation ?? 0 }}
-              </div>
-              <div class="ok-form__actions">
-                <el-button size="small" class="ok-btn ok-btn--sm"
-                  @click.stop="delegate.sessionKey = s.sessionKey || ''; tab = 'delegate'">
-                  用此 SessionKey 委派
-                </el-button>
-              </div>
-            </li>
-          </ul>
-
-          <div class="ok-detail" v-if="activeSession">
-            <div class="ok-detail__head">
-              <RuntimeBrandIcon
-                :runtime-id="activeSession.runtimeId"
-                :name="activeSession.runtimeId"
-                :size="28"
-              />
-              <span class="ok-badge">{{ activeSession.status || '—' }}</span>
-              <code class="ok-code">{{ activeSession.sessionKey }}</code>
-            </div>
-            <div class="ok-hint" v-if="!activeSteer.ok">Steer 禁用：{{ activeSteer.reason }}</div>
-            <div class="ok-hint" v-if="!activeAbort.ok">Abort 禁用：{{ activeAbort.reason }}</div>
-            <div class="ok-form__row" style="margin-top: 8px">
-              <input
-                class="ok-input"
-                v-model="sessionInputText"
-                :disabled="!activeSteer.ok || sessionBusy"
-                placeholder="向会话投递输入（Steer）"
-                @keyup.enter="runSessionInput"
-              />
-            </div>
-            <div class="ok-form__actions">
-              <el-button type="primary" size="small" class="ok-btn ok-btn--sm ok-btn--primary"
-                :disabled="!activeSteer.ok || sessionBusy"
-                :title="activeSteer.reason || '发送'"
-                @click="runSessionInput">发送</el-button>
-              <el-button size="small" class="ok-btn ok-btn--sm"
-                :disabled="!activeAbort.ok || sessionBusy"
-                :title="activeAbort.reason || 'Abort'"
-                @click="runSessionAbort">Abort</el-button>
-              <el-button type="danger" size="small" class="ok-btn ok-btn--sm ok-btn--danger" :disabled="sessionBusy" @click="runSessionClose">关闭会话</el-button>
-            </div>
-            <div class="ok-form__label" style="margin-top: 12px">Records / stream</div>
-            <div v-if="!sessionRecords.length" class="ok-empty">暂无 Record（已订阅 stream 增量）。</div>
-            <ul v-else class="ok-tasklist">
-              <li v-for="rec in sessionRecords" :key="(rec.agentHubSequence ?? 0) + '-' + (rec.type || '')" class="ok-task">
-                <div class="ok-task__top">
-                  <span class="ok-badge">#{{ rec.agentHubSequence }}</span>
-                  <span class="ok-task__key">{{ rec.type || 'record' }}</span>
-                </div>
-                <pre class="ok-result__body">{{ rec.payloadJson || '—' }}</pre>
-              </li>
-            </ul>
-          </div>
-          <div v-else class="ok-empty">选一条会话查看详情与操作。</div>
-        </div>
+        <AgentHubAgentCard
+          v-for="a in extraAgents"
+          :key="a.id"
+          :agent="a"
+          @edit="openEdit(a)"
+          @remove="removeAgent(a)"
+          @trust="openTrust(a)"
+          @revoke="revokeTrust(a)"
+        />
       </div>
     </section>
 
@@ -1348,6 +1562,7 @@ onBeforeUnmount(() => {
     <div v-if="trustTarget" class="ok-modal" @click.self="trustTarget = null">
       <div class="ok-modal__box">
         <div class="ok-modal__title">授信「{{ trustTarget.name }}」</div>
+        <div class="ok-modal__body">
         <div class="ok-modal__desc">
           授信后，范围内（且仅范围内）的权限申请将自动放行、不再打断你。
           范围之外仍走人工审批。留空范围不予提交——空范围等于放开一切。
@@ -1356,6 +1571,8 @@ onBeforeUnmount(() => {
         <div class="ok-scopes">
           <label v-for="s in SCOPE_OPTIONS" :key="s.value" class="ok-scope">
             <input
+              :id="'agent-hub-scope-' + s.value"
+              :name="'scope-' + s.value"
               type="checkbox"
               :checked="trustScopes.includes(s.value)"
               @change="toggleScope(s.value)"
@@ -1366,12 +1583,13 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="ok-scope-add">
-          <input class="ok-input" v-model="trustDraft" placeholder="自定义范围（如 read_dir）" @keyup.enter="addCustomScope" />
+          <input id="agent-hub-trust-draft" name="trustDraft" class="ok-input" aria-label="自定义授权范围" v-model="trustDraft" placeholder="自定义范围（如 read_dir）" @keyup.enter="addCustomScope" />
           <el-button size="small" class="ok-btn ok-btn--sm" @click="addCustomScope">加入</el-button>
         </div>
 
         <div class="ok-scope-current">
           已选：<code class="ok-code">{{ trustScopes.join(', ') || '（空）' }}</code>
+        </div>
         </div>
 
         <div class="ok-modal__actions">
@@ -1381,20 +1599,100 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- 安装确认对话框 -->
-    <div v-if="installTarget" class="ok-modal" @click.self="installTarget = null">
-      <div class="ok-modal__box">
-        <div class="ok-modal__title">确认安装 Runtime「{{ installTarget.runtimeId }}」</div>
-        <div class="ok-modal__desc">
-          将按下方 installPlan 执行安装。未点确认不会改动本机。
-          未装 Runtime 可能返回 not_found / not_supported——不会假装安装成功。
+    <!-- 登记表单：跟在点击处用弹窗打开，不插到列表顶上 -->
+    <div v-if="showForm" class="ok-modal" @click.self="showForm = false">
+      <div class="ok-modal__box ok-modal__box--form">
+        <AgentHubAgentForm
+          :agents="agents"
+          :editing-id="editingId"
+          :preset="createPreset"
+          @submit="submitForm"
+          @cancel="showForm = false"
+        />
+      </div>
+    </div>
+
+    <!-- 模型详情：卡片上只留短名，完整列表在弹窗 -->
+    <div v-if="modelDialog" class="ok-modal" @click.self="modelDialog = null">
+      <div class="ok-modal__box ok-modal__box--models" role="dialog" aria-modal="true" aria-label="选择模型">
+        <div class="ok-modal__title">模型「{{ modelDialog.name }}」</div>
+        <div class="ok-modal__body">
+          <div class="ok-modal__desc">
+            {{ menuOf(modelDialog.runtimeId).loading
+              ? '正在读取模型…'
+              : (menuOf(modelDialog.runtimeId).message || '点一条作为这次选用。完整名称只在这里展开。') }}
+          </div>
+          <div v-if="menuOf(modelDialog.runtimeId).loading" class="ok-empty" role="status">正在读取模型，请稍候…</div>
+          <ul v-else-if="menuOf(modelDialog.runtimeId).models.length" class="ok-model-list">
+            <li v-for="m in menuOf(modelDialog.runtimeId).models" :key="m.id">
+              <el-button
+                type="button"
+                class="ok-model-row"
+                :data-model-id="m.id"
+                :class="{ 'ok-model-row--on': modelChoice[modelDialog.runtimeId] === m.id }"
+                :disabled="m.disabled"
+                @click="pickModel(modelDialog.runtimeId, m.id)"
+              >
+                <span class="ok-model-row__label">{{ m.label }}</span>
+                <code class="ok-code">{{ m.id }}</code>
+              </el-button>
+            </li>
+          </ul>
+          <details v-if="menuOf(modelDialog.runtimeId).detail" class="ok-raw">
+            <summary>查看错误详情</summary>
+            <pre class="ok-result__body">{{ menuOf(modelDialog.runtimeId).detail }}</pre>
+          </details>
         </div>
-        <pre class="ok-result__body">{{ installTarget.planJson }}</pre>
         <div class="ok-modal__actions">
-          <el-button type="primary" class="ok-btn ok-btn--primary" :disabled="installBusy" @click="confirmInstall">
-            {{ installBusy ? '安装中…' : '确认安装' }}
+          <el-button
+            class="ok-btn"
+            :disabled="!!menuOf(modelDialog.runtimeId).loading"
+            @click="ensureModels(modelDialog.runtimeId, true)"
+          >重新读取</el-button>
+          <el-button type="primary" class="ok-btn ok-btn--primary" @click="modelDialog = null">完成</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 安装对话框：计划、执行、结果 -->
+    <div
+      v-if="installDialog"
+      class="ok-modal"
+      @click.self="closeInstall"
+    >
+      <div class="ok-modal__box">
+        <div class="ok-modal__title">安装「{{ installDialog.name }}」</div>
+        <div class="ok-modal__body">
+        <div class="ok-modal__desc">
+          {{ installDialog.phase === 'done' && installDialog.outcome
+            ? installDialog.outcome.text
+            : installDialog.preview.headline }}
+        </div>
+        <ol v-if="installDialog.phase !== 'done' && installDialog.preview.steps.length" class="ok-steps">
+          <li v-for="(step, i) in installDialog.preview.steps" :key="i">
+            <p class="ok-install-step__instruction">{{ step.instruction }}</p>
+            <pre class="ok-install-step__command"><code>{{ step.command }}</code></pre>
+          </li>
+        </ol>
+        <p v-if="installDialog.preview.source && installDialog.phase !== 'done'" class="ok-hint">
+          说明：{{ installDialog.preview.source }}
+        </p>
+        <details v-if="installDialog.preview.detail && installDialog.phase !== 'done'" class="ok-raw">
+          <summary>查看厂商原始说明</summary>
+          <pre class="ok-result__body">{{ installDialog.preview.detail }}</pre>
+        </details>
+        </div>
+        <div class="ok-modal__actions">
+          <el-button type="primary"
+            v-if="installDialog.phase === 'preview' && installDialog.preview.canRun"
+            class="ok-btn ok-btn--primary"
+            @click="confirmInstall"
+          >开始安装</el-button>
+          <el-button type="primary" v-if="installDialog.phase === 'running'" class="ok-btn ok-btn--primary" disabled>正在安装…</el-button>
+          <el-button type="primary" v-if="installDialog.phase === 'done'" class="ok-btn ok-btn--primary" @click="closeInstall">完成</el-button>
+          <el-button v-if="installDialog.phase === 'preview'" class="ok-btn" @click="closeInstall">
+            {{ installDialog.preview.canRun ? '取消' : '知道了' }}
           </el-button>
-          <el-button class="ok-btn" :disabled="installBusy" @click="installTarget = null">取消</el-button>
         </div>
       </div>
     </div>
@@ -1639,7 +1937,7 @@ onBeforeUnmount(() => {
   border-bottom: 2px solid transparent;
 }
 .ok-tab--on {
-  color: var(--el-color-primary);
+  color: color-mix(in srgb, var(--el-color-primary) 80%, var(--el-text-color-primary));
   border-bottom-color: var(--el-color-primary);
   font-weight: 500;
 }
@@ -1649,6 +1947,53 @@ onBeforeUnmount(() => {
   gap: 10px;
   margin-bottom: 14px;
   flex-wrap: wrap;
+}
+.ok-model-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow: auto;
+}
+.ok-model-row {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--el-border-color);
+  border-radius: var(--el-border-radius-base, 6px);
+  background: var(--el-bg-color);
+  color: var(--el-text-color-primary);
+  cursor: pointer;
+}
+.ok-model-row--on {
+  border-color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+}
+.ok-model-row:disabled {
+  cursor: default;
+  color: var(--el-text-color-secondary);
+}
+.ok-model-row__label {
+  white-space: normal;
+  word-break: break-word;
+}
+.ok-steps {
+  margin: 8px 0 0;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ok-steps .ok-code {
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 .ok-hint {
   font-size: 12px;
@@ -1696,13 +2041,23 @@ onBeforeUnmount(() => {
   border-color: var(--el-color-primary-light-3);
   color: var(--el-color-white);
 }
+/* 暗色主题的 primary 是亮琥珀底，白字仅 2.15:1；改反色文字后约 8:1 */
+html.dark .ok-btn--primary,
+html.dark .ok-btn--primary:hover {
+  color: var(--el-color-black);
+}
 .ok-btn--danger {
   border-color: var(--el-color-danger-light-5);
-  color: var(--el-color-danger);
+  /* 浅色 danger 原色仅 2.7:1；与黑按 token 混合压深到约 5:1，暗色另行还原 */
+  color: color-mix(in srgb, var(--el-color-danger) 70%, var(--el-color-black));
 }
 .ok-btn--danger:hover {
   background: var(--el-color-danger-light-9);
   border-color: var(--el-color-danger);
+  color: color-mix(in srgb, var(--el-color-danger) 70%, var(--el-color-black));
+}
+html.dark .ok-btn--danger,
+html.dark .ok-btn--danger:hover {
   color: var(--el-color-danger);
 }
 .ok-btn--sm {
@@ -1734,6 +2089,11 @@ onBeforeUnmount(() => {
   width: auto;
   min-width: 130px;
 }
+.ok-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background: var(--el-disabled-bg-color, var(--el-fill-color-light));
+}
 .ok-textarea {
   height: auto;
   padding: 8px 10px;
@@ -1749,15 +2109,15 @@ onBeforeUnmount(() => {
 }
 .ok-badge--ok {
   background: var(--el-color-success-light-9);
-  color: var(--el-color-success);
+  color: color-mix(in srgb, var(--el-color-success) 75%, var(--el-text-color-primary));
 }
 .ok-badge--run {
   background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
+  color: color-mix(in srgb, var(--el-color-primary) 75%, var(--el-text-color-primary));
 }
 .ok-badge--wait {
   background: var(--el-color-warning-light-9);
-  color: var(--el-color-warning);
+  color: color-mix(in srgb, var(--el-color-warning) 75%, var(--el-text-color-primary));
 }
 .ok-badge--idle {
   background: var(--el-fill-color-light);
@@ -1765,15 +2125,15 @@ onBeforeUnmount(() => {
 }
 .ok-badge--bad {
   background: var(--el-color-danger-light-9);
-  color: var(--el-color-danger);
+  color: color-mix(in srgb, var(--el-color-danger) 60%, var(--el-text-color-primary));
 }
 .ok-badge--err {
   background: var(--el-color-danger-light-9);
-  color: var(--el-color-danger);
+  color: color-mix(in srgb, var(--el-color-danger) 60%, var(--el-text-color-primary));
 }
 .ok-badge--busy {
   background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
+  color: color-mix(in srgb, var(--el-color-primary) 60%, var(--el-text-color-primary));
 }
 
 /* 附加扫描目录配置 */
@@ -1886,6 +2246,18 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--el-border-color-lighter);
   cursor: pointer;
 }
+.ok-record-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  cursor: default;
+}
+.ok-record-more:hover {
+  background: transparent;
+}
 .ok-task:last-child {
   border-bottom: none;
 }
@@ -1910,6 +2282,15 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ok-task__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
 .ok-task__prompt {
   font-size: 13px;
   line-height: 1.5;
@@ -1929,15 +2310,60 @@ onBeforeUnmount(() => {
   border: 1px solid var(--el-border-color-lighter);
   border-radius: var(--el-border-radius-base, 6px);
   padding: 14px;
+  min-width: 0;
   min-height: 320px;
 }
 .ok-detail__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--el-border-color-lighter);
   margin-bottom: 12px;
+}
+/* 标题占满剩余宽度后，右侧折叠摘要默认会被挤到单字换行；窄屏时允许换行并收缩 */
+.ok-detail__head > .ok-raw {
+  flex-shrink: 1;
+  min-width: 0;
+  margin-top: 0;
+}
+.ok-detail__head > .ok-raw > summary {
+  white-space: nowrap;
+}
+.ok-detail__head .ok-code {
+  max-width: 100%;
+  word-break: break-all;
+}
+.ok-tasklist__group {
+  padding: 12px 12px 4px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--el-text-color-regular);
+  background: var(--el-fill-color-lighter);
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+.ok-sessline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 10px;
+  min-width: 0;
+}
+.ok-sessline .ok-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ok-sessline .ok-btn {
+  flex: none;
+}
+.ok-raw--events {
+  margin-top: 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
+  padding-top: 8px;
 }
 
 /* 审批台 */
@@ -1999,6 +2425,38 @@ onBeforeUnmount(() => {
   font-weight: 600;
   margin-bottom: 6px;
 }
+.ok-result__prose {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.7;
+  color: var(--el-text-color-primary);
+}
+.ok-raw {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.ok-raw summary {
+  cursor: pointer;
+}
+.ok-raw[open] summary {
+  margin-bottom: 6px;
+}
+.ok-install-step__instruction {
+  margin: 0 0 6px;
+  line-height: 1.6;
+}
+.ok-install-step__command {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--el-fill-color-light);
+  border-radius: var(--el-border-radius-base, 6px);
+  color: var(--el-text-color-primary);
+}
 .ok-result__body {
   margin: 0;
   padding: 10px;
@@ -2024,12 +2482,53 @@ onBeforeUnmount(() => {
   z-index: 2000;
 }
 .ok-modal__box {
+  display: flex;
+  flex-direction: column;
   background: var(--el-bg-color);
   border-radius: var(--el-border-radius-base, 6px);
   padding: 20px;
   width: 460px;
   max-width: calc(100vw - 40px);
+  max-height: min(80dvh, 760px);
+  overflow: hidden;
   box-shadow: var(--el-box-shadow, 0 12px 32px color-mix(in srgb, var(--el-text-color-primary) 12%, transparent));
+}
+.ok-modal__box > .ok-modal__title,
+.ok-modal__box > .ok-modal__actions {
+  flex-shrink: 0;
+}
+.ok-modal__box > .ok-modal__actions {
+  justify-content: flex-end;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+.ok-modal__box--form {
+  display: flex;
+  width: min(760px, calc(100vw - 40px));
+  max-height: min(80vh, 760px);
+  overflow: hidden;
+}
+.ok-modal__box--models {
+  display: flex;
+  flex-direction: column;
+  max-height: min(80vh, 760px);
+  overflow: hidden;
+}
+.ok-modal__box--models .ok-modal__title,
+.ok-modal__box--models .ok-modal__actions {
+  flex-shrink: 0;
+}
+.ok-modal__box--models .ok-modal__actions {
+  justify-content: flex-end;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+.ok-modal__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 .ok-modal__title {
   font-size: 16px;
@@ -2068,5 +2567,13 @@ onBeforeUnmount(() => {
 .ok-modal__actions {
   display: flex;
   gap: 10px;
+}
+/* 键盘焦点环：浏览器默认黑色描边在暗底上不可见；亮色下主色原值对浅底仅 2.1:1，用 dark-2 压深 */
+:where(.ok-btn, .ok-tab, .ok-input, .ok-scope input, .ok-stream__toggle input):focus-visible {
+  outline: 2px solid var(--el-color-primary-dark-2);
+  outline-offset: 2px;
+}
+html.dark :where(.ok-btn, .ok-tab, .ok-input, .ok-scope input, .ok-stream__toggle input):focus-visible {
+  outline-color: var(--el-color-primary);
 }
 </style>

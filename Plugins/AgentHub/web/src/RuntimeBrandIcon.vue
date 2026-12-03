@@ -3,7 +3,7 @@
  * Distinct brand mark for Runtime / Agent rows.
  * Prefers OAR brand SVG; falls back to a letter glyph (never a shared placeholder).
  */
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { brandGlyph, brandIconUrl } from './runtimeBrand'
 
 const props = defineProps<{
@@ -13,7 +13,29 @@ const props = defineProps<{
   size?: number
 }>()
 
-const url = computed(() => brandIconUrl(props.runtimeId) || brandIconUrl(props.vendor))
+function readInk(): string {
+  if (typeof document === 'undefined') return '#1f1a17'
+  const token = getComputedStyle(document.documentElement).getPropertyValue('--el-text-color-primary').trim()
+  return token || '#1f1a17'
+}
+
+const ink = ref(readInk())
+let inkObserver: MutationObserver | null = null
+
+onMounted(() => {
+  ink.value = readInk()
+  inkObserver = new MutationObserver(() => {
+    ink.value = readInk()
+  })
+  inkObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] })
+})
+
+onBeforeUnmount(() => {
+  inkObserver?.disconnect()
+  inkObserver = null
+})
+
+const url = computed(() => brandIconUrl(props.runtimeId, ink.value) || brandIconUrl(props.vendor, ink.value))
 const glyph = computed(() => brandGlyph(props.runtimeId || props.vendor, props.name))
 const px = computed(() => props.size ?? 28)
 </script>

@@ -88,8 +88,8 @@ public sealed class AgentRuntimeEventStore
         // 默认剔除常见 reasoning 键名片段（最小脱敏；完整策略可后续加强）
         var cleaned = raw!
             .Replace("\"reasoning\"", "\"reasoning_omitted\"", StringComparison.OrdinalIgnoreCase);
-        if (cleaned.Length <= MaxPayloadChars) return (cleaned, !ReferenceEquals(cleaned, raw) && cleaned != raw);
+        if (cleaned.Length <= MaxPayloadChars) return (cleaned, cleaned != raw);
         XTrace.Log.Debug("[AgentRuntimeEventStore] payload truncated from {0} chars", cleaned.Length);
-        return (cleaned[..MaxPayloadChars], true);
+        return AgentJsonPayloadTruncation.Truncate(cleaned, MaxPayloadChars, raw!.Length);
     }
 }

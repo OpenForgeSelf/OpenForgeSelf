@@ -44,6 +44,17 @@ public sealed class AgentSessionManager
     /// <summary>按 SessionKey 查找；不存在返回 null。</summary>
     public AgentHubSession? Find(String sessionKey) => AgentHubSession.FindBySessionKey(sessionKey);
 
+    /// <summary>Closed/Interrupted 是终态；Provider、Controller 与 DelegationRuntime 共用同一拒绝码和原因。</summary>
+    internal static (String? Code, String? Reason) GetTerminalRejection(AgentHubSession? session)
+    {
+        if (session == null) return (null, null);
+        if (String.Equals(session.Status, AgentHubSession.SessionStatus.Closed, StringComparison.OrdinalIgnoreCase))
+            return ("session_closed", "会话已关闭，不能继续操作");
+        if (String.Equals(session.Status, AgentHubSession.SessionStatus.Interrupted, StringComparison.OrdinalIgnoreCase))
+            return ("session_interrupted", "会话已中断，不能继续操作；请新建会话");
+        return (null, null);
+    }
+
     /// <summary>回写 Worker 侧会话 id / 世代 / 最近任务 / 序号水位。</summary>
     public void Touch(
         AgentHubSession entity,
@@ -60,6 +71,30 @@ public sealed class AgentSessionManager
         if (oarSequence is >= 0) entity.OarSequence = oarSequence.Value;
         entity.UpdateTime = DateTime.Now;
         entity.Update();
+    }
+
+    /// <summary>
+    /// 用户未显式选择模型时，回写运行时报告的实际模型（库内模型为空才写）。
+    /// Worker 会话在回合结束即销毁，调用方必须在 dispose 前取值。
+    /// </summary>
+    public Boolean FillModelIfEmpty(String sessionKey, String? model)
+    {
+        if (sessionKey.IsNullOrEmpty() || model.IsNullOrEmpty()) return false;
+
+        var entity = Find(sessionKey);
+        if (entity == null || !entity.Model.IsNullOrEmpty()) return false;
+
+        // 静态按条件部分更新：避免整行写回时覆盖其它写方（事件序号）刚更新的列。
+        AgentHubSession.Update(
+            [nameof(AgentHubSession.Model), nameof(AgentHubSession.UpdateTime)],
+            [model, DateTime.Now],
+            [nameof(AgentHubSession.SessionKey)],
+            [sessionKey]);
+        // 静态更新绕过实体缓存，必须失效；FindBySessionKey 默认走 Meta.Cache，两处都清。
+        entity.Model = model;
+        AgentHubSession.Meta.Cache.Clear("model filled");
+        AgentHubSession.Meta.SingleCache.Clear("model filled");
+        return true;
     }
 
     /// <summary>标记关闭。</summary>

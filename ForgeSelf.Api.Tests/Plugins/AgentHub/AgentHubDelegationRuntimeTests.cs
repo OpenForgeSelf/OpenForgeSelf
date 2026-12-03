@@ -1,4 +1,6 @@
+using System.Text.Json;
 using FluentAssertions;
+using Moq;
 using ForgeSelf.Api.Plugins.AgentHub.Entities;
 using ForgeSelf.Api.Plugins.AgentHub.Models;
 using ForgeSelf.Api.Plugins.AgentHub.Profiles;
@@ -164,6 +166,37 @@ public class AgentHubDelegationRuntimeTests : IClassFixture<XCodeTestFixture>
         {
             // 数据安全铁律：测试自建目录只创建、不自动删除
         }
+    }
+
+    [Theory]
+    [InlineData(AgentHubSession.SessionStatus.Closed, "session_closed")]
+    [InlineData(AgentHubSession.SessionStatus.Interrupted, "session_interrupted")]
+    public async Task 终态会话不能创建续接任务(String status, String errorCode)
+    {
+        var loader = new ProfileLoader();
+        loader.LoadAll(null);
+        var registry = new AgentRegistry(loader);
+        var broker = new PermissionBroker(registry);
+        var transports = new AgentTransportRegistry();
+        transports.Register(new FakeTransport());
+        var sessions = new AgentSessionManager();
+        var runtime = new DelegationRuntime(registry, loader, broker, transports, sessions);
+        var agentId = MakeAgent(registry, "opencode");
+        var session = sessions.Open(agentId, registry.Get(agentId)!.AccessPoints[0].Id,
+            "Oar", "test-runtime", null, null, "test-model", sessionKey: Uniq("closed"));
+        session.Status = status;
+        session.Update();
+
+        var task = await runtime.CreateAsync(new DelegationRequest
+        {
+            AgentId = agentId,
+            Prompt = "不应发送",
+            SessionKey = session.SessionKey
+        });
+
+        task.Status.Should().Be(TaskStatus.Failed);
+        task.ErrorCode.Should().Be(errorCode);
+        task.Message.Should().NotBeNullOrWhiteSpace();
     }
 
     [Fact]
@@ -410,6 +443,116 @@ public class AgentHubDelegationRuntimeTests : IClassFixture<XCodeTestFixture>
     }
 
     [Fact]
+    public async Task AppendEvent_超长JSON_截断后仍是合法JSON并标记来源长度()
+    {
+        var runtime = MakeRuntime(out var registry);
+        var agentId = MakeAgent(registry, "opencode");
+        var task = await runtime.CreateAsync(new DelegationRequest { AgentId = agentId, Prompt = "long-json" });
+        var original = JsonSerializer.Serialize(new { text = new string('x', 5000) });
+
+        var evt = DelegationRuntime.AppendEvent(DelegationTask.FindById(task.Id)!, AgentEventTypes.Meta, original);
+
+        evt.Truncated.Should().BeTrue();
+        evt.PayloadJson!.Length.Should().BeLessThanOrEqualTo(4000);
+        using var doc = JsonDocument.Parse(evt.PayloadJson);
+        doc.RootElement.GetProperty("truncated").GetBoolean().Should().BeTrue();
+        doc.RootElement.GetProperty("originalLength").GetInt32().Should().Be(original.Length);
+        doc.RootElement.GetProperty("text").GetString().Should().StartWith("xxx");
+    }
+
+    [Fact]
+    public async Task AppendEvent_转义膨胀_截断后不突破4000字符且保持合法JSON()
+    {
+        var runtime = MakeRuntime(out var registry);
+        var agentId = MakeAgent(registry, "opencode");
+        var task = await runtime.CreateAsync(new DelegationRequest { AgentId = agentId, Prompt = "escaped-json" });
+        var original = JsonSerializer.Serialize(new { text = new string('\\', 5000) + "\"\n" });
+
+        var evt = DelegationRuntime.AppendEvent(DelegationTask.FindById(task.Id)!, AgentEventTypes.Meta, original);
+
+        evt.Truncated.Should().BeTrue();
+        evt.PayloadJson!.Length.Should().BeLessThanOrEqualTo(4000);
+        using var doc = JsonDocument.Parse(evt.PayloadJson);
+        doc.RootElement.GetProperty("truncated").GetBoolean().Should().BeTrue();
+        doc.RootElement.GetProperty("originalLength").GetInt32().Should().Be(original.Length);
+    }
+
+    [Fact]
+    public async Task 超长产物JSON_截断后仍为合法数组()
+    {
+        var loader = new ProfileLoader();
+        loader.LoadAll(null);
+        var registry = new AgentRegistry(loader);
+        var transports = new AgentTransportRegistry();
+        transports.Register(new LongArtifactTransport());
+        var runtime = new DelegationRuntime(registry, loader, new PermissionBroker(registry), transports);
+        var agentId = MakeAgent(registry, "opencode");
+
+        var task = await runtime.CreateAsync(new DelegationRequest { AgentId = agentId, Prompt = "long-artifact" });
+        var done = await runtime.RunAsync(task.Id);
+
+        done.ArtifactsJson!.Length.Should().BeLessThanOrEqualTo(4000);
+        using var doc = JsonDocument.Parse(done.ArtifactsJson);
+        doc.RootElement.ValueKind.Should().Be(JsonValueKind.Array);
+        doc.RootElement[0].GetProperty("truncated").GetBoolean().Should().BeTrue();
+        doc.RootElement[0].GetProperty("originalLength").GetInt32().Should().BeGreaterThan(4000);
+    }
+
+    [Fact]
+    public async Task 文本增量_连续拼接且不插入换行()
+    {
+        var loader = new ProfileLoader();
+        loader.LoadAll(null);
+        var registry = new AgentRegistry(loader);
+        var transports = new AgentTransportRegistry();
+        transports.Register(new DeltaTextTransport());
+        var runtime = new DelegationRuntime(registry, loader, new PermissionBroker(registry), transports);
+        var agentId = MakeAgent(registry, "opencode");
+
+        var task = await runtime.CreateAsync(new DelegationRequest { AgentId = agentId, Prompt = "stream" });
+        var done = await runtime.RunAsync(task.Id);
+
+        done.Status.Should().Be(TaskStatus.Succeeded);
+        done.ResultText.Should().Be("agenthub-stream-marker");
+    }
+
+    [Fact]
+    public async Task 不同messageId的文本增量_段内拼接且段间换行()
+    {
+        var loader = new ProfileLoader();
+        loader.LoadAll(null);
+        var registry = new AgentRegistry(loader);
+        var transports = new AgentTransportRegistry();
+        transports.Register(new MultiMessageTextTransport());
+        var runtime = new DelegationRuntime(registry, loader, new PermissionBroker(registry), transports);
+        var agentId = MakeAgent(registry, "opencode");
+
+        var task = await runtime.CreateAsync(new DelegationRequest { AgentId = agentId, Prompt = "two messages" });
+        var done = await runtime.RunAsync(task.Id);
+
+        done.Status.Should().Be(TaskStatus.Succeeded);
+        done.ResultText.Should().Be("first-second\nthird-fourth");
+    }
+
+    [Fact]
+    public async Task 非Text事件_即使携带文本也不进入ResultText()
+    {
+        var loader = new ProfileLoader();
+        loader.LoadAll(null);
+        var registry = new AgentRegistry(loader);
+        var transports = new AgentTransportRegistry();
+        transports.Register(new NonTextTransport());
+        var runtime = new DelegationRuntime(registry, loader, new PermissionBroker(registry), transports);
+        var agentId = MakeAgent(registry, "opencode");
+
+        var task = await runtime.CreateAsync(new DelegationRequest { AgentId = agentId, Prompt = "not-a-reply" });
+        var done = await runtime.RunAsync(task.Id);
+
+        done.Status.Should().Be(TaskStatus.Succeeded);
+        done.ResultText.Should().BeNull();
+    }
+
+    [Fact]
     public void Stats_包含各状态计数与总数()
     {
         var runtime = MakeRuntime(out _);
@@ -422,7 +565,127 @@ public class AgentHubDelegationRuntimeTests : IClassFixture<XCodeTestFixture>
         stats.Should().ContainKey(TaskStatus.AwaitingPermission);
     }
 
+    [Fact]
+    public async Task 运行中取消_贯穿任务令牌并落Cancelled()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fake = new BlockingTransport(started);
+        var loader = new ProfileLoader();
+        loader.LoadAll(null);
+        var registry = new AgentRegistry(loader);
+        var transports = new AgentTransportRegistry();
+        transports.Register(fake);
+        var runtime = new DelegationRuntime(registry, loader, new PermissionBroker(registry), transports);
+        var agentId = MakeAgent(registry, "opencode");
+        var task = await runtime.CreateAsync(new DelegationRequest { AgentId = agentId, Prompt = "cancel-me" });
+
+        var running = runtime.RunAsync(task.Id);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        (await runtime.CancelAsync(task.Id)).Should().BeTrue();
+        var done = await running.WaitAsync(TimeSpan.FromSeconds(5));
+
+        done.Status.Should().Be(TaskStatus.Cancelled);
+        done.ExitCode.Should().NotBe(0);
+        fake.CancelCalls.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task 同任务重复启动_只允许一个Transport执行()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fake = new BlockingTransport(release);
+        var loader = new ProfileLoader();
+        loader.LoadAll(null);
+        var registry = new AgentRegistry(loader);
+        var transports = new AgentTransportRegistry();
+        transports.Register(fake);
+        var runtime = new DelegationRuntime(registry, loader, new PermissionBroker(registry), transports);
+        var agentId = MakeAgent(registry, "opencode");
+        var task = await runtime.CreateAsync(new DelegationRequest { AgentId = agentId, Prompt = "once" });
+
+        var first = runtime.RunAsync(task.Id);
+        await fake.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var duplicate = await runtime.RunAsync(task.Id);
+        duplicate.Status.Should().Be(TaskStatus.Failed);
+        duplicate.ErrorCode.Should().Be("task_already_running");
+        fake.StartCalls.Should().Be(1);
+        release.TrySetResult();
+        (await first.WaitAsync(TimeSpan.FromSeconds(5))).Status.Should().Be(TaskStatus.Succeeded);
+    }
+
+    [Fact]
+    public async Task 终态写入先于原子准入_旧Queued快照不得启动Transport()
+    {
+        var setupRuntime = MakeRuntime(out var setupRegistry);
+        var agentId = MakeAgent(setupRegistry, "opencode");
+        var created = await setupRuntime.CreateAsync(new DelegationRequest { AgentId = agentId, Prompt = "late snapshot" });
+        var agent = setupRegistry.Get(agentId)!;
+
+        // 在 RunAsync 锁内读取 agent 的确定性时点，模拟另一执行者先把任务写成终态。
+        // 旧实现只有锁外 Queued 快照检查，会继续无条件更新并启动 Transport。
+        var registry = new Mock<IAgentRegistry>();
+        var terminalWritten = 0;
+        registry.Setup(x => x.Get(agentId)).Returns(() =>
+        {
+            if (System.Threading.Interlocked.Exchange(ref terminalWritten, 1) == 0)
+            {
+                DelegationTask.Update(
+                    [nameof(DelegationTask.Status), nameof(DelegationTask.EndTime)],
+                    [TaskStatus.Succeeded, DateTime.Now],
+                    [nameof(DelegationTask.Id)],
+                    [created.Id]).Should().Be(1);
+            }
+            return agent;
+        });
+
+        var loader = new ProfileLoader();
+        loader.LoadAll(null);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        release.TrySetResult();
+        var fake = new BlockingTransport(release);
+        var transports = new AgentTransportRegistry();
+        transports.Register(fake);
+        var runtime = new DelegationRuntime(registry.Object, loader, new PermissionBroker(registry.Object), transports);
+
+        var done = await runtime.RunAsync(created.Id);
+
+        terminalWritten.Should().Be(1, "测试必须确实在锁内 agent 解析时点写入终态");
+        fake.StartCalls.Should().Be(0, "数据库已终态时，旧快照不得再次启动 Transport");
+        DelegationTask.Meta.Cache.Clear("verify atomic admission");
+        DelegationTask.FindById(created.Id)!.Status.Should().Be(TaskStatus.Succeeded);
+        done.Status.Should().Be(TaskStatus.Succeeded);
+    }
+
     // ──────────────────── 测试替身 ────────────────────
+
+    private sealed class BlockingTransport : IAgentTransport
+    {
+        private readonly TaskCompletionSource _release;
+        public BlockingTransport(TaskCompletionSource release) => _release = release;
+        public String Kind => "Cli";
+        public Int32 StartCalls { get; private set; }
+        public Int32 CancelCalls { get; private set; }
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async IAsyncEnumerable<AgentEvent> StreamAsync(
+            AgentAccessPointDto ap, AgentRunRequest req, AgentSession session,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+        {
+            StartCalls++;
+            Started.TrySetResult();
+            using var registration = ct.Register(() => _release.TrySetCanceled(ct));
+            try { await _release.Task.ConfigureAwait(false); }
+            catch (OperationCanceledException) { yield break; }
+            yield return new AgentEvent { Type = AgentEventTypes.Exit, ExitCode = 0 };
+        }
+
+        public Task CancelAsync(AgentSession session)
+        {
+            CancelCalls++;
+            _release.TrySetResult();
+            return Task.CompletedTask;
+        }
+    }
 
     /// <summary>先发一条权限申请，等人裁决后再退出。</summary>
     private sealed class PermissionThenExitTransport : IAgentTransport
@@ -440,6 +703,94 @@ public class AgentHubDelegationRuntimeTests : IClassFixture<XCodeTestFixture>
                 Tool = "write_file",
                 Text = "写入说明",
             };
+            yield return new AgentEvent { Type = AgentEventTypes.Exit, ExitCode = 0 };
+        }
+
+        public Task CancelAsync(AgentSession session) => Task.CompletedTask;
+    }
+
+    private sealed class LongArtifactTransport : IAgentTransport
+    {
+        public String Kind => "Cli";
+
+        public async IAsyncEnumerable<AgentEvent> StreamAsync(
+            AgentAccessPointDto ap, AgentRunRequest req, AgentSession session,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+        {
+            await Task.Yield();
+            yield return new AgentEvent
+            {
+                Type = AgentEventTypes.FileChange,
+                Tool = "write_file",
+                Text = new string('x', 5000)
+            };
+            yield return new AgentEvent { Type = AgentEventTypes.Exit, ExitCode = 0 };
+        }
+
+        public Task CancelAsync(AgentSession session) => Task.CompletedTask;
+    }
+
+    private sealed class DeltaTextTransport : IAgentTransport
+    {
+        public String Kind => "Cli";
+
+        public async IAsyncEnumerable<AgentEvent> StreamAsync(
+            AgentAccessPointDto ap, AgentRunRequest req, AgentSession session,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+        {
+            await Task.Yield();
+            yield return new AgentEvent { Type = AgentEventTypes.Text, Text = "agenthub-", AppendToPrevious = true };
+            yield return new AgentEvent { Type = AgentEventTypes.Text, Text = "stream-", AppendToPrevious = true };
+            yield return new AgentEvent { Type = AgentEventTypes.Text, Text = "marker", AppendToPrevious = true };
+            yield return new AgentEvent { Type = AgentEventTypes.Exit, ExitCode = 0 };
+        }
+
+        public Task CancelAsync(AgentSession session) => Task.CompletedTask;
+    }
+
+    private sealed class MultiMessageTextTransport : IAgentTransport
+    {
+        public String Kind => "Cli";
+
+        public async IAsyncEnumerable<AgentEvent> StreamAsync(
+            AgentAccessPointDto ap, AgentRunRequest req, AgentSession session,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+        {
+            await Task.Yield();
+            yield return Delta("assistant-1", "first-");
+            yield return Delta("assistant-1", "second");
+            yield return Delta("assistant-2", "third-");
+            yield return Delta("assistant-2", "fourth");
+            yield return new AgentEvent { Type = AgentEventTypes.Exit, ExitCode = 0 };
+        }
+
+        private static AgentEvent Delta(String messageId, String text)
+        {
+            return new AgentEvent
+            {
+                Type = AgentEventTypes.Text,
+                Text = text,
+                AppendToPrevious = true,
+                MessageId = messageId
+            };
+        }
+
+        public Task CancelAsync(AgentSession session) => Task.CompletedTask;
+    }
+
+    private sealed class NonTextTransport : IAgentTransport
+    {
+        public String Kind => "Cli";
+
+        public async IAsyncEnumerable<AgentEvent> StreamAsync(
+            AgentAccessPointDto ap, AgentRunRequest req, AgentSession session,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+        {
+            await Task.Yield();
+            yield return AgentEvent.FromText("reasoning-not-reply", AgentEventTypes.Thought);
+            yield return AgentEvent.FromText("tool-call-not-reply", AgentEventTypes.ToolCall);
+            yield return AgentEvent.FromText("tool-result-not-reply", AgentEventTypes.ToolResult);
+            yield return AgentEvent.FromText("metadata-not-reply", AgentEventTypes.Meta);
             yield return new AgentEvent { Type = AgentEventTypes.Exit, ExitCode = 0 };
         }
 

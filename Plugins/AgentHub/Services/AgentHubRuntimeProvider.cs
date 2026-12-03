@@ -66,6 +66,11 @@ public sealed class AgentHubRuntimeProvider : IAgentRuntime
                     reason = "disabled";
                 }
             }
+            else if (String.Equals(transport, "Oar", StringComparison.OrdinalIgnoreCase))
+            {
+                available = false;
+                reason = !a.Enabled ? "disabled" : "OAR Worker 不可用，无法确认运行时安装状态";
+            }
             else
             {
                 available = a.Enabled && !String.Equals(a.Health, "Missing", StringComparison.OrdinalIgnoreCase);
@@ -202,18 +207,25 @@ public sealed class AgentHubRuntimeProvider : IAgentRuntime
             PermissionMode = request.PermissionMode,
             SessionRef = request.SessionKey,
             SessionKey = request.SessionKey,
+            Model = request.Model,
             Tag = request.Tag,
             CreatedBy = request.CreatedBy.IsNullOrEmpty() ? DefaultCreatedBy : request.CreatedBy,
         };
 
-        // RuntimeId 选路：无 AgentId 时找带该 RuntimeId 的 Oar AccessPoint
-        if (inner.AgentId is null && !request.RuntimeId.IsNullOrEmpty())
+        if (!request.RuntimeId.IsNullOrEmpty())
         {
             var registry = AgentHubDi.ResolveHost<IAgentRegistry>(_services);
-            var hit = registry?.List(true).FirstOrDefault(a =>
-                a.AccessPoints.Any(p =>
-                    String.Equals(p.RuntimeId, request.RuntimeId, StringComparison.OrdinalIgnoreCase)));
-            if (hit != null) inner.AgentId = hit.Id;
+            (AgentDto? Agent, AgentAccessPointDto? Point)? accessPoint = registry?.List(true)
+                .SelectMany(a => a.AccessPoints.Select(p => (Agent: a, Point: p)))
+                .Where(x => String.Equals(x.Point.Transport, "Oar", StringComparison.OrdinalIgnoreCase)
+                    && String.Equals(x.Point.RuntimeId, request.RuntimeId, StringComparison.OrdinalIgnoreCase)
+                    && (inner.AgentId == null || x.Agent.Id == inner.AgentId))
+                .OrderByDescending(x => x.Point.IsDefault)
+                .FirstOrDefault();
+            if (accessPoint is not { Agent: { } agent, Point: { } point })
+                return FailHandle($"运行时「{request.RuntimeId}」与指定 Agent 没有匹配的 OAR 交互口");
+            inner.AgentId = agent.Id;
+            inner.AccessPointId = point.Id;
         }
 
         var dto = await runtime.CreateAsync(inner).ConfigureAwait(false);
@@ -230,12 +242,17 @@ public sealed class AgentHubRuntimeProvider : IAgentRuntime
             }
         }, CancellationToken.None);
 
+        var taskRegistry = AgentHubDi.ResolveHost<IAgentRegistry>(_services);
+        var taskPoint = taskRegistry?.GetAccessPoint(dto.AccessPointId);
+        var actualRuntimeId = String.Equals(taskPoint?.Transport, "Oar", StringComparison.OrdinalIgnoreCase)
+            ? taskPoint.RuntimeId
+            : request.RuntimeId;
         return new AgentTaskHandle
         {
             TaskKey = dto.TaskKey,
             SessionKey = dto.SessionKey ?? dto.SessionRef ?? String.Empty,
             Status = dto.Status,
-            RuntimeId = request.RuntimeId,
+            RuntimeId = actualRuntimeId,
             AgentId = dto.AgentId,
         };
     }
@@ -301,23 +318,44 @@ public sealed class AgentHubRuntimeProvider : IAgentRuntime
 
         var sessions = AgentHubDi.ResolveHost<AgentSessionManager>(_services);
         var session = sessions?.Find(sessionKey);
+        if (session == null)
+            return AgentControlResult.Reject("session_not_found", "会话不存在，请先创建会话");
+        var rejection = AgentSessionManager.GetTerminalRejection(session);
+        if (rejection.Code != null)
+            return AgentControlResult.Reject(rejection.Code, rejection.Reason!);
+
+        Int32? accessPointId = null;
+        if (session != null)
+        {
+            accessPointId = session.AccessPointId;
+            var registry = AgentHubDi.ResolveHost<IAgentRegistry>(_services);
+            var point = accessPointId is > 0 ? registry?.GetAccessPoint(accessPointId.Value) : null;
+            if (point == null || point.AgentId != session.AgentId)
+                return AgentControlResult.Reject("session_access_point_missing", "会话原交互口已不存在，请新建会话");
+            if (!session.Transport.IsNullOrEmpty()
+                && !String.Equals(point.Transport, session.Transport, StringComparison.OrdinalIgnoreCase))
+                return AgentControlResult.Reject("session_transport_changed", "会话原传输方式已变化，请新建会话");
+            if (String.Equals(session.Transport, "Oar", StringComparison.OrdinalIgnoreCase)
+                && !String.Equals(point.RuntimeId, session.RuntimeId, StringComparison.OrdinalIgnoreCase))
+                return AgentControlResult.Reject("session_runtime_changed", "会话原运行时已变化，请新建会话");
+        }
+
         var runtime = AgentHubDi.ResolveHost<DelegationRuntime>(_services);
         if (runtime == null)
             return AgentControlResult.Reject("runtime_unavailable", "AgentHub 运行时不可用");
 
-        var agentId = session?.AgentId;
-        if (agentId is null or <= 0)
-        {
-            // 允许用 SessionKey 直接当 SessionRef 续接（Cli 路径未必落 AgentHubSession）
-            agentId = null;
-        }
+        var agentId = session.AgentId;
+        if (agentId <= 0)
+            return AgentControlResult.Reject("session_agent_missing", "会话原 Agent 已不存在，请新建会话");
 
         var dto = await runtime.DelegateAsync(new DelegationRequest
         {
             Prompt = input.Text,
             AgentId = agentId is > 0 ? agentId : null,
+            AccessPointId = accessPointId,
             SessionRef = sessionKey,
             SessionKey = sessionKey,
+            Model = session?.Model,
             Cwd = session?.Cwd,
             CreatedBy = DefaultCreatedBy + ":input",
             Wait = true,

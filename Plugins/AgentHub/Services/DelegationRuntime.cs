@@ -148,6 +148,9 @@ public class DelegationRequest
     /// <summary>续接 SessionKey（P3；若同时传 SessionRef，以非空 SessionKey 优先）</summary>
     public String? SessionKey { get; set; }
 
+    /// <summary>显式模型（为空时沿用既有 SessionKey 的模型；均未指定则不替代 Runtime 默认值）</summary>
+    public String? Model { get; set; }
+
     /// <summary>要求的能力面（F1_Driving 等，用于选路）</summary>
     public String? Facet { get; set; }
 
@@ -177,12 +180,18 @@ public class DelegationRuntime
     private readonly ProfileLoader _profiles;
     private readonly PermissionBroker _permissions;
     private readonly IAgentTransportRegistry _transports;
+    private readonly AgentSessionManager? _sessions;
 
     /// <summary>正在执行的任务（taskId → 会话句柄）</summary>
-    private static readonly ConcurrentDictionary<Int32, AgentSession> _running = new();
+    private readonly ConcurrentDictionary<Int32, AgentSession> _running = new();
+
+    /// <summary>入队时解析的模型（taskId → model）；不新增任务表列，RunAsync 取用后即移除。</summary>
+    private readonly ConcurrentDictionary<Int32, String?> _taskModels = new();
 
     /// <summary>正在占用的 cwd（G6 互斥）</summary>
-    private static readonly ConcurrentDictionary<String, Int32> _busyCwds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<String, Int32> _busyCwds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<Int32, CancellationTokenSource> _taskCancellations = new();
+    private readonly Object _stateGate = new();
 
     private static readonly JsonSerializerOptions JsonOpts = ForgeJson.Default;
 
@@ -191,11 +200,22 @@ public class DelegationRuntime
         ProfileLoader profiles,
         PermissionBroker permissions,
         IAgentTransportRegistry transports)
+        : this(registry, profiles, permissions, transports, null)
+    {
+    }
+
+    public DelegationRuntime(
+        IAgentRegistry registry,
+        ProfileLoader profiles,
+        PermissionBroker permissions,
+        IAgentTransportRegistry transports,
+        AgentSessionManager? sessions)
     {
         _registry = registry;
         _profiles = profiles;
         _permissions = permissions;
         _transports = transports;
+        _sessions = sessions;
     }
 
     /// <summary>
@@ -210,6 +230,7 @@ public class DelegationRuntime
 
         foreach (var task in orphans)
         {
+            _taskModels.TryRemove(task.Id, out _);
             task.Status = TaskStatus.Interrupted;
             task.ErrorCode = "host_restart";
             task.EndTime = DateTime.Now;
@@ -279,6 +300,14 @@ public class DelegationRuntime
         if (AgentPolicy.IsForbiddenMode(mode))
             return Task.FromResult(Fail($"权限模式「{mode}」被禁止（不得使用无限权限模式）"));
 
+        // 模型必须在选路阶段解析：显式值优先，否则读取既有 SessionKey；缺失时保持 Runtime 默认语义。
+        var sessionKey = !req.SessionKey.IsNullOrEmpty() ? req.SessionKey : req.SessionRef;
+        var rejection = GetContinuationRejection(sessionKey);
+        if (rejection.Code != null) return Task.FromResult(Fail(rejection.Code!, rejection.Reason!));
+
+        var (model, modelError) = ResolveModel(req);
+        if (modelError != null) return Task.FromResult(Fail(modelError));
+
         var entity = new DelegationTask
         {
             AgentId = agent.Id,
@@ -292,6 +321,7 @@ public class DelegationRuntime
         };
 
         entity.Insert();
+        _taskModels[entity.Id] = model;
 
         // 落队列事件（第一个 Seq）
         AppendEvent(entity, AgentEventTypes.Meta, JsonSerializer.Serialize(new
@@ -315,86 +345,162 @@ public class DelegationRuntime
     /// <returns>任务 DTO</returns>
     public async Task<DelegationTaskDto> RunAsync(Int32 taskId, CancellationToken ct = default)
     {
-        var entity = DelegationTask.FindById(taskId);
-        if (entity == null) return Fail($"任务 #{taskId} 不存在");
-
-        if (TaskStatus.IsTerminal(entity.Status))
-            return ToDto(entity, _registry.Get(entity.AgentId)?.Name);
-
-        var agent = _registry.Get(entity.AgentId);
-        if (agent == null)
+        DelegationTask entity;
+        AgentDto? agent = null;
+        AgentSession? session = null;
+        CancellationTokenSource? taskCts = null;
+        AgentAccessPointDto? ap = null;
+        IAgentTransport? transport = null;
+        String cwdKey = String.Empty;
+        String? model = null;
+        lock (_stateGate)
         {
-            Finish(entity, TaskStatus.Failed, "agent_missing", "目标 agent 已被删除");
-            return ToDto(entity, null);
+            // 必须在锁内重读：锁外快照可能在这段时间被取消/完成/中断，不能作为准入依据。
+            var current = DelegationTask.FindById(taskId);
+            if (current == null) return Fail($"任务 #{taskId} 不存在");
+            entity = current;
+            if (TaskStatus.IsTerminal(entity.Status))
+                return ToDto(entity, _registry.Get(entity.AgentId)?.Name);
+            if (_running.ContainsKey(taskId))
+                return Fail("task_already_running", "同一任务已有执行实例");
+
+            // 入队后会话也可能被关闭/中断；执行前再次校验，覆盖工具直发 DelegateAsync 的路径。
+            var rejection = GetContinuationRejection(entity.SessionRef);
+            if (rejection.Code != null)
+            {
+                Finish(entity, TaskStatus.Failed, rejection.Code!, rejection.Reason!);
+                return ToDto(entity, _registry.Get(entity.AgentId)?.Name);
+            }
+
+            agent = _registry.Get(entity.AgentId);
+            if (agent == null)
+            {
+                Finish(entity, TaskStatus.Failed, "agent_missing", "目标 agent 已被删除");
+                return ToDto(entity, null);
+            }
+
+            ap = agent.AccessPoints.FirstOrDefault(p => p.Id == entity.AccessPointId);
+
+            if (ap == null)
+            {
+                Finish(entity, TaskStatus.Failed, "access_point_missing", "交互口已不存在");
+                return ToDto(entity, agent.Name);
+            }
+
+            // G6：同 cwd 互斥
+            cwdKey = (entity.Cwd ?? String.Empty).TrimEnd('\\', '/');
+            if (!cwdKey.IsNullOrEmpty() && !_busyCwds.TryAdd(cwdKey, taskId))
+            {
+                Finish(entity, TaskStatus.Failed, "cwd_busy",
+                    $"工作目录「{entity.Cwd}」已有任务在执行（避免多进程抢同一工作区）");
+                return ToDto(entity, agent.Name);
+            }
+
+            try
+            {
+                transport = _transports.Resolve(ap.Transport);
+            }
+            catch (Exception ex)
+            {
+                if (!cwdKey.IsNullOrEmpty())
+                    _busyCwds.TryRemove(new KeyValuePair<String, Int32>(cwdKey, taskId));
+                Finish(entity, TaskStatus.Failed, "transport_missing", ex.Message);
+                return ToDto(entity, agent.Name);
+            }
+
+            model = _taskModels.TryGetValue(taskId, out var selectedModel) ? selectedModel : null;
+            if (model == null && !entity.SessionRef.IsNullOrEmpty())
+                model = _sessions?.Find(entity.SessionRef)?.Model;
+            if (!model.IsNullOrEmpty()) model = model!.Trim();
+
+            // 数据库层原子准入：只有仍为 Queued 的任务才能把状态改成 Running。
+            // _running 仅覆盖本实例重复调用，不能阻止其它实例或终态写入后的旧快照重入。
+            var startedAt = DateTime.Now;
+            Int32 claimed;
+            try
+            {
+                claimed = DelegationTask.Update(
+                    [nameof(DelegationTask.Status), nameof(DelegationTask.StartTime)],
+                    [TaskStatus.Running, startedAt],
+                    [nameof(DelegationTask.Id), nameof(DelegationTask.Status)],
+                    [entity.Id, TaskStatus.Queued]);
+            }
+            catch
+            {
+                if (!cwdKey.IsNullOrEmpty())
+                    _busyCwds.TryRemove(new KeyValuePair<String, Int32>(cwdKey, taskId));
+                throw;
+            }
+
+            if (claimed != 1)
+            {
+                if (!cwdKey.IsNullOrEmpty())
+                    _busyCwds.TryRemove(new KeyValuePair<String, Int32>(cwdKey, taskId));
+
+                // 条件更新绕过实体缓存；失败时清缓存后重读，确保返回真实终态而不是旧 Queued。
+                DelegationTask.Meta.Cache.Clear("atomic admission rejected");
+                var latest = DelegationTask.FindById(taskId);
+                if (latest == null) return Fail($"任务 #{taskId} 不存在");
+                if (TaskStatus.IsTerminal(latest.Status))
+                    return ToDto(latest, _registry.Get(latest.AgentId)?.Name);
+                return Fail("task_already_running", "同一任务已有执行实例");
+            }
+
+            _taskModels.TryRemove(taskId, out _);
+            entity.Status = TaskStatus.Running;
+            entity.StartTime = startedAt;
+            session = new AgentSession
+            {
+                TaskId = entity.Id,
+                AccessPointId = ap.Id,
+                Kind = transport.Kind,
+                SessionRef = entity.SessionRef,
+                CancelSupported = ap.CancelSupported
+            };
+            taskCts = new CancellationTokenSource();
+            _running[entity.Id] = session;
+            _taskCancellations[entity.Id] = taskCts;
+
+            try
+            {
+                AppendEvent(entity, AgentEventTypes.Meta, """{"stage":"running"}""");
+            }
+            catch
+            {
+                _running.TryRemove(new KeyValuePair<Int32, AgentSession>(entity.Id, session));
+                _taskCancellations.TryRemove(new KeyValuePair<Int32, CancellationTokenSource>(entity.Id, taskCts));
+                if (!cwdKey.IsNullOrEmpty())
+                    _busyCwds.TryRemove(new KeyValuePair<String, Int32>(cwdKey, taskId));
+                taskCts.Dispose();
+                throw;
+            }
         }
-
-        var ap = agent.AccessPoints.FirstOrDefault(p => p.Id == entity.AccessPointId)
-                 ?? _registry.GetDefaultAccessPoint(entity.AgentId);
-
-        if (ap == null)
-        {
-            Finish(entity, TaskStatus.Failed, "access_point_missing", "交互口已不存在");
-            return ToDto(entity, agent.Name);
-        }
-
-        // G6：同 cwd 互斥
-        var cwdKey = (entity.Cwd ?? String.Empty).TrimEnd('\\', '/');
-        if (!cwdKey.IsNullOrEmpty() && !_busyCwds.TryAdd(cwdKey, taskId))
-        {
-            Finish(entity, TaskStatus.Failed, "cwd_busy",
-                $"工作目录「{entity.Cwd}」已有任务在执行（避免多进程抢同一工作区）");
-            return ToDto(entity, agent.Name);
-        }
-
-        IAgentTransport transport;
-        try
-        {
-            transport = _transports.Resolve(ap.Transport);
-        }
-        catch (Exception ex)
-        {
-            Finish(entity, TaskStatus.Failed, "transport_missing", ex.Message);
-            return ToDto(entity, agent.Name);
-        }
-
-        var session = new AgentSession
-        {
-            TaskId = entity.Id,
-            AccessPointId = ap.Id,
-            Kind = transport.Kind,
-            SessionRef = entity.SessionRef,
-            CancelSupported = ap.CancelSupported
-        };
-
-        _running[entity.Id] = session;
-
-        // 进入 Running
-        entity.Status = TaskStatus.Running;
-        entity.StartTime = DateTime.Now;
-        entity.Update();
-        AppendEvent(entity, AgentEventTypes.Meta, """{"stage":"running"}""");
-
-        var runReq = new AgentRunRequest
-        {
-            Prompt = entity.Prompt,
-            Cwd = entity.Cwd,
-            PermissionMode = entity.PermissionMode,
-            SessionRef = entity.SessionRef,
-            TimeoutMs = Math.Max(1, agent.Policy.TimeoutSeconds) * 1000
-        };
 
         var resultText = new System.Text.StringBuilder();
+        String? previousMessageId = null;
+        var hasPreviousText = false;
         var artifacts = new List<Object>();
         var usage = new Dictionary<String, Object>();
         var finalStatus = TaskStatus.Succeeded;
-        var errorCode = (String?)null;
-        var errorMessage = (String?)null;
+        String? errorCode = null;
+        String? errorMessage = null;
+        var errorReported = false;
         var exitCode = 0;
         var approvalWaitMs = 0L;
 
         try
         {
-            using var streamCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var runReq = new AgentRunRequest
+            {
+                Prompt = entity.Prompt,
+                Cwd = entity.Cwd,
+                PermissionMode = entity.PermissionMode,
+                SessionRef = entity.SessionRef,
+                Model = model,
+                TimeoutMs = Math.Max(1, agent.Policy.TimeoutSeconds) * 1000
+            };
+
+            using var streamCts = CancellationTokenSource.CreateLinkedTokenSource(ct, taskCts.Token);
             var stream = transport.StreamAsync(ap, runReq, session, streamCts.Token);
 
             await foreach (var evt in stream.WithCancellation(streamCts.Token))
@@ -403,14 +509,27 @@ public class DelegationRuntime
                 if (evt.Type == AgentEventTypes.Exit)
                 {
                     exitCode = evt.ExitCode ?? 0;
-                    if (!evt.Text.IsNullOrEmpty()) AppendEvent(entity, evt.Type, null, evt.Text);
+                    if (!evt.Text.IsNullOrEmpty()) AppendRunEvent(entity, evt.Type, null, evt.Text);
                     continue;
                 }
 
                 // 结果文本累积（Text 事件）
                 if (evt.Type == AgentEventTypes.Text && !evt.Text.IsNullOrEmpty())
                 {
-                    if (resultText.Length < 8000) resultText.AppendLine(evt.Text);
+                    var remaining = 8000 - resultText.Length;
+                    if (remaining > 0)
+                    {
+                        var text = evt.Text.Length > remaining ? evt.Text[..remaining] : evt.Text;
+                        var hasMessageId = !String.IsNullOrWhiteSpace(evt.MessageId);
+                        var sameMessage = hasMessageId && hasPreviousText
+                            && String.Equals(previousMessageId, evt.MessageId, StringComparison.Ordinal);
+                        var append = evt.AppendToPrevious
+                            && (!hasMessageId || !hasPreviousText || sameMessage);
+                        if (append) resultText.Append(text);
+                        else resultText.AppendLine(text);
+                        previousMessageId = evt.MessageId;
+                        hasPreviousText = true;
+                    }
                 }
 
                 // 产物收集（文件变更 / diff）
@@ -429,6 +548,12 @@ public class DelegationRuntime
                 if (evt.Type == AgentEventTypes.Error)
                 {
                     errorMessage = evt.Text;
+                    if (!errorReported && !evt.Text.IsNullOrEmpty())
+                    {
+                        if (resultText.Length > 0) resultText.AppendLine();
+                        resultText.AppendLine(evt.Text);
+                        errorReported = true;
+                    }
                 }
 
                 // 权限申请走生产 PermissionBroker：任务切到 AwaitingPermission，人在运行实况里逐条裁决。
@@ -436,9 +561,12 @@ public class DelegationRuntime
                 if (evt.Type == AgentEventTypes.PermissionRequest)
                 {
                     var waitStarted = DateTime.Now;
-                    entity.Status = TaskStatus.AwaitingPermission;
-                    entity.Update();
-                    AppendEvent(entity, evt.Type, evt.Payload?.ToJsonString(ForgeJson.Default), evt.Text, evt.Truncated, evt.ExitCode);
+                    lock (_stateGate)
+                    {
+                        entity.Status = TaskStatus.AwaitingPermission;
+                        entity.Update();
+                        AppendEvent(entity, evt.Type, evt.Payload?.ToJsonString(ForgeJson.Default), evt.Text, evt.Truncated, evt.ExitCode);
+                    }
                     var verdict = await _permissions.RequestAsync(
                         entity.Id,
                         entity.AgentId,
@@ -447,12 +575,15 @@ public class DelegationRuntime
                         Math.Max(1, agent.Policy.ApprovalTimeoutSeconds),
                         streamCts.Token);
                     approvalWaitMs += (Int64)Math.Max(0, (DateTime.Now - waitStarted).TotalMilliseconds);
-                    if (!TaskStatus.IsTerminal(entity.Status))
+                    lock (_stateGate)
                     {
-                        entity.Status = TaskStatus.Running;
-                        entity.Update();
+                        if (!TaskStatus.IsTerminal(entity.Status))
+                        {
+                            entity.Status = TaskStatus.Running;
+                            entity.Update();
+                        }
                     }
-                    AppendEvent(entity, AgentEventTypes.Meta, JsonSerializer.Serialize(new
+                    AppendRunEvent(entity, AgentEventTypes.Meta, JsonSerializer.Serialize(new
                     {
                         stage = "permission_resolved",
                         allowed = verdict.Allowed,
@@ -462,16 +593,16 @@ public class DelegationRuntime
                     continue;
                 }
 
-                AppendEvent(entity, evt.Type, evt.Payload?.ToJsonString(ForgeJson.Default), evt.Text, evt.Truncated, evt.ExitCode);
+                AppendRunEvent(entity, evt.Type, evt.Payload?.ToJsonString(ForgeJson.Default), evt.Text, evt.Truncated, evt.ExitCode);
             }
 
             // 判终态：取消 > 超时 > 退出码
-            if (ct.IsCancellationRequested)
+            if (ct.IsCancellationRequested || taskCts.IsCancellationRequested)
             {
                 finalStatus = TaskStatus.Cancelled;
                 errorCode = "cancelled";
             }
-            else if (exitCode != 0)
+            else if (exitCode != 0 || !errorMessage.IsNullOrEmpty())
             {
                 // 上游错误分类（见 design §5：timeout / upstream_error / auth_expired / spawn_failed）
                 finalStatus = TaskStatus.Failed;
@@ -482,41 +613,46 @@ public class DelegationRuntime
         {
             finalStatus = TaskStatus.Cancelled;
             errorCode = "cancelled";
+            exitCode = -1;
         }
         catch (Exception ex)
         {
             finalStatus = TaskStatus.Failed;
             errorCode = "spawn_failed";
             errorMessage = $"{ex.GetType().Name}: {ex.Message}";
+            resultText.AppendLine(errorMessage);
             XTrace.Log.Error("[AgentHub] 任务 {0} 执行异常: {1}", entity.Id, ex.Message);
         }
         finally
         {
-            _running.TryRemove(entity.Id, out _);
-            if (!cwdKey.IsNullOrEmpty()) _busyCwds.TryRemove(cwdKey, out _);
-            _permissions.CancelAll(entity.Id);
-
-            // G2：执行耗时只算 Running 态，审批等待另记
-            var elapsed = entity.StartTime.Year > 1
-                ? (Int32)Math.Max(0, (DateTime.Now - entity.StartTime).TotalMilliseconds - approvalWaitMs)
-                : 0;
-
-            entity.ElapsedMs = elapsed;
-            entity.ExitCode = exitCode;
-            entity.ResultText = resultText.Length > 0 ? resultText.ToString()[..Math.Min(8000, resultText.Length)] : null;
-            if (artifacts.Count > 0) entity.ArtifactsJson = JsonSerializer.Serialize(artifacts, JsonOpts)[..Math.Min(4000, JsonSerializer.Serialize(artifacts, JsonOpts).Length)];
-            if (usage.Count > 0) entity.UsageJson = JsonSerializer.Serialize(usage, JsonOpts);
-            entity.SessionRef = session.SessionRef ?? entity.SessionRef;
-
-            // PILOT-057B 回报优先：进程退出判定（含超时/非零退出码）不覆盖「已由回报标记完成」。
-            // 实测：agent 已 POST 回报（stageTo=Review）后进程未及时退出 → 600s 超时杀进程 →
-            // 若此处无条件覆盖，就会把「已成功回报」写成 Failed · exit -1 · timeout（双系统完成语义不一致）。
-            // CompleteByKey 与 RunAsync 的 finally 都在同一进程内串行，不存在真正并发写库竞态；
-            // 先到先得靠 IsTerminal 检查兜底（谁先落终态谁生效）。
-            if (!TaskStatus.IsTerminal(entity.Status))
+            lock (_stateGate)
             {
-                Finish(entity, finalStatus, errorCode, errorMessage);
+                _running.TryRemove(new KeyValuePair<Int32, AgentSession>(entity.Id, session));
+                _taskCancellations.TryRemove(new KeyValuePair<Int32, CancellationTokenSource>(entity.Id, taskCts));
+                if (!cwdKey.IsNullOrEmpty())
+                    _busyCwds.TryRemove(new KeyValuePair<String, Int32>(cwdKey, taskId));
+                _permissions.CancelAll(entity.Id);
+
+                // G2：执行耗时只算 Running 态，审批等待另记
+                var elapsed = entity.StartTime.Year > 1
+                    ? (Int32)Math.Max(0, (DateTime.Now - entity.StartTime).TotalMilliseconds - approvalWaitMs)
+                    : 0;
+
+                entity.ElapsedMs = elapsed;
+                entity.ExitCode = (finalStatus == TaskStatus.Failed || finalStatus == TaskStatus.Cancelled) && exitCode == 0
+                    ? (finalStatus == TaskStatus.Cancelled ? -1 : 1)
+                    : exitCode;
+                entity.ResultText = resultText.Length > 0 ? resultText.ToString()[..Math.Min(8000, resultText.Length)] : null;
+                if (artifacts.Count > 0)
+                    entity.ArtifactsJson = AgentJsonPayloadTruncation.TruncateArray(JsonSerializer.Serialize(artifacts, JsonOpts), 4000);
+                if (usage.Count > 0) entity.UsageJson = JsonSerializer.Serialize(usage, JsonOpts);
+                entity.SessionRef = session.SessionRef ?? entity.SessionRef;
+
+                // PILOT-057B：外部回报先落终态时，进程退出不得反向覆盖。
+                if (!TaskStatus.IsTerminal(entity.Status))
+                    Finish(entity, finalStatus, errorCode, errorMessage);
             }
+            taskCts.Dispose();
         }
 
         return ToDto(entity, agent.Name);
@@ -529,37 +665,47 @@ public class DelegationRuntime
     /// <returns>是否命中运行中的任务</returns>
     public async Task<Boolean> CancelAsync(Int32 taskId)
     {
-        var entity = DelegationTask.FindById(taskId);
-        if (entity == null) return false;
-
-        if (TaskStatus.IsTerminal(entity.Status))
-            return false;
-
-        if (_running.TryGetValue(taskId, out var session))
+        AgentSession? session = null;
+        DelegationTask? entity;
+        lock (_stateGate)
         {
-            try
-            {
-                var transport = _transports.Resolve(session.Kind);
-                await transport.CancelAsync(session);
-            }
-            catch (Exception ex)
-            {
-                XTrace.Log.Warn("[AgentHub] 取消时解析 transport 失败: {0}", ex.Message);
-            }
+            entity = DelegationTask.FindById(taskId);
+            if (entity == null || TaskStatus.IsTerminal(entity.Status)) return false;
 
-            _permissions.CancelAll(taskId);
-            AppendEvent(entity, AgentEventTypes.Meta, """{"stage":"cancelling"}""", "用户请求取消，已终止进程树");
-            return true;
+            if (_running.TryGetValue(taskId, out session))
+            {
+                if (_taskCancellations.TryGetValue(taskId, out var taskCts)) taskCts.Cancel();
+            }
+            else
+            {
+                _taskModels.TryRemove(taskId, out _);
+                Finish(entity, TaskStatus.Cancelled, "cancelled", "任务在出队前被取消");
+                return true;
+            }
         }
 
-        // 尚未启动（Queued）：直接落终态
-        Finish(entity, TaskStatus.Cancelled, "cancelled", "任务在出队前被取消");
+        try
+        {
+            var transport = _transports.Resolve(session!.Kind);
+            await transport.CancelAsync(session);
+        }
+        catch (Exception ex)
+        {
+            XTrace.Log.Warn("[AgentHub] 取消时解析 transport 失败: {0}", ex.Message);
+        }
+
+        lock (_stateGate)
+        {
+            _permissions.CancelAll(taskId);
+            if (!TaskStatus.IsTerminal(entity!.Status))
+                AppendEvent(entity, AgentEventTypes.Meta, """{"stage":"cancelling"}""", "用户请求取消，已终止进程树");
+        }
         return true;
     }
 
     /// <summary>取某任务的事件列表（供详情页回放）。</summary>
     /// <param name="taskId">任务主键</param>
-    /// <param name="fromSeq">起始序号（含；0 表示全部）</param>
+    /// <param name="fromSeq">起始序号（不含；0 表示全部）</param>
     /// <returns>事件列表</returns>
     public static IReadOnlyList<DelegationEvent> ListEvents(Int32 taskId, Int32 fromSeq = 0)
         => fromSeq > 0
@@ -587,26 +733,29 @@ public class DelegationRuntime
     {
         if (taskKey.IsNullOrEmpty()) return false;
 
-        var entity = DelegationTask.FindByTaskKey(taskKey);
-        if (entity == null) return false;
-        if (TaskStatus.IsTerminal(entity.Status)) return false;
-
-        entity.Status = TaskStatus.Succeeded;
-        entity.ErrorCode = null;
-        entity.ExitCode = 0;
-        entity.EndTime = DateTime.Now;
-        entity.Update();
-
-        AppendEvent(entity, AgentEventTypes.Exit, JsonSerializer.Serialize(new
+        lock (_stateGate)
         {
-            status = TaskStatus.Succeeded,
-            errorCode = (String?)null,
-            message = "已由执行回报标记完成（回报优先于进程退出判定）",
-            exitCode = 0
-        }, ForgeJson.Default), "已由执行回报标记完成");
+            var entity = DelegationTask.FindByTaskKey(taskKey);
+            if (entity == null || TaskStatus.IsTerminal(entity.Status)) return false;
 
-        XTrace.Log.Info("[AgentHub] 任务 {0} 已由外部回报标记完成（{1}）", entity.Id, taskKey);
-        return true;
+            _taskModels.TryRemove(entity.Id, out _);
+            entity.Status = TaskStatus.Succeeded;
+            entity.ErrorCode = null;
+            entity.ExitCode = 0;
+            entity.EndTime = DateTime.Now;
+            entity.Update();
+
+            AppendEvent(entity, AgentEventTypes.Exit, JsonSerializer.Serialize(new
+            {
+                status = TaskStatus.Succeeded,
+                errorCode = (String?)null,
+                message = "已由执行回报标记完成（回报优先于进程退出判定）",
+                exitCode = 0
+            }, ForgeJson.Default), "已由执行回报标记完成");
+
+            XTrace.Log.Info("[AgentHub] 任务 {0} 已由外部回报标记完成（{1}）", entity.Id, taskKey);
+            return true;
+        }
     }
 
     /// <summary>按主键取任务。</summary>
@@ -660,6 +809,17 @@ public class DelegationRuntime
     /// <param name="truncated">是否截断</param>
     /// <param name="exitCode">退出码（Exit 事件用）</param>
     /// <returns>事件实体</returns>
+    private DelegationEvent AppendRunEvent(
+        DelegationTask task,
+        String type,
+        String? payloadJson = null,
+        String? text = null,
+        Boolean truncated = false,
+        Int32? exitCode = null)
+    {
+        lock (_stateGate) return AppendEvent(task, type, payloadJson, text, truncated, exitCode);
+    }
+
     public static DelegationEvent AppendEvent(
         DelegationTask task,
         String type,
@@ -677,13 +837,11 @@ public class DelegationRuntime
             json = JsonSerializer.Serialize(new { text, exitCode }, JsonOpts);
         }
 
-        // 长度保护：DB 字段 PayloadJson 上限 4000 字符（DataObjectField length=4000，见 DelegationEvent.cs:61）。
-        // 流解析层阈值是 64KB（EventPipeline.MaxEventTextLength），此处必须二次截断，
-        // 否则模型长文本输出（>4000）会 Insert 抛 ArgumentOutOfRangeException 把委派任务打成 spawn_failed。
+        // DB 字段 PayloadJson 上限 4000 字符；只截断内容并包装成合法 JSON，不能切开 JSON 语法。
         const Int32 MaxPayloadLength = 4000;
         if (json != null && json.Length > MaxPayloadLength)
         {
-            json = json[..MaxPayloadLength];
+            (json, truncated) = AgentJsonPayloadTruncation.Truncate(json, MaxPayloadLength);
             truncated = true;
         }
 
@@ -723,6 +881,27 @@ public class DelegationRuntime
             message,
             exitCode = entity.ExitCode
         }, ForgeJson.Default), message);
+    }
+
+    /// <summary>解析显式模型或既有 SessionKey 模型；空白显式值视为调用错误。</summary>
+    private (String? Model, String? Error) ResolveModel(DelegationRequest req)
+    {
+        if (req.Model != null)
+        {
+            if (req.Model.IsNullOrWhiteSpace()) return (null, "模型不能为空白字符串");
+            return (req.Model.Trim(), null);
+        }
+
+        var sessionKey = !req.SessionKey.IsNullOrEmpty() ? req.SessionKey : req.SessionRef;
+        if (sessionKey.IsNullOrEmpty() || _sessions == null) return (null, null);
+        var model = _sessions.Find(sessionKey)?.Model;
+        return (model.IsNullOrWhiteSpace() ? null : model!.Trim(), null);
+    }
+
+    private (String? Code, String? Reason) GetContinuationRejection(String? sessionKey)
+    {
+        if (sessionKey.IsNullOrEmpty() || _sessions == null) return (null, null);
+        return AgentSessionManager.GetTerminalRejection(_sessions.Find(sessionKey));
     }
 
     /// <summary>工作目录白名单校验（G7：危险目录直接拒绝，不进进程）。</summary>
@@ -772,6 +951,8 @@ public class DelegationRuntime
         if (m.Contains("timeout") || m.Contains("timed out")) return "timeout";
         if (m.Contains("no such file") || m.Contains("not found") || m.Contains("enoent")) return "spawn_failed";
         if (m.Contains("rate limit") || m.Contains("429") || m.Contains("overloaded")) return "upstream_busy";
+        if (m.Contains("billing") || m.Contains("quota") || m.Contains("payment") || m.Contains("credit"))
+            return "upstream_billing";
 
         return "upstream_error";
     }
@@ -816,6 +997,14 @@ public class DelegationRuntime
     private static DelegationTaskDto Fail(String message) => new()
     {
         Status = TaskStatus.Failed,
+        Message = message,
+        CreateTime = DateTime.Now
+    };
+
+    private static DelegationTaskDto Fail(String code, String message) => new()
+    {
+        Status = TaskStatus.Failed,
+        ErrorCode = code,
         Message = message,
         CreateTime = DateTime.Now
     };

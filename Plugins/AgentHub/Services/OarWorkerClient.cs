@@ -79,7 +79,9 @@ public sealed class OarWorkerClient : IAsyncDisposable, IDisposable
     public async Task<OarWorkerHelloResult> HelloAsync(CancellationToken ct = default)
     {
         var el = await RequestAsync("worker.hello", null, ct).ConfigureAwait(false);
-        return new OarWorkerHelloResult
+        if (el.TryGetProperty("environment", out var environment))
+            XTrace.Log.Info("[AgentHub] OAR Worker 环境: {0}", environment.GetRawText());
+        var hello = new OarWorkerHelloResult
         {
             ProtocolVersion = el.TryGetProperty("protocolVersion", out var pv) && pv.TryGetInt32(out var v) ? v : 0,
             Oar = el.TryGetProperty("oar", out var oar) ? oar.GetString() : null,
@@ -88,6 +90,9 @@ public sealed class OarWorkerClient : IAsyncDisposable, IDisposable
             UptimeMs = el.TryGetProperty("uptimeMs", out var up) && up.TryGetInt64(out var u) ? u : null,
             Sessions = el.TryGetProperty("sessions", out var s) && s.TryGetInt32(out var n) ? n : null,
         };
+        XTrace.Log.Info("[AgentHub] OAR Worker 身份: node={0}; pid={1}; protocol={2}; oar={3}",
+            hello.Node, hello.Pid, hello.ProtocolVersion, hello.Oar);
+        return hello;
     }
 
     /// <summary><c>runtime.list</c></summary>
@@ -458,7 +463,12 @@ public sealed class OarWorkerClient : IAsyncDisposable, IDisposable
                 var line = await proc.StandardError.ReadLineAsync(ct).ConfigureAwait(false);
                 if (line == null) break;
                 if (!string.IsNullOrWhiteSpace(line))
-                    XTrace.Log.Debug("[OAR Worker] {0}", line);
+                {
+                    if (line.Contains("[agenthub-runtime] error", StringComparison.Ordinal))
+                        XTrace.Log.Warn("[OAR Worker] {0}", line);
+                    else
+                        XTrace.Log.Debug("[OAR Worker] {0}", line);
+                }
             }
         }
         catch (OperationCanceledException) { /* shutdown */ }
@@ -567,13 +577,13 @@ public sealed class OarWorkerClient : IAsyncDisposable, IDisposable
 public sealed class OarWorkerRpcException : Exception
 {
     public int Code { get; }
-    public JsonElement? Data { get; }
+    public JsonElement? ErrorData { get; }
 
-    public OarWorkerRpcException(int code, string message, JsonElement? data = null)
+    public OarWorkerRpcException(int code, string message, JsonElement? errorData = null)
         : base(message)
     {
         Code = code;
-        Data = data;
+        ErrorData = errorData;
     }
 }
 

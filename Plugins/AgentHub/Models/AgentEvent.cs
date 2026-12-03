@@ -56,6 +56,11 @@ public class AgentEvent
     /// <summary>文本载荷（Text / Thought / Error 用）</summary>
     public String? Text { get; set; }
 
+    public Boolean AppendToPrevious { get; set; }
+
+    /// <summary>assistant message 标识；仅用于内存增量分段，不落数据库实体列。</summary>
+    public String? MessageId { get; set; }
+
     /// <summary>工具名（ToolCall / ToolResult / FileChange 用）</summary>
     public String? Tool { get; set; }
 
@@ -105,6 +110,9 @@ public class AgentRunRequest
 
     /// <summary>要续接的外部会话 id（为空表示新会话）</summary>
     public String? SessionRef { get; set; }
+
+    /// <summary>显式选择的模型（为空表示沿用会话模型或由 Runtime 决定）</summary>
+    public String? Model { get; set; }
 
     /// <summary>执行超时（毫秒）</summary>
     public Int32 TimeoutMs { get; set; } = 600_000;

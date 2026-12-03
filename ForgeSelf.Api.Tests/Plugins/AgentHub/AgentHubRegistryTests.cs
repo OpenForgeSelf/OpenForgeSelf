@@ -79,6 +79,26 @@ public class AgentHubRegistryTests : IClassFixture<XCodeTestFixture>
     }
 
     [Fact]
+    public void Create_无内置profile且不传交互口_预填Oar交互口()
+    {
+        var registry = MakeRegistry();
+        var vendor = "grok" + Guid.NewGuid().ToString("N")[..6];
+
+        var dto = registry.Create(new AgentSaveRequest
+        {
+            Name = Uniq("gb"),
+            Vendor = vendor
+        });
+
+        dto!.AccessPoints.Should().ContainSingle("没有 CLI profile 时也必须有交互口，否则委派 400");
+        dto.AccessPoints[0].Transport.Should().Be("Oar");
+        dto.AccessPoints[0].RuntimeId.Should().Be(vendor);
+        dto.AccessPoints[0].IsDefault.Should().BeTrue();
+
+        registry.Delete(dto.Id);
+    }
+
+    [Fact]
     public void Create_同名重复登记_被拒绝()
     {
         var registry = MakeRegistry();

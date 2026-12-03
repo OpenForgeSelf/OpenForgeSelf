@@ -13,6 +13,25 @@ expected_files:
   - Plugins/AgentHub/Services/OarTransport.cs
   - Plugins/AgentHub/Services/AgentHubRuntimeProvider.cs
   - Plugins/AgentHub/docs/ui-design-brief.md
+  - Plugins/AgentHub/Services/AgentJsonPayloadTruncation.cs
+  - Plugins/AgentHub/Services/AgentRegistry.cs
+  - Plugins/AgentHub/Services/AgentRuntimeEventStore.cs
+  - Plugins/AgentHub/Services/OarWorkerClient.cs
+  - Plugins/AgentHub/Controllers/AgentHubSessionsController.cs
+  - Plugins/AgentHub/Controllers/AgentHubTasksController.cs
+  - Plugins/AgentHub/Models/AgentEvent.cs
+  - Plugins/AgentHub/RuntimeWorker/package.json
+  - Plugins/AgentHub/RuntimeWorker/tsconfig.json
+  - Plugins/AgentHub/RuntimeWorker/src/handlers.ts
+  - Plugins/AgentHub/RuntimeWorker/src/stdio.ts
+  - Plugins/AgentHub/RuntimeWorker/src/stdio.test.ts
+  - ForgeSelf.Api.Tests/Plugins/AgentHub/AgentHubDelegationRuntimeTests.cs
+  - ForgeSelf.Api.Tests/Plugins/AgentHub/AgentHubRegistryTests.cs
+  - ForgeSelf.Api.Tests/Plugins/AgentHub/AgentHubRuntimeEventStoreTests.cs
+  - ForgeSelf.Api.Tests/Plugins/AgentHub/AgentHubRuntimeProviderTests.cs
+  - ForgeSelf.Api.Tests/Plugins/AgentHub/AgentHubSessionManagerTests.cs
+  - ForgeSelf.Api.Tests/Plugins/AgentHub/AgentHubTransportRoutingTests.cs
+  - ForgeSelf.Api.Tests/Plugins/AgentHub/OarTransportTurnSettleTests.cs
 rollback: git 中逐文件恢复本任务改动；不触碰用户运行进程
 writeback:
   - Plugins/AgentHub/docs/ui-design-brief.md

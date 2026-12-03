@@ -73,19 +73,20 @@
 - **复制/粘贴**：xterm 内建 Ctrl+C 在有选区时不落剪贴板（走查实测）→ `attachCustomKeyEventHandler`：有选区的 Ctrl/Ctrl+Shift+C 复制选区并 preventDefault，无选区 Ctrl+C 原样直达 shell；新增 capture 阶段 `paste` 监听（`sendToPty` 统一换行 `\r`，阻断避免双通路重复粘贴）与右键 `contextmenu`（有选区先复制、无选区读剪贴板粘贴，权限被拒回退提示「请用 Ctrl+V」）。hint 文案同步更新。
 - **门禁**：宿主 `pnpm check` exit 0 / `lint` exit 0 / `pnpm test` 136 文件 1386 用例全绿；插件 `vue-tsc check` exit 0、`vitest` 8 文件 39 用例全绿；e2e `smart-terminal-pty.spec.ts`（serial）复跑 **2 passed (1.7m)** exit 0；`build-plugin-web -Plugin SmartTerminal` exit 0。走查截图存 `.temp/repro-shots/`（exited 按钮 / 下拉 Esc 收起 / 选区复制 clip / 右键粘贴）。
 
-## Ctrl+C 中断根因与判定（2026-12-03 第四轮，Verified）
+## Ctrl+C 中断根因与判定（第四轮原判 → 复现推翻，2026-12-03 更正，Verified）
 
-走查发现 PTY 面板按 Ctrl+C 不能中断运行中的前台命令（`ping` / `Start-Sleep`）。定位链：
+> **本节为更正记录**：第四轮曾据临时诊断得出"裸 0x03 打不断 / ConPTY 平台限制"，并写入 acecfc74。该结论**错误**，系假阴性，现经干净复现推翻，如实登记全过程。
 
-- **前端已正确**（一次性诊断脚本，未入库）：WS 帧哨兵捕获到发送的单字节 `0x03`（`["3"]` = `String(Uint8Array[3])`），即 ETX 确实发出。
-- **后端根因**（临时 `PtyCtrlCReproTests`，走真实 `PtySessionService→ConPtyProcess→cmd.exe/pwsh.exe` 产品路径，三用例）：`WriteInput("\x03")` 后 cmd `ping -n 30` 与 pwsh `Start-Sleep 25` 均**不中断**（`resumed=False`）、idle 态也**不回显 `^C`**（`hasCaretC=False`）；而同帧随后 `echo alive-check` 正常回显——证明输入通路存活，只是 **ConPTY 输入管道把 0x03 当字符事件入缓冲区，不像真实键盘那样合成 Ctrl+C 键事件，conhost 故不据 ETX 生成 CTRL_C_EVENT**。
-- **尝试修复无效**：`ConPtyProcess.SendCtrlC()`（`FreeConsole→AttachConsole(child)→GenerateConsoleCtrlEvent(CTRL_C_EVENT,0)`，带吞信号 handler 防自杀）。复跑仍 `resumed=False`——跨进程 AttachConsole 对 ConPTY 伪控制台不投递信号到前台命令；裸版（无吞 handler）曾直接崩 testhost（信号回灌自身进程组）。
-- **判定 = 回退，不引入侧信道**（依据 evidence-before-done + AGENTS §5）：侧信道既不能证明生效，其 `FreeConsole/AttachConsole` 又是**进程级**全局态——finally 只解绑子控制台、无法把宿主回附到它原来的控制台（无同控制台存活进程），运行实例 :51888 上第一次 Ctrl+C 即会永久剥离宿主自身控制台，风险不对称。故 `WriteInput` 恢复**纯透传基线**（node-pty 式），仅在 `ConPtyProcess.WriteInput`/`PtySession.WriteInput` 加注释登记该限制；删除一次性 `PtyCtrlCReproTests.cs`。收口：插件 `build` 0 error、`SmartTerminalTests` 过滤集 **65/65 绿**、前端 check/vitest 绿（见上轮）。
-- **后续可选方案**（本期不冒险引入，可另立卡）：独立 helper 进程持子控制台投递 Ctrl+C，或前端加显式「中断」按钮走后端受控 kill-foreground 路径。当前兜底 = 关闭/重开会话（exited/closed 态已有对应按钮）。
+- **前端已正确**（一次性诊断脚本，未入库）：WS 帧哨兵捕获到发送的单字节 `0x03`（`["3"]` = `String(Uint8Array[3])`），即 ETX 确实发出、进入 `WriteInput` 透传路径。
+- **第四轮原判（假阴性）**：临时 `PtyCtrlCReproTests` 报 `WriteInput("\x03")` 后 cmd/pwsh 前台命令 `resumed=False`，据此误判 ConPTY 不合成 Ctrl+C 键事件。**三处方法学缺陷叠加导致假阴性**：靶命令用 `Start-Sleep` 内建 cmdlet（非外部 exe，中断语义不同）、以 `^C` 回显存在与否为判据（ConPTY 未必回显）、且部分用例走非交互 `cmd /c`。
+- **干净复现（推翻原判，Verified）**：自包含 net8.0 ConPTY 控制台，**完全复刻产品 spawn**（交互式壳、纯管道写、无 handler、无 `AttachConsole`、无 `CREATE_NEW_PROCESS_GROUP`），判据 = 写 `\x03` 后随后 `echo STINTOK` 是否执行。实测 `cmd: RESUMED=True` 与 `pwsh: RESUMED=True`，tail 含 `Control-C` / `^C` + 新提示符 + `STINTOK` 输出——**裸 0x03 经 ConPTY input 管道即为有效的 Ctrl+C 中断路径，中断前台外部命令且 shell 存活可续命令**。与 xterm.js / node-pty / MS-ConPTY-sample 的标准做法一致。
+- **结论 = 保留裸 0x03 透传，产品已符合最小改动**：`ConPtyProcess.WriteInput` / `PtySession.WriteInput` 本就是纯透传，等于结论卡要求的"继续写当前会话自己的 input pipe `byte[]{0x03}`"。前端无选区 Ctrl+C 已直达此路径、直接生效，**无需额外"中断"按钮、无需 CTRL_BREAK、无需 AttachConsole 侧信道**。
+- **仍不引入 `AttachConsole+GenerateConsoleCtrlEvent`（理由更正）**：真实原因不是"打不断"，而是 CTRL_C_EVENT 无法定向进程组——会广播给共享控制台的**全部**进程（含宿主自身），且 `FreeConsole` 会永久剥离宿主控制台，危及 :51888（AGENTS §5），风险不对称且完全无必要。已删除 `ConPtyProcess` 中该套未用的 console P/Invoke 死声明。
+- 一次性诊断 `PtyCtrlCReproTests.cs` 不入库（保持删除）。收口门禁见下节复跑。
 
-## 诚实边界（Unverified，如实说明）
+## 诚实边界（如实说明）
 
-- **PTY 下 Ctrl+C 中断运行中的前台命令不生效**——ConPTY 输入管道无键盘 Ctrl+C 键事件合成、跨进程 AttachConsole 投递又不可靠且危及宿主控制台（详见第四轮根因）。裸 `\x03` 仍作字符到达 shell（对 vim 等自行处理 ETX 的程序无碍），但 `ping`/`Start-Sleep` 这类由 conhost 据 Ctrl+C 键事件中断的命令打不断。已知限制，如实登记。
+- ~~PTY 下 Ctrl+C 中断运行中的前台命令不生效~~ → **已更正：裸 0x03 可中断（见上节干净复现）**。上一版把"假阴性误判"当作平台限制登记，现予以纠正。仅登记真实限制：Win32 console process group ≠ Unix foreground process group，故无"只杀前台子进程、精确保留 shell"的原生信号粒度——但透传 ETX 已足以中断外部命令，本期不涉及。未声称已在 Windows 11 24H2/25H2 实机跑过复现程序。
 - 运行实例 :51888 未侧载本插件新版（红线：agent 不停启用户进程）——发布走 plugin-publish-verify 流程后另行生效。
 - ~~dev-stack 本地起服务路径本轮**不可用**~~（更新：用户 2026-12-03 授权「停掉旧实例再起新的」后，已停另一会话 2026-12-02 的陈旧实例并从本 worktree 起 dev-stack 预览；真实交互验证先于预览完成，走的是 e2e globalSetup 独立宿主，验证强度等同——真实浏览器 + 真实 ConPTY + 真实 WS）。
 - 非 Windows 平台行为未实现（meta 报 supported=false，UI 无入口），属本期范围外。

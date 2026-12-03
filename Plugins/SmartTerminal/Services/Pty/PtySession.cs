@@ -98,11 +98,10 @@ public sealed class PtySession : IDisposable
         if (!IsAlive) throw new InvalidOperationException("会话进程已退出");
         LastActivityUtc = DateTime.UtcNow;
 
-        // 字节流原样入管道（node-pty 式基线：ETX 作为普通字符到达前台进程）。
-        // 已知限制：ConPTY 输入管道不会把管道里的 0x03 转成 CTRL_C_EVENT（缺真实键盘的
-        // Ctrl+C 键事件合成），实测 cmd/pwsh 前台命令不因裸 ETX 中断；跨进程 AttachConsole
-        // 投递既不可靠又会危及宿主控制台（AGENTS §5 红线），故不引入侧信道。运行中命令的
-        // 兜底是关闭/重开会话（前端 exited/closed 态已有对应按钮）。详见 05-evidence 走查记录。
+        // 字节流原样入管道（node-pty / xterm.js 式标准基线）。裸 0x03(ETX) 经 ConPTY input 管道
+        // 即为有效的 Ctrl+C 中断路径：本机交互式 cmd/pwsh 干净复现实测前台外部命令被中断、回新提示符、
+        // shell 存活。前端无选区 Ctrl+C 会发单字节 0x03 到此，直接生效，无需额外"中断"按钮或跨进程侧信道
+        // （见 ConPtyProcess.WriteInput remarks 的历史纠偏）。运行中命令的兜底仍是关闭/重开会话。
         _proc.WriteInput(data, count);
     }
 

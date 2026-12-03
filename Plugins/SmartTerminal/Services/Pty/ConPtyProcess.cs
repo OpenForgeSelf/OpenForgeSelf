@@ -196,11 +196,15 @@ internal sealed class ConPtyProcess : IDisposable
 
     /// <summary>写输入字节（按键流），同步短写。</summary>
     /// <remarks>
-    /// 原样透传字节流（node-pty 式基线），不对 0x03(ETX/Ctrl+C) 做进程级特殊处理。
-    /// 已实测：跨进程 AttachConsole(child)+GenerateConsoleCtrlEvent 既不能可靠打断 ConPTY
-    /// 前台命令，又会把宿主自身控制台 FreeConsole 掉（无同控制台进程可回附，无法恢复），
-    /// 危及运行实例 :51888（AGENTS §5 红线），故不引入该侧信道。Ctrl+C 语义限制见
-    /// PtySession.WriteInput 注释与 05-evidence 走查记录。
+    /// 原样透传字节流（node-pty / xterm.js 式标准基线），不对 0x03(ETX/Ctrl+C) 做任何特殊处理。
+    /// 裸 0x03 写入 ConPTY input 管道**就是**有效的 Ctrl+C 中断路径：本机交互式 cmd.exe / pwsh.exe
+    /// 干净复现（纯产品 spawn，无 handler、无 AttachConsole、无新进程组）实测——前台外部命令被中断、
+    /// 回新提示符、shell 存活可续命令。
+    /// 历史纠偏（2026-12-03）：早前"打不断 / ConPTY 平台限制"结论系假阴性——诊断走的是非交互
+    /// `cmd /c`、以 `^C` 回显为判据、且拿 Start-Sleep 内建 cmdlet（非外部 exe）当靶，三者叠加误导。
+    /// 不引入跨进程 AttachConsole+GenerateConsoleCtrlEvent 侧信道，真实原因：CTRL_C_EVENT 无法定向到
+    /// 指定进程组（会广播给共享控制台的**全部**进程，含宿主自身），且 FreeConsole 会永久剥离宿主控制台，
+    /// 危及运行实例 :51888（AGENTS §5）；透传既已足够，无须该风险。
     /// </remarks>
     public void WriteInput(byte[] data, int count)
     {
@@ -405,19 +409,5 @@ internal sealed class ConPtyProcess : IDisposable
 
         [DllImport("kernel32.dll", SetLastError = true)]
         public static extern bool CloseHandle(IntPtr hObject);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        public static extern bool FreeConsole();
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        public static extern bool AttachConsole(int dwProcessId);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        public static extern bool GenerateConsoleCtrlEvent(uint dwCtrlEvent, uint dwProcessGroupId);
-
-        public delegate bool HandlerRoutine(uint ctrlType);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        public static extern bool SetConsoleCtrlHandler(HandlerRoutine? handlerRoutine, bool add);
     }
 }

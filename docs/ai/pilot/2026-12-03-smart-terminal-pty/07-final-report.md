@@ -9,7 +9,7 @@
 - **增量（用户追加）：Windows Terminal 式「+」快捷开终端**：`PtySessionService.DefaultShellId` + meta 下发 `defaultShellId`（系统环境默认终端单一真源）；tabbar 分体「+」——主按钮免弹窗直开默认终端（cwd 回落用户主目录）、箭头下拉列可用终端并标「默认」+「其他会话」入口、点外收起；空态「打开终端」快捷按钮；新建弹窗默认壳从硬编码 bash 改为跟随检测器。
 - **二轮修复（用户实点反馈四缺陷）**：①终端面恒定深色（新增 `--pty-*` token 面 + xterm 运行时读取，浅色主题不再灰底白字；`--pty-` 前缀登记例外册）；②下拉菜单 `position:fixed` 锚定逃逸 `.tabbar` overflow 裁剪（此前 e2e `toBeVisible` 假阳性，已加真点击命中守卫）；③④后端 `Create(null)` 默认壳与 meta 同源（修复「meta 报 pwsh 实开 cmd」，PSReadLine 历史建议随之生效）。resize e2e 双 worker 确定性超时经「预览全时序回放 2ms 同步 + 单 worker 复跑绿」判定为**用例并行互扰非产品缺陷**，spec 已串行化（详见 05 二轮段）。
 - **三轮自主交互走查修复**：exited 态「重新连接」无效改为「打开新终端」（`st-pty-open-new`→`onPtyOpenNew` 关死标签再直开默认终端，等价 WT 重开页签）；Esc 优先收起「+」下拉；有选区 Ctrl/Ctrl+Shift+C 复制选区（xterm 内建不落剪贴板的兜底）、capture 阶段 Ctrl+V 与右键粘贴（有选区复制、无选区粘贴、权限被拒回退提示）。
-- **四轮 Ctrl+C 中断根因判定（如实登记限制，非静默吞）**：真实浏览器帧哨兵证明前端已发单字节 `0x03`；后端临时复现（走真实 ConPTY 产品路径）证明 ConPTY 输入管道把 ETX 当字符事件、不合成 Ctrl+C 键事件，`ping`/`Start-Sleep` 不被打断且 idle 不回显 `^C`；尝试的跨进程 `AttachConsole+GenerateConsoleCtrlEvent` 侧信道实测不投递、且 `FreeConsole` 会永久剥离宿主自身控制台（违 AGENTS §5）→ **回退为纯透传基线 + 注释登记**，删除一次性诊断。
+- **四轮 Ctrl+C 根因判定 → 干净复现推翻（如实纠正）**：前端帧哨兵证明已发单字节 `0x03`；第四轮临时复现（靶用 `Start-Sleep` 内建 cmdlet、以 `^C` 回显为判据、部分走非交互 `cmd /c`）误报"打不断/平台限制"并写入 acecfc74。用户追问后按结论卡重跑自包含 ConPTY 复现（**完全复刻产品 spawn**：交互壳、纯管道写、无 handler/无 AttachConsole/无新进程组），`cmd` 与 `pwsh` 均 `RESUMED=True`——**裸 0x03 经 ConPTY input 管道即为有效 Ctrl+C 中断路径，产品透传本就是最小正确实现**。据此更正 `ConPtyProcess.WriteInput`/`PtySession.WriteInput` 注释、删除未用的 console P/Invoke 死声明（`FreeConsole/AttachConsole/GenerateConsoleCtrlEvent/SetConsoleCtrlHandler/HandlerRoutine`）；仍不引入跨进程侧信道（真实理由：CTRL_C 无法定向进程组、会广播含宿主自身且 `FreeConsole` 剥离宿主控制台，违 AGENTS §5，且无必要）。
 
 ## Validation
 
@@ -19,7 +19,7 @@
 
 ## 遗留与后续
 
-- **PTY 下 Ctrl+C 中断运行中的前台命令不生效**（已知 ConPTY 限制，如实登记）：裸 `\x03` 仍作字符到达 shell（vim 等自行处理 ETX 的程序无碍），但 `ping`/`Start-Sleep` 这类由 conhost 据 Ctrl+C 键事件中断的命令打不断。后续可选：独立 helper 进程持子控制台投递、或前端显式「中断」按钮走受控 kill-foreground；本期兜底 = 关闭/重开会话。
+- ~~PTY 下 Ctrl+C 中断运行中的前台命令不生效~~ → **已纠正：可中断**。前版误把假阴性当"已知 ConPTY 限制"登记，实机干净复现证明裸 `0x03` 经 ConPTY input 管道即中断前台外部命令且 shell 存活，前端 Ctrl+C 已直达生效，无需额外中断按钮。真实且无关本期的限制：Win32 console process group ≠ Unix foreground process group（无"只杀前台子进程"的原生信号粒度），但透传 ETX 已足中断，故不构成缺陷。
 - 运行实例 :51888 未侧载（红线不碰用户进程）；发布与页面更新走 plugin-publish-verify 流程（本地目录更新源主路径）后对运行实例生效。
 - dev-stack：经用户授权停掉另一会话陈旧实例后，本 worktree 已起预览（vite :7399 + 后端 :7301，`env -u SHELL` 启动防 SHELL 污染）；注意 e2e globalSetup 会清杀本 worktree 残留宿主，跑 e2e 与保预览互斥。
 - 非 Windows 平台无 PTY（meta supported=false 隐藏入口）；PTY 会话不跨宿主重启恢复，属 ConPTY 语义限制。

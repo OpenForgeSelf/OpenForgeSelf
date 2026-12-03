@@ -64,8 +64,28 @@
 - **存量断裂补修（收口时发现的 `pnpm check` 红）**：宿主 `SmartTerminalStoryHost.vue` story 壳把 `PtyTerminal.vue` 拉进 tsconfig.app/ct 两个 program（ADR-0002 通道），但其 `@xterm/*` import 在宿主 program 内不可解析（插件目录向上无 node_modules 祖先）→ 按「vue 统一映射」同 precedent 给 `tsconfig.app.json` / `tsconfig.ct.json` 补 `@xterm/xterm`、`@xterm/addon-fit` 的 paths → `pnpm check` **exit 0**（vue-tsc + eslint 0 errors/28 存量 warning + 组件约定 PASS + shared-deps PASS）。
 - **resize e2e 时序**：加强断言后测试 2 过；测试 1 的「服务端同步」比对原用固定 1200ms 等待，pwsh 重绘洪峰下控制帧排队误报（客户端 38x11 vs 服务端 122x31）→ 改轮询至一致（20s 上限），非产品缺陷（用户拖窗口实测同步正常）。**根因判定（2026-12-03 收口，Verified）**：轮询版双 worker 仍确定性失败 → ①活预览按测试1 完整时序回放（1280×720 视口、弹窗新建、`keyboard.type` echo 突发、缩 640×420、轮询）：**2ms 即同步、state=connected 全程**，产品链路排除缺陷；②`--workers=1` 复跑 → **2 passed**；③给 spec 加 `test.describe.configure({ mode: 'serial' })`（根因 = 测试2 并行连开 3 个 ConPTY 会话抢宿主线程池/会话资源，干扰测试1 的 resize 控制帧泵；仓内 im-gateway/design-system 有同型先例）→ 默认并行度复跑自动降为 1 worker，**2 passed (45.9s)**（/tmp/e2e-pty7.log、/tmp/e2e-pty8.log）。
 
+## 自主交互走查（2026-12-03 第三轮，Verified）
+
+用户追问「你自己走查过吗？交互不合理的改下」，遂以真实浏览器 + 真实 ConPTY 会话逐项点验 PTY 面板交互，发现并修复：
+
+- **exited 态「重新连接」无效**：进程已退出后点「重新连接」只能回到退出态（走查实测）→ 改为「打开新终端」按钮（`st-pty-open-new`，`emit('openNew')` → `SmartTerminalView.onPtyOpenNew`：先 `closeTab(deadId)` 关掉死标签再 `quickOpenPty()` 直开默认终端，等价 Windows Terminal 重开页签）。`closed`（进程仍在、仅断连）态保留「重新连接」。
+- **Esc 键语义**：原「+」下拉打开时按 Esc 不关菜单 → `onGlobalKey` 里 Esc 优先 `quickMenuOpen=false` 并 return，再走原弹窗关闭链。
+- **复制/粘贴**：xterm 内建 Ctrl+C 在有选区时不落剪贴板（走查实测）→ `attachCustomKeyEventHandler`：有选区的 Ctrl/Ctrl+Shift+C 复制选区并 preventDefault，无选区 Ctrl+C 原样直达 shell；新增 capture 阶段 `paste` 监听（`sendToPty` 统一换行 `\r`，阻断避免双通路重复粘贴）与右键 `contextmenu`（有选区先复制、无选区读剪贴板粘贴，权限被拒回退提示「请用 Ctrl+V」）。hint 文案同步更新。
+- **门禁**：宿主 `pnpm check` exit 0 / `lint` exit 0 / `pnpm test` 136 文件 1386 用例全绿；插件 `vue-tsc check` exit 0、`vitest` 8 文件 39 用例全绿；e2e `smart-terminal-pty.spec.ts`（serial）复跑 **2 passed (1.7m)** exit 0；`build-plugin-web -Plugin SmartTerminal` exit 0。走查截图存 `.temp/repro-shots/`（exited 按钮 / 下拉 Esc 收起 / 选区复制 clip / 右键粘贴）。
+
+## Ctrl+C 中断根因与判定（2026-12-03 第四轮，Verified）
+
+走查发现 PTY 面板按 Ctrl+C 不能中断运行中的前台命令（`ping` / `Start-Sleep`）。定位链：
+
+- **前端已正确**（一次性诊断脚本，未入库）：WS 帧哨兵捕获到发送的单字节 `0x03`（`["3"]` = `String(Uint8Array[3])`），即 ETX 确实发出。
+- **后端根因**（临时 `PtyCtrlCReproTests`，走真实 `PtySessionService→ConPtyProcess→cmd.exe/pwsh.exe` 产品路径，三用例）：`WriteInput("\x03")` 后 cmd `ping -n 30` 与 pwsh `Start-Sleep 25` 均**不中断**（`resumed=False`）、idle 态也**不回显 `^C`**（`hasCaretC=False`）；而同帧随后 `echo alive-check` 正常回显——证明输入通路存活，只是 **ConPTY 输入管道把 0x03 当字符事件入缓冲区，不像真实键盘那样合成 Ctrl+C 键事件，conhost 故不据 ETX 生成 CTRL_C_EVENT**。
+- **尝试修复无效**：`ConPtyProcess.SendCtrlC()`（`FreeConsole→AttachConsole(child)→GenerateConsoleCtrlEvent(CTRL_C_EVENT,0)`，带吞信号 handler 防自杀）。复跑仍 `resumed=False`——跨进程 AttachConsole 对 ConPTY 伪控制台不投递信号到前台命令；裸版（无吞 handler）曾直接崩 testhost（信号回灌自身进程组）。
+- **判定 = 回退，不引入侧信道**（依据 evidence-before-done + AGENTS §5）：侧信道既不能证明生效，其 `FreeConsole/AttachConsole` 又是**进程级**全局态——finally 只解绑子控制台、无法把宿主回附到它原来的控制台（无同控制台存活进程），运行实例 :51888 上第一次 Ctrl+C 即会永久剥离宿主自身控制台，风险不对称。故 `WriteInput` 恢复**纯透传基线**（node-pty 式），仅在 `ConPtyProcess.WriteInput`/`PtySession.WriteInput` 加注释登记该限制；删除一次性 `PtyCtrlCReproTests.cs`。收口：插件 `build` 0 error、`SmartTerminalTests` 过滤集 **65/65 绿**、前端 check/vitest 绿（见上轮）。
+- **后续可选方案**（本期不冒险引入，可另立卡）：独立 helper 进程持子控制台投递 Ctrl+C，或前端加显式「中断」按钮走后端受控 kill-foreground 路径。当前兜底 = 关闭/重开会话（exited/closed 态已有对应按钮）。
+
 ## 诚实边界（Unverified，如实说明）
 
+- **PTY 下 Ctrl+C 中断运行中的前台命令不生效**——ConPTY 输入管道无键盘 Ctrl+C 键事件合成、跨进程 AttachConsole 投递又不可靠且危及宿主控制台（详见第四轮根因）。裸 `\x03` 仍作字符到达 shell（对 vim 等自行处理 ETX 的程序无碍），但 `ping`/`Start-Sleep` 这类由 conhost 据 Ctrl+C 键事件中断的命令打不断。已知限制，如实登记。
 - 运行实例 :51888 未侧载本插件新版（红线：agent 不停启用户进程）——发布走 plugin-publish-verify 流程后另行生效。
 - ~~dev-stack 本地起服务路径本轮**不可用**~~（更新：用户 2026-12-03 授权「停掉旧实例再起新的」后，已停另一会话 2026-12-02 的陈旧实例并从本 worktree 起 dev-stack 预览；真实交互验证先于预览完成，走的是 e2e globalSetup 独立宿主，验证强度等同——真实浏览器 + 真实 ConPTY + 真实 WS）。
 - 非 Windows 平台行为未实现（meta 报 supported=false，UI 无入口），属本期范围外。

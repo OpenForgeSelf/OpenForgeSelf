@@ -647,6 +647,12 @@ async function quickOpenPty(shellId?: string) {
   }
 }
 
+/** exited 标签的「打开新终端」：先关掉已死的标签，再直开一个默认终端（等价 Windows Terminal 重开页签） */
+async function onPtyOpenNew(deadId: string) {
+  await closeTab(deadId)
+  await quickOpenPty()
+}
+
 /** 创建 PTY 真终端会话（ConPTY）并挂成标签页；后续双向交互由 PtyTerminal 组件直连 WebSocket。 */
 async function openPtySession() {
   if (isFixture.value) {
@@ -1403,6 +1409,10 @@ function onGlobalKey(ev: KeyboardEvent) {
     return
   }
   if (ev.key === 'Escape') {
+    if (quickMenuOpen.value) {
+      quickMenuOpen.value = false
+      return
+    }
     if (paletteOpen.value || showNew.value || passwordOpen.value || visibleApproval.value) {
       ev.preventDefault()
       if (visibleApproval.value) void cancelApproval()
@@ -1615,6 +1625,7 @@ function approvalTitle(ap: Approval) {
                   :pty-id="active.id"
                   @status="onPtyStatus(active, $event)"
                   @exit="onPtyExit(active, $event)"
+                  @open-new="onPtyOpenNew"
                 />
                 <div v-else class="term" data-testid="st-term-surface-main" @click="focusPrompt">
                   <div

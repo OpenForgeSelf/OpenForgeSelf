@@ -16,6 +16,7 @@ const props = defineProps<{ ptyId: string }>()
 const emit = defineEmits<{
   (e: 'status', status: 'connected' | 'disconnected'): void
   (e: 'exit', code: number | null): void
+  (e: 'openNew', ptyId: string): void
 }>()
 
 type PanelState = 'connecting' | 'connected' | 'reconnecting' | 'closed' | 'exited'
@@ -70,6 +71,18 @@ function ensureTerminal(): Terminal {
   })
   fit = new FitAddon()
   term.loadAddon(fit)
+  // Windows Terminal 惯例：有选区时 Ctrl+C / Ctrl+Shift+C 复制选区（不静默失败也不误发 ^C）；
+  // 无选区的 Ctrl+C 保持原样直达 shell（中断信号）。走查实测 xterm 内建复制在本场景不落剪贴板。
+  term.attachCustomKeyEventHandler((ev) => {
+    const t = term
+    if (!t) return true
+    if (ev.type === 'keydown' && ev.ctrlKey && ev.key.toLowerCase() === 'c' && t.hasSelection()) {
+      void navigator.clipboard.writeText(t.getSelection()).catch(() => {})
+      ev.preventDefault()
+      return false
+    }
+    return true
+  })
   term.onData((data) => {
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(encoder.encode(data))
   })
@@ -98,6 +111,45 @@ function pushSize() {
   if (!size) return
   lastSize.value = `${size.cols}x${size.rows}`
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(resizeFrame(size.cols, size.rows))
+}
+
+/** 文本直达 shell（粘贴通路共用）：多行统一成 \r，与手敲回车一致 */
+function sendToPty(text: string) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(encoder.encode(text.replace(/\r\n?/g, '\r')))
+}
+
+/**
+ * Ctrl+V 粘贴：capture 拦在 xterm 内部通路之前，有剪贴板文本即直发 PTY 并阻断，
+ * 避免双通路重复粘贴；拿不到文本（剪贴板为空/权限受限）则保持 xterm 内建行为兜底。
+ */
+function onPasteCapture(e: Event) {
+  const ce = e as ClipboardEvent
+  const text = ce.clipboardData?.getData('text')
+  if (!text) return
+  ce.preventDefault()
+  ce.stopPropagation()
+  sendToPty(text)
+}
+
+/** Windows Terminal 惯例右键：有选区先复制，无选区粘贴；剪贴板权限被拒时回退提示 Ctrl+V */
+async function onContextMenu(e: MouseEvent) {
+  e.preventDefault()
+  const t = term
+  if (!t) return
+  if (t.hasSelection()) {
+    try {
+      await navigator.clipboard.writeText(t.getSelection())
+    } catch {
+      /* 剪贴板写被拒：选区仍在，用户可自行 Ctrl+C */
+    }
+    return
+  }
+  try {
+    const text = await navigator.clipboard.readText()
+    if (text) sendToPty(text)
+  } catch {
+    t.write('\r\n\x1b[90m[右键粘贴不可用（剪贴板权限被拒），请用 Ctrl+V]\x1b[0m\r\n')
+  }
 }
 
 function teardownSocket() {
@@ -211,6 +263,10 @@ onMounted(() => {
   ensureTerminal()
   installDebugHook()
   void connect()
+  if (hostEl.value) {
+    hostEl.value.addEventListener('paste', onPasteCapture, true)
+    hostEl.value.addEventListener('contextmenu', onContextMenu)
+  }
   if (hostEl.value && typeof ResizeObserver !== 'undefined') {
     ro = new ResizeObserver(() => {
       const size = safeFit()
@@ -231,6 +287,10 @@ onBeforeUnmount(() => {
     debugInstalled = false
   }
   teardownSocket() // 仅 detach：服务端进程保留，切回标签页重连回放
+  if (hostEl.value) {
+    hostEl.value.removeEventListener('paste', onPasteCapture, true)
+    hostEl.value.removeEventListener('contextmenu', onContextMenu)
+  }
   ro?.disconnect()
   ro = undefined
   term?.dispose()
@@ -249,9 +309,13 @@ defineExpose({ reconnect })
         <template v-else-if="state === 'reconnecting'">连接断开，正在自动重连（进程仍在）…</template>
         <template v-else-if="state === 'closed'">连接已断开（进程仍在后台，重连将回放最近输出）</template>
         <template v-else-if="state === 'exited'">进程已退出{{ exitCode == null ? '' : `（code=${exitCode}）` }}</template>
-        <template v-else>{{ lastSize || '就绪' }} · 真终端：所有按键直达 shell，不经命令闸</template>
+        <template v-else>{{ lastSize || '就绪' }} · 真终端：按键直达 shell，不经命令闸 · 选区 Ctrl+C 复制 · Ctrl+V/右键粘贴</template>
       </span>
-      <el-button v-if="state === 'closed' || state === 'exited'" class="btn" size="small" data-testid="st-pty-reconnect" @click="reconnect">
+      <!-- exited 进程已死，「重新连接」点了只能回到退出态（走查实测）——改为关掉死标签并新开默认终端 -->
+      <el-button v-if="state === 'exited'" class="btn" size="small" data-testid="st-pty-open-new" @click="emit('openNew', props.ptyId)">
+        打开新终端
+      </el-button>
+      <el-button v-else-if="state === 'closed'" class="btn" size="small" data-testid="st-pty-reconnect" @click="reconnect">
         重新连接
       </el-button>
     </div>

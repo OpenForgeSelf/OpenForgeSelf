@@ -97,6 +97,12 @@ public sealed class PtySession : IDisposable
         if (_disposed) throw new InvalidOperationException("会话已关闭");
         if (!IsAlive) throw new InvalidOperationException("会话进程已退出");
         LastActivityUtc = DateTime.UtcNow;
+
+        // 字节流原样入管道（node-pty 式基线：ETX 作为普通字符到达前台进程）。
+        // 已知限制：ConPTY 输入管道不会把管道里的 0x03 转成 CTRL_C_EVENT（缺真实键盘的
+        // Ctrl+C 键事件合成），实测 cmd/pwsh 前台命令不因裸 ETX 中断；跨进程 AttachConsole
+        // 投递既不可靠又会危及宿主控制台（AGENTS §5 红线），故不引入侧信道。运行中命令的
+        // 兜底是关闭/重开会话（前端 exited/closed 态已有对应按钮）。详见 05-evidence 走查记录。
         _proc.WriteInput(data, count);
     }
 

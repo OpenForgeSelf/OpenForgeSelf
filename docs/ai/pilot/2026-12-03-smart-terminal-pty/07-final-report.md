@@ -8,15 +8,18 @@
 - **e2e**：`smart-terminal-pty.spec.ts` 真实浏览器全链路冒烟（双向 I/O、端到端 resize、exit 帧、关标签、无 JS 异常）。
 - **增量（用户追加）：Windows Terminal 式「+」快捷开终端**：`PtySessionService.DefaultShellId` + meta 下发 `defaultShellId`（系统环境默认终端单一真源）；tabbar 分体「+」——主按钮免弹窗直开默认终端（cwd 回落用户主目录）、箭头下拉列可用终端并标「默认」+「其他会话」入口、点外收起；空态「打开终端」快捷按钮；新建弹窗默认壳从硬编码 bash 改为跟随检测器。
 - **二轮修复（用户实点反馈四缺陷）**：①终端面恒定深色（新增 `--pty-*` token 面 + xterm 运行时读取，浅色主题不再灰底白字；`--pty-` 前缀登记例外册）；②下拉菜单 `position:fixed` 锚定逃逸 `.tabbar` overflow 裁剪（此前 e2e `toBeVisible` 假阳性，已加真点击命中守卫）；③④后端 `Create(null)` 默认壳与 meta 同源（修复「meta 报 pwsh 实开 cmd」，PSReadLine 历史建议随之生效）。resize e2e 双 worker 确定性超时经「预览全时序回放 2ms 同步 + 单 worker 复跑绿」判定为**用例并行互扰非产品缺陷**，spec 已串行化（详见 05 二轮段）。
+- **三轮自主交互走查修复**：exited 态「重新连接」无效改为「打开新终端」（`st-pty-open-new`→`onPtyOpenNew` 关死标签再直开默认终端，等价 WT 重开页签）；Esc 优先收起「+」下拉；有选区 Ctrl/Ctrl+Shift+C 复制选区（xterm 内建不落剪贴板的兜底）、capture 阶段 Ctrl+V 与右键粘贴（有选区复制、无选区粘贴、权限被拒回退提示）。
+- **四轮 Ctrl+C 中断根因判定（如实登记限制，非静默吞）**：真实浏览器帧哨兵证明前端已发单字节 `0x03`；后端临时复现（走真实 ConPTY 产品路径）证明 ConPTY 输入管道把 ETX 当字符事件、不合成 Ctrl+C 键事件，`ping`/`Start-Sleep` 不被打断且 idle 不回显 `^C`；尝试的跨进程 `AttachConsole+GenerateConsoleCtrlEvent` 侧信道实测不投递、且 `FreeConsole` 会永久剥离宿主自身控制台（违 AGENTS §5）→ **回退为纯透传基线 + 注释登记**，删除一次性诊断。
 
 ## Validation
 
-- 后端：PtyTerminalTests **9/9 绿**（含增量 DefaultShellId 契约用例）；SmartTerminal 过滤集全插件套件绿（56+63）；`dotnet build` / `Category=Smoke` / 全量 `dotnet test` 按 AGENTS 四命令契约跑，全量红名单对 `scripts/test-baseline.txt` 集合 diff（无本卡新增红）→ 数字见 05。
-- 前端：`pnpm check` exit 0；`pnpm test` 39 用例全绿；出树构建 index.js 504,756 B / style.css 22,634 B（dist 裸导入仅 "vue"）；`pnpm -C ForgeSelf.Web lint` 0 errors（28 既有 warning）。
-- 真实交互：PTY e2e 用例1 **1 passed (1.3m)**——浏览器敲 `echo <marker>` 回显+输出双现、视口改 640×420 后服务端会话 dto 与客户端 cols/rows 逐值一致、`exit` 后状态条 exited。增量 e2e 用例2（快捷开默认终端）**1 passed (1.2m)**。截图 3 张落 `ForgeSelf.Web/screenshots/e2e/smart-terminal/`。
+- 后端：PtyTerminalTests **9/9 绿**（含增量 DefaultShellId 契约用例）；SmartTerminal 过滤集全插件套件绿（四轮收口后 `--filter ~SmartTerminalTests` **65/65 绿**，exit 0）；`dotnet build` / `Category=Smoke` / 全量 `dotnet test` 按 AGENTS 四命令契约跑，全量红名单对 `scripts/test-baseline.txt` 集合 diff（无本卡新增红）→ 数字见 05。
+- 前端：`pnpm check` exit 0；`pnpm test` 39 用例全绿；插件 `vue-tsc check` exit 0、`vitest` 39/39；出树构建 index.js 504,756 B / style.css 22,634 B（dist 裸导入仅 "vue"）；`pnpm -C ForgeSelf.Web lint` 0 errors（28 既有 warning）。
+- 真实交互：PTY e2e 用例1 **1 passed (1.3m)**——浏览器敲 `echo <marker>` 回显+输出双现、视口改 640×420 后服务端会话 dto 与客户端 cols/rows 逐值一致、`exit` 后状态条 exited。增量 e2e 用例2（快捷开默认终端）**1 passed (1.2m)**；三轮收口 spec 串行复跑 **2 passed (1.7m)**。截图落 `ForgeSelf.Web/screenshots/e2e/smart-terminal/` 与 `.temp/repro-shots/`。
 
 ## 遗留与后续
 
+- **PTY 下 Ctrl+C 中断运行中的前台命令不生效**（已知 ConPTY 限制，如实登记）：裸 `\x03` 仍作字符到达 shell（vim 等自行处理 ETX 的程序无碍），但 `ping`/`Start-Sleep` 这类由 conhost 据 Ctrl+C 键事件中断的命令打不断。后续可选：独立 helper 进程持子控制台投递、或前端显式「中断」按钮走受控 kill-foreground；本期兜底 = 关闭/重开会话。
 - 运行实例 :51888 未侧载（红线不碰用户进程）；发布与页面更新走 plugin-publish-verify 流程（本地目录更新源主路径）后对运行实例生效。
 - dev-stack：经用户授权停掉另一会话陈旧实例后，本 worktree 已起预览（vite :7399 + 后端 :7301，`env -u SHELL` 启动防 SHELL 污染）；注意 e2e globalSetup 会清杀本 worktree 残留宿主，跑 e2e 与保预览互斥。
 - 非 Windows 平台无 PTY（meta supported=false 隐藏入口）；PTY 会话不跨宿主重启恢复，属 ConPTY 语义限制。

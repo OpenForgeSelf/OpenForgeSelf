@@ -233,4 +233,6 @@ public sealed class MetaFeaturesDto
     public bool Split { get; init; }
     public bool Sftp { get; init; }
     public bool PtyAcceptance { get; init; }
+    /// <summary>真终端（ConPTY 伪终端 + WebSocket 交互流）在本机可用（2.1.0 起；非 Windows 为 false，前端隐藏入口）。</summary>
+    public bool Pty { get; init; }
 }

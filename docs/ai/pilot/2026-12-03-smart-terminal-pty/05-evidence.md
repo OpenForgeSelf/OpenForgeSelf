@@ -1,0 +1,60 @@
+# Evidence（05）
+
+> 来源等级：除注明外均为 Verified（本机实跑，命令 + 输出正文）。作业环境 = worktree `.worktrees/smart-terminal-pty`（分支 `forge-self/smart-terminal-pty`）。
+
+## 竞品调研与选型（Verified：本机/官方文档核对，2026-12-03）
+
+- **VS Code 终端**：xterm.js 前端 + node-pty（Windows 后端即 ConPTY API）。结论：xterm.js 渲染 + ConPTY 是成熟主流组合。
+- **ttyd**：C 服务端 CreatePseudoConsole + WebSocket（二进制=数据、文本=JSON 控制 resize）+ 前端 xterm。结论：协议形态最轻，直接借用其帧协议语义。
+- **WebSSH 类（wetty/gotty、ShellInabox、Guacamole）**：或依赖 SSH 服务端、或引入完整协议栈/额外运行时，对本需求（本机伪终端）偏重。
+- **选型**：ConPTY 自包含 P/Invoke（零 NuGet——AGENTS §5 依赖引入红线，且 node-pty 原生 addon 无法在纯 .NET 宿主携带）+ ttyd 风格 WS 协议 + @xterm/xterm@5.5.0 + @xterm/addon-fit@0.10.0（MIT，合计 dist 增量内联）。浏览器 WS 无法带 Authorization 头 → 一次性 ticket（60s TTL）鉴权。
+
+## AC1 后端单测（Verified）
+
+- `dotnet test ForgeSelf.slnx --nologo --filter "FullyQualifiedName~SmartTerminalTests.PtyTerminalTests"` → **8/8 通过**（exit 0）。覆盖：会话创建即生还、输出字节可读、resize 生效、进程退出被观测（MarkExited）、detach 后环形缓冲回放、上限/回收配置、ticket 一次性。
+- SmartTerminal 全插件过滤集（后台任务 bc14qyn1d）：`--filter "FullyQualifiedName~SmartTerminal"` → 56 + 63 两用例组**全绿**。
+- 关键根因修复证据（前轮实跑记录）：子进程继承宿主 std 句柄会把宿主管道当 stdin 读到 EOF 即 0 退出——`STARTF_USESTDHANDLES + hStd*=Zero + bInheritHandles=false` 后 `echo` 回环通过；CreatePseudoConsole 移交后本地 inputRead/outputWrite 副本立即 Dispose，输出泵才能等到 EOF。
+
+## AC2–AC4 浏览器真实交互（Verified，e2e）
+
+- `pnpm exec playwright test e2e/plugins/smart-terminal/smart-terminal-pty.spec.ts`（globalSetup 自动构建并发布宿主到临时目录、起独立宿主 + vite，chrome channel）→ **1 passed (1.3m)，exit 0**（日志 /tmp/e2e-pty2.log）。
+- 断言链：PTY 入口按钮出现（meta 探测）→ 新建会话 → 面板出现且 WS 状态机 connected → 键盘输入 `echo ST-E2E-<rand>` **回显 + 命令输出各 ≥1 次**（bufferText 计数 ≥2，证双向 I/O 与 ANSI 行渲染）→ `setViewportSize(640,420)` 后 xterm cols 变小，且 **服务端 dto 尺寸 == 客户端尺寸**（端到端 resize）→ 输入 `exit` → 状态条翻 `exited`（进程退出帧驱动）→ 关标签 → 面板销毁无 JS 异常（pageerror 空数组）。
+- 首次运行失败一处：spec 对 `GET /pty/sessions`（返回裸数组）误按 `{data}` 信封解包 → 修 spec 双形态兼容后复跑。
+- 截图：`ForgeSelf.Web/screenshots/e2e/smart-terminal/pty-connected.png` / `pty-resized.png` / `pty-exited.png`。
+
+## AC5 前端门禁与构建（Verified）
+
+- `pnpm check`（ForgeSelf.Web，含 vue-tsc + eslint + 组件约定 + check:shared-deps + 本插件 tsconfig 检查）→ **exit 0**。本卡顺带修复两处依赖统一批后的存量断裂：插件 `web/package.json` check 路径深度 bug（`-p ../../../Plugins/...` 从 exec cwd 解析到 repo 外）、`web/tsconfig.json` 类型解析（baseUrl/paths/typeRoots 指向宿主 node_modules，修 TS2688 vite/client）。
+- `pnpm test` → 8 文件 / **39 用例全绿**（含新增 ptyProtocol.test.ts 10 例：帧解析/ready 非法尺寸归 0/resize 钳制/wss 升级/退避序列 500·1000·2000 封顶 8s/重试上限）。
+- `pwsh scripts/build-plugin-web.ps1 -Plugin SmartTerminal`（日志正文判读）→ exit 0：index.js 504,756 B / style.css 22,634 B；dist 裸导入自检仅 `"vue"`（@xterm 已内联，无 vue 双实例风险）。
+- 依赖引入登记（AGENTS §5）：@xterm/xterm 5.5.0 + @xterm/addon-fit 0.10.0，MIT，仅打进 SmartTerminal 插件 bundle（宿主运行时不加载），理由=ANSI 终端渲染无自研合理成本。
+
+## AGENTS 四命令契约对表（Verified，2026-12-03 本 worktree）
+
+- `dotnet build ForgeSelf.slnx --nologo` → **exit 0**（/tmp/ct-build.log）。
+- `pnpm -C ForgeSelf.Web lint` → **exit 0**（0 errors / 28 warnings，与 HEAD 基线 28 条既有 warning 一致）。
+- `dotnet test ForgeSelf.slnx --nologo --filter "Category=Smoke"` → **exit 0**（/tmp/ct-smoke.log）。
+- `dotnet test ForgeSelf.slnx --nologo`（全量）→ 4125 用例 / **41 红**（18m50s）。按 `scripts/test-baseline.txt` 后端段红名单集合 diff：**37 命中基线**，**4 新增红全部非本卡**：
+  - `TodoTracker.TodoTrackerWebAssetTests.发布链要求的lockfile与工作区配置都在场` —— 断言 `Plugins/TodoTracker/web/pnpm-lock.yaml` 在场，但依赖统一批 9faa8a40 已删全部插件 lock（`git ls-files` 证实该文件不在库）；属该批未同步更新的存量断言，与本卡 SmartTerminal 无关。
+  - `Unit.AIServiceTests.ChatAsync/ChatStreamAsync_WithChatModelId*`（3 条）—— 报错 `no such table: AIModel`（XCode 建表/缓存串扰），**单跑 `--filter ~AIServiceTests.Chat*WithChatModelId` → 4/4 全绿**（exit 0）；属全量并行态测试隔离污染，非本卡。
+  - 基线内 `ScriptRunnerTests.CancelAsync_ForRunningScript` 本轮未复现（flaky 当轮未红，按复现标记流程处理，不作修复、不删基线）。
+- 结论：**本卡零新增红**。
+
+## 增量：Windows Terminal 式「+」快捷开终端（用户 2026-12-03 追加，Verified）
+
+- 诉求：默认终端 = 系统环境默认终端；参考 Windows Terminal「+」旁加下拉选终端，否则「+」直开默认终端；默认用户目录作为终端目录；简化开终端操作。
+- 后端：`PtySessionService.DefaultShellId`（复用 `IShellProfileDetector.PreferDefaultShellId()`：SHELL 环境变量优先，其次本机检测优先级）→ `GET /pty/meta` 增 `defaultShellId` 字段。cwd 缺省即回落用户主目录（`StStartDir.Resolve(null)`，既有单一真源，无需新代码）。
+- 前端：tabbar「+」改为分体按钮——主按钮 `quickOpenPty()` 不弹窗直建 PTY 标签（shellId 省略=系统默认壳，cwd 省略=主目录）；箭头 `st-quick-caret` 下拉列 `quickShells`（可用壳，默认项标「默认」）+「其他会话（SSH / 命令闸）」入口；点外部收起（document click 监听，onUnmounted 注销）。新建弹窗默认壳同步改为优先 `defaultShellId`（原硬编码 bash）。非 PTY 机器「+」保持原弹窗行为。
+- 门禁：`pnpm check` exit 0；`pnpm test` 8 文件 / 39 用例全绿；`build-plugin-web -Plugin SmartTerminal` exit 0（index.js 509,186 B / style.css 24,166 B）。
+- 后端单测补充：`PtyTerminalTests.默认壳_跟随检测器且不支持时为null`（DefaultShellId == PreferDefaultShellId 且不支持时为 null 的单一真源契约）→ `dotnet test --filter ~PtyTerminalTests -p:OutputPath=bin/ShadowPTY/`（预览实例锁 bin/Debug，影子输出绕锁不动用户进程）→ **9/9 通过，exit 0**（/tmp/pty-unit2.log）。
+- e2e 增量用例「快捷开默认终端」：空态 `st-empty-pty-add` 免弹窗直建 → 会话 cwd 非空（=用户主目录回落）→ WS connected → `st-quick-caret` 下拉含「默认」标记（`.qi-def`）与「其他会话」入口 → tabbar「+」再直开第二会话（后端列表 +1、新标签可见、面板仍单 pane 计数 1）→ **1 passed (1.2m)，exit 0**（/tmp/e2e-pty4.log）。
+- e2e 首轮失败一处（断言错）：单 pane 语义下第二个 PTY 标签不增 `st-pty-panel` 计数 → 改为断言后端列表多出第二会话 + 新标签可见 + 面板计数保持 1。
+- 提交时 design 门禁拦截 6 处新增硬编码色（`check-style-tokens` +6 / `check-theme-tokens` 4 处）：`.quick-menu` 阴影→`var(--shadow-glass)`、`.pty-panel` 底色→`var(--surface-sunk)`（与伪终端 `.term` 同档下沉面）、pty-bar 边框/文字→`var(--glass-border)`/`var(--el-text-color-secondary)`、滚动条→`var(--el-border-color)`、xterm 底色改运行时读 `.pty-panel` 计算值（xterm 不解析 CSS 变量）。复跑 `check-style-tokens` / `check-design-compliance` / `check-theme-tokens` 全 PASS，`pnpm check` / `pnpm test`（39 用例）exit 0，dist 重建 510,276 B / 24,211 B。
+- 本地预览（用户 2026-12-03 授权停旧实例后从本 worktree 起）：vite http://localhost:7399/smart-terminal + 后端 :7301 存活；`GET /pty/meta` 实测 `{"supported":true,"maxSessions":8,"ticketTtlSeconds":60,"defaultShellId":"pwsh"}`。
+- 环境坑登记：①从 Git Bash 起 dev-stack 会把 `SHELL=/bin/bash.exe` 继承进后端，使 `PreferDefaultShellId()` 误报 bash——须 `env -u SHELL pwsh -File scripts/dev-stack.ps1` 启动（本轮已如此）；②e2e globalSetup 会清杀本 worktree 残留宿主，跑 e2e 与保预览互斥。
+
+## 诚实边界（Unverified，如实说明）
+
+- 运行实例 :51888 未侧载本插件新版（红线：agent 不停启用户进程）——发布走 plugin-publish-verify 流程后另行生效。
+- ~~dev-stack 本地起服务路径本轮**不可用**~~（更新：用户 2026-12-03 授权「停掉旧实例再起新的」后，已停另一会话 2026-12-02 的陈旧实例并从本 worktree 起 dev-stack 预览；真实交互验证先于预览完成，走的是 e2e globalSetup 独立宿主，验证强度等同——真实浏览器 + 真实 ConPTY + 真实 WS）。
+- 非 Windows 平台行为未实现（meta 报 supported=false，UI 无入口），属本期范围外。

@@ -10,7 +10,12 @@
     "isolatedModules": true,
     "esModuleInterop": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    "baseUrl": ".",
+    // 插件不装任何框架依赖（门禁 scripts/check-shared-deps.mjs），类型与构建一样
+    // 统一解析到宿主 ForgeSelf.Web/node_modules 这一份（见 2026-12-03 依赖统一批说明）。
+    "paths": { "*": ["../../../ForgeSelf.Web/node_modules/*"] },
+    "typeRoots": ["../../../ForgeSelf.Web/node_modules/@types", "../../../ForgeSelf.Web/node_modules"]
   },
   "include": ["src/**/*", "gallery/**/*"]
 }

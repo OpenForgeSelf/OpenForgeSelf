@@ -121,6 +121,44 @@ export interface CreateSessionBody {
   permissionMode?: PermissionMode
 }
 
+/** ===== PTY（真终端）契约，对齐 SmartTerminalPtyController ===== */
+export interface PtyMeta {
+  supported: boolean
+  maxSessions: number
+  ticketTtlSeconds: number
+  /** 系统环境默认终端的壳 id（前端「+」一键直开与下拉「默认」标记共用）；不支持时为 null */
+  defaultShellId?: string | null
+}
+
+export interface PtySessionDto {
+  id: string
+  title?: string
+  shellId?: string
+  shellKind?: string
+  executable?: string
+  cwd?: string
+  cols: number
+  rows: number
+  processId?: number | null
+  status: 'connected' | 'detached' | 'exited'
+  attached: boolean
+  createdAt?: string
+  exitCode?: number | null
+}
+
+export interface CreatePtySessionBody {
+  shellId?: string
+  cwd?: string
+  title?: string
+  cols?: number
+  rows?: number
+}
+
+export interface PtyTicket {
+  ticket: string
+  wsPath: string
+}
+
 export interface RestoreTab {
   id: string
   title: string

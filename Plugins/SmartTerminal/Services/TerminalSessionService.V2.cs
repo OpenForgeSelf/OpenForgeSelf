@@ -51,7 +51,7 @@ public sealed partial class TerminalSessionService
         PluginId = "smart-terminal",
         Version = "2.0.0",
         PermissionDefault = "AskWrite",
-        Features = new MetaFeaturesDto { Split = false, Sftp = false, PtyAcceptance = false }
+        Features = new MetaFeaturesDto { Split = false, Sftp = false, PtyAcceptance = false, Pty = ConPtyProcess.ProbeSupport() }
     };
 
     public SessionDto OpenSession(CreateSessionRequest request, string source, bool isAgent)

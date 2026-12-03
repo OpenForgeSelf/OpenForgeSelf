@@ -5,9 +5,13 @@ import type {
   ChatMessage,
   CommandResult,
   CommandSource,
+  CreatePtySessionBody,
   CreateSessionBody,
   PermissionMode,
   Profile,
+  PtyMeta,
+  PtySessionDto,
+  PtyTicket,
   SecretMeta,
   Session,
   ShellInfo,
@@ -63,6 +67,16 @@ export const api = {
   chat: (id: string) => apiGet<{ messages: ChatMessage[]; model?: string }>(`${API_PREFIX}/sessions/${id}/chat`),
   sendChat: (id: string, content: string, blockId?: string) =>
     apiPost<ChatMessage>(`${API_PREFIX}/sessions/${id}/chat/messages`, { content, blockId }),
+
+  /** ===== PTY 真终端（前缀 /api/smart-terminal/pty，协议真源 = PtyWebSocketPump） ===== */
+  ptyMeta: () => apiGet<PtyMeta>(`${API_PREFIX}/pty/meta`),
+  ptySessions: () => apiGet<PtySessionDto[]>(`${API_PREFIX}/pty/sessions`),
+  createPtySession: (body: CreatePtySessionBody) => apiPost<PtySessionDto>(`${API_PREFIX}/pty/sessions`, body),
+  ptyTicket: (id: string) => apiPost<PtyTicket>(`${API_PREFIX}/pty/sessions/${id}/ticket`),
+  ptyResize: (id: string, cols: number, rows: number) =>
+    apiPost<PtySessionDto>(`${API_PREFIX}/pty/sessions/${id}/resize`, { cols, rows }),
+  ptyInput: (id: string, text: string) => apiPost<{ ok: boolean }>(`${API_PREFIX}/pty/sessions/${id}/input`, { text }),
+  ptyClose: (id: string) => apiPost<{ closed: string }>(`${API_PREFIX}/pty/sessions/${id}/close`),
 }
 
 export function asList<T>(value: T[] | { items?: T[] } | undefined): T[] {

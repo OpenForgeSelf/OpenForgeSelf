@@ -40,7 +40,10 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: process.env.VITE_APP_BASE_API ?? process.env.E2E_BACKEND_URL ?? 'http://localhost:7102',
-        changeOrigin: true
+        changeOrigin: true,
+        // WebSocket 升级也要转发（智能终端 PTY /api/smart-terminal/pty/sessions/{id}/ws）：
+        // 生产环境插件与 API 同源直连不受影响，仅开发态需要此项与后端行为对齐。
+        ws: true
       },
       // 插件自带界面资源（spec 010）：由后端的 PluginFrontendFileMiddleware 提供。
       // 仅开发态需要代理 —— 生产环境前端产物就在后端 wwwroot 下，与 API 同源，无需转发。

@@ -6,7 +6,7 @@
   "description": "智能终端 v2 插件界面（提示符回车，Vue 3 原生组件）",
   "scripts": {
     "test": "pnpm -C ../../../ForgeSelf.Web exec vitest run ../Plugins/SmartTerminal/web/src",
-    "check": "pnpm -C ../../../ForgeSelf.Web exec vue-tsc --noEmit -p ../../../Plugins/SmartTerminal/web/tsconfig.json"
+    "check": "pnpm -C ../../../ForgeSelf.Web exec vue-tsc --noEmit -p ../Plugins/SmartTerminal/web/tsconfig.json"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

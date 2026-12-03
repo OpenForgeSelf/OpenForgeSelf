@@ -6,6 +6,7 @@ const pluginVersion = __PLUGIN_VERSION__
 import './styles.css'
 import { api, SESSIONS_PATH, asList } from './api'
 import { ApiError } from './http'
+import PtyTerminal from './PtyTerminal.vue'
 import { classifyRisk, decide, hardRejectReason, isHighRisk } from './classify'
 import { loadRestore, saveRestore, RESTORED_TOAST } from './restore'
 import {
@@ -35,6 +36,8 @@ import type {
   CreateSessionBody,
   PermissionMode,
   Profile,
+  PtyMeta,
+  PtySessionDto,
   RailTab,
   SecretMeta,
   Session,
@@ -53,6 +56,8 @@ interface ViewSession extends Session {
   histIndex: number
   blocks: Block[]
   permissionMode: PermissionMode
+  /** 有值 = PTY 真终端标签页（id 即后端 PTY 会话 id），不走提示符/命令闸路径 */
+  pty?: { shellKind?: string; exited?: boolean }
 }
 
 const pageState = ref<'loading' | 'ready' | 'empty' | 'error' | 'unauthorized'>('loading')
@@ -80,7 +85,11 @@ const paletteOpen = ref(false)
 const paletteQuery = ref('')
 const paletteIndex = ref(0)
 const showNew = ref(false)
-const newKind = ref<SessionKind>('local')
+const newKind = ref<SessionKind | 'pty'>('local')
+const ptyMeta = ref<PtyMeta | null>(null)
+const ptySupported = computed(() => ptyMeta.value?.supported === true)
+/** Windows Terminal 式「+」下拉菜单开合（选择具体终端壳） */
+const quickMenuOpen = ref(false)
 const newTitle = ref('')
 const newShellId = ref('bash')
 const newCwd = ref('')
@@ -226,7 +235,7 @@ function persist() {
     activeId: activeId.value,
     railOpen: railOpen.value,
     railTab: railTab.value,
-    tabs: sessions.value.map((s) => ({
+    tabs: sessions.value.filter((s) => !s.pty).map((s) => ({
       id: s.id,
       title: s.title,
       profileId: s.profileId ?? null,
@@ -407,6 +416,15 @@ async function loadLive(fromRetry = false) {
       api.snippets().catch(() => []),
       api.sessions(),
     ])
+    // PTY 可用性单独探测：失败只隐藏入口，不影响提示符主路径
+    void api
+      .ptyMeta()
+      .then((m) => {
+        ptyMeta.value = m?.supported === true ? m : null
+      })
+      .catch(() => {
+        ptyMeta.value = null
+      })
     shells.value = sh ?? []
     profiles.value = pf ?? []
     secrets.value = sec ?? []
@@ -494,7 +512,7 @@ async function loadLive(fromRetry = false) {
   }
 }
 
-function openNew(kind: SessionKind = 'local') {
+function openNew(kind: SessionKind | 'pty' = 'local') {
   showNew.value = true
   newKind.value = kind
   newTitle.value = ''
@@ -506,8 +524,11 @@ function openNew(kind: SessionKind = 'local') {
   newSecretId.value = secrets.value[0]?.id ?? ''
   newIdentityFile.value = ''
   newError.value = ''
-  const avail = shells.value.find((s) => s.available)
-  newShellId.value = avail?.id ?? 'bash'
+  // 默认选中系统环境默认终端（与「+」一键直开一致）；探测不到才回落首个可用壳
+  const def = ptyMeta.value?.defaultShellId
+  newShellId.value = (def && shells.value.some((s) => s.id === def && s.available) ? def : undefined)
+    ?? shells.value.find((s) => s.available)?.id
+    ?? 'bash'
 }
 
 function closeModals() {
@@ -531,6 +552,10 @@ function openPassword(ctx: NonNullable<typeof passwordCtx.value>) {
 
 async function submitNew() {
   newError.value = ''
+  if (newKind.value === 'pty') {
+    await openPtySession()
+    return
+  }
   if (newKind.value === 'local') {
     await createSession({
       kind: 'local',
@@ -570,6 +595,92 @@ async function submitNew() {
     return
   }
   await createSession(body)
+}
+
+/** 点击「+」下拉外部区域时收起菜单 */
+function closeQuickMenuOnOutside(e: MouseEvent) {
+  if (!quickMenuOpen.value) return
+  const el = e.target as HTMLElement | null
+  if (!el?.closest?.('.stab-add')) quickMenuOpen.value = false
+}
+
+/** 可下拉选择的本机壳（与新建弹窗同源，仅 available） */
+const quickShells = computed(() => shells.value.filter((s) => s.available))
+/** 系统默认终端显示名（「+」按钮 title 提示用） */
+const ptyDefaultName = computed(() => {
+  const id = ptyMeta.value?.defaultShellId
+  return quickShells.value.find((s) => s.id === id)?.displayName ?? '默认终端'
+})
+
+/**
+ * Windows Terminal 式快捷开终端：不弹窗，直接建 PTY 标签。
+ * shellId 省略 = 后端按系统环境回落默认终端壳；cwd 省略 = 后端 StStartDir 回落用户主目录。
+ */
+async function quickOpenPty(shellId?: string) {
+  quickMenuOpen.value = false
+  if (isFixture.value) {
+    showToast('演示态不含真终端（PTY）')
+    return
+  }
+  try {
+    const dto = await api.createPtySession({ shellId: shellId ?? undefined, cols: 100, rows: 30 })
+    if (!dto?.id) throw new Error('empty')
+    attachPtyTab(dto)
+  } catch (e) {
+    showToast(e instanceof ApiError ? e.message : '创建 PTY 会话失败')
+  }
+}
+
+/** 创建 PTY 真终端会话（ConPTY）并挂成标签页；后续双向交互由 PtyTerminal 组件直连 WebSocket。 */
+async function openPtySession() {
+  if (isFixture.value) {
+    newError.value = '演示态不含真终端（PTY）'
+    return
+  }
+  try {
+    const dto = await api.createPtySession({
+      shellId: newShellId.value || undefined,
+      cwd: newCwd.value.trim() || undefined,
+      title: newTitle.value.trim() || undefined,
+      cols: 100,
+      rows: 30,
+    })
+    if (!dto?.id) throw new Error('empty')
+    attachPtyTab(dto)
+  } catch (e) {
+    newError.value = e instanceof ApiError ? e.message : '创建 PTY 会话失败'
+  }
+}
+
+function attachPtyTab(dto: PtySessionDto) {
+  const view = toView({
+    id: dto.id,
+    title: dto.title || `PTY · ${dto.shellKind ?? dto.shellId ?? 'terminal'}`,
+    kind: 'local',
+    shell: dto.shellKind ?? dto.shellId ?? undefined,
+    cwd: dto.cwd,
+    status: dto.status === 'exited' ? 'disconnected' : 'connected',
+    processAlive: dto.status !== 'exited',
+    permissionMode: 'AskWrite',
+    blocks: [],
+  })
+  view.pty = { shellKind: dto.shellKind, exited: dto.status === 'exited' }
+  sessions.value = [...sessions.value, view]
+  activeId.value = view.id
+  showNew.value = false
+  bumpPage()
+}
+
+function onPtyStatus(s: ViewSession, next: 'connected' | 'disconnected') {
+  s.status = next
+  if (next === 'connected') s.processAlive = true
+}
+
+function onPtyExit(s: ViewSession, code: number | null) {
+  if (s.pty) s.pty.exited = true
+  s.status = 'disconnected'
+  s.processAlive = false
+  void code
 }
 
 async function confirmPassword() {
@@ -826,11 +937,13 @@ function profileOpenStatus(p: Profile): 'on' | 'off' | 'none' {
 async function closeTab(id: string) {
   const idx = sessions.value.findIndex((s) => s.id === id)
   if (idx < 0) return
+  const ptyTab = sessions.value[idx].pty != null
   stopPoll(id)
   if (approval.value?.sessionId === id) approval.value = null
   if (!isFixture.value) {
     try {
-      await api.closeSession(id)
+      if (ptyTab) await api.ptyClose(id)
+      else await api.closeSession(id)
     } catch {
       // still close locally
     }
@@ -889,6 +1002,11 @@ async function doReconnect(id: string, password?: string) {
 async function submitCommand(command: string, source: CommandSource) {
   const s = active.value
   if (!s) return
+  if (s.pty) {
+    // 命令闸只覆盖提示符路径；PTY 会话字节直达 shell，不做任何「代为注入」
+    showToast('PTY 真终端会话请直接键盘输入（不经过命令闸，助手不代执行）')
+    return
+  }
   const cmd = command.trim()
   if (!cmd) return
   if (s.status !== 'connected') {
@@ -1140,6 +1258,10 @@ function insertCmd(command: string) {
     showToast('还没有打开的会话')
     return
   }
+  if (s.pty) {
+    showToast('PTY 真终端会话请直接键盘输入，助手不代为写入')
+    return
+  }
   if (s.status !== 'connected') {
     showToast('会话未连接，无法插入到提示符')
     return
@@ -1233,6 +1355,7 @@ const paletteItems = computed(() => {
   const items: { id: string; label: string; run: () => void }[] = [
     { id: 'new-local', label: '新建本机会话', run: () => openNew('local') },
     { id: 'new-ssh', label: '新建 SSH 会话', run: () => openNew('ssh') },
+    ...(ptySupported.value ? [{ id: 'new-pty', label: '新建真终端 (PTY)', run: () => openNew('pty') }] : []),
     { id: 'open-ai', label: '打开助手对话', run: () => { railOpen.value = true; railTab.value = 'ai' } },
     { id: 'open-hist', label: '打开命令历史', run: () => { railOpen.value = true; railTab.value = 'history' } },
     { id: 'open-snip', label: '打开片段', run: () => { railOpen.value = true; railTab.value = 'snippets' } },
@@ -1276,7 +1399,7 @@ function onGlobalKey(ev: KeyboardEvent) {
   const t = ev.target as HTMLElement | null
   const tag = t?.tagName
   if (tag === 'INPUT' || tag === 'TEXTAREA' || t?.isContentEditable) return
-  if (ev.key.length === 1 && !meta && !ev.altKey && active.value && !promptBusy.value) {
+  if (ev.key.length === 1 && !meta && !ev.altKey && active.value && !active.value.pty && !promptBusy.value) {
     ev.preventDefault()
     active.value.draft += ev.key
     suggestOn.value = true
@@ -1287,6 +1410,7 @@ function onGlobalKey(ev: KeyboardEvent) {
 onMounted(() => {
   window.addEventListener('keydown', onGlobalKey)
   window.addEventListener('forgeself-terminal-open', onExternalOpen)
+  document.addEventListener('click', closeQuickMenuOnOutside)
   if (props.story) applyStory(props.story)
   else void loadLive()
 })
@@ -1294,6 +1418,7 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('keydown', onGlobalKey)
   window.removeEventListener('forgeself-terminal-open', onExternalOpen)
+  document.removeEventListener('click', closeQuickMenuOnOutside)
   if (toastTimer) clearTimeout(toastTimer)
   for (const id of [...pollTimers.keys()]) stopPoll(id)
 })
@@ -1396,8 +1521,9 @@ function approvalTitle(ap: Approval) {
           </div>
           <div v-else-if="pageState === 'empty'" class="empty" data-testid="st-state-empty">
             <div class="q">炉火已起，还没有打开任何会话</div>
-            <div class="muted">从左侧选择本机壳或 SSH 配置，也可以新建一个会话。SSH 请优先使用密钥，由宿主凭据库保管。</div>
-            <el-button type="primary" class="btn primary"  @click="openNew('local')">新建会话</el-button>
+            <div class="muted">{{ ptySupported ? '点「打开终端」直接进系统默认终端（工作目录＝用户主目录）；SSH / 命令闸会话请新建会话。' : '从左侧选择本机壳或 SSH 配置，也可以新建一个会话。SSH 请优先使用密钥，由宿主凭据库保管。' }}</div>
+            <el-button v-if="ptySupported" type="primary" class="btn primary" data-testid="st-empty-pty-add" :title="`打开默认终端（${ptyDefaultName}）`" @click="quickOpenPty()">打开终端</el-button>
+            <el-button :type="ptySupported ? '' : 'primary'" class="btn" data-testid="st-empty-new-session" @click="openNew('local')">新建会话</el-button>
           </div>
 
           <template v-else-if="active">
@@ -1416,9 +1542,47 @@ function approvalTitle(ap: Approval) {
                 <span class="t">{{ s.title }}</span>
                 <span class="x" :data-testid="`st-tab-close-${s.id}`" title="关闭" @click.stop="closeTab(s.id)">×</span>
               </button>
-              <button class="stab" type="button" data-testid="st-tab-new" title="新建会话" @click="openNew('local')">+</button>
+              <!-- Windows Terminal 式分体「+」：主按钮直开系统默认终端（工作目录=用户主目录），箭头下拉选具体终端 -->
+              <div v-if="ptySupported" class="stab-add">
+                <button
+                  class="stab quick-add"
+                  type="button"
+                  data-testid="st-tab-new"
+                  :title="`打开默认终端（${ptyDefaultName}）`"
+                  @click="quickOpenPty()"
+                >+</button>
+                <button
+                  class="quick-caret"
+                  type="button"
+                  data-testid="st-quick-caret"
+                  :class="{ on: quickMenuOpen }"
+                  title="选择终端"
+                  aria-haspopup="menu"
+                  @click="quickMenuOpen = !quickMenuOpen"
+                >▾</button>
+                <div v-if="quickMenuOpen" class="quick-menu" role="menu" data-testid="st-quick-menu">
+                  <div class="quick-menu-hd">打开终端</div>
+                  <button
+                    v-for="sh in quickShells"
+                    :key="sh.id"
+                    class="quick-item"
+                    type="button"
+                    role="menuitem"
+                    :data-testid="`st-quick-item-${sh.id}`"
+                    @click="quickOpenPty(sh.id)"
+                  >
+                    <span class="qi-name">{{ sh.displayName }}</span>
+                    <span v-if="sh.id === ptyMeta?.defaultShellId" class="qi-def">默认</span>
+                  </button>
+                  <div class="quick-sep" />
+                  <button class="quick-item" type="button" role="menuitem" data-testid="st-quick-other" @click="quickMenuOpen = false; openNew('local')">
+                    <span class="qi-name">其他会话（SSH / 命令闸）…</span>
+                  </button>
+                </div>
+              </div>
+              <button v-else class="stab" type="button" data-testid="st-tab-new" title="新建会话" @click="openNew('local')">+</button>
             </div>
-            <div class="banner bad" :class="{ show: active.status !== 'connected' }" data-testid="st-disconnected-banner">
+            <div class="banner bad" :class="{ show: active.status !== 'connected' && !active.pty }" data-testid="st-disconnected-banner">
               <span>会话已断开，输出仍保留。重新连接不会恢复密码。</span>
               <el-button class="btn"  data-testid="st-reconnect" @click="requestReconnect(active)">重新连接</el-button>
             </div>
@@ -1426,9 +1590,16 @@ function approvalTitle(ap: Approval) {
               <div class="pane" data-testid="st-pane-main">
                 <div class="pane-head">
                   <span>{{ paneMeta(active) }}</span>
-                  <span>{{ active.status === 'connected' ? '已连接' : '已断开' }}</span>
+                  <span>{{ active.pty ? (active.pty.exited ? '进程已退出' : active.status === 'connected' ? '真终端已接入' : '真终端未接入') : active.status === 'connected' ? '已连接' : '已断开' }}</span>
                 </div>
-                <div class="term" data-testid="st-term-surface-main" @click="focusPrompt">
+                <PtyTerminal
+                  v-if="active.pty"
+                  :key="active.id"
+                  :pty-id="active.id"
+                  @status="onPtyStatus(active, $event)"
+                  @exit="onPtyExit(active, $event)"
+                />
+                <div v-else class="term" data-testid="st-term-surface-main" @click="focusPrompt">
                   <div
                     v-for="b in active.blocks"
                     :key="b.id"
@@ -1533,7 +1704,7 @@ function approvalTitle(ap: Approval) {
             <template v-else>
               <input data-testid="st-history-search" v-model="historyQuery" placeholder="搜索历史" />
               <button
-                v-for="(c, i) in (active?.history ?? []).filter((x) => !historyQuery || x.includes(historyQuery)).slice().reverse()"
+                v-for="(c, i) in (active?.history ?? []).filter((x: string) => !historyQuery || x.includes(historyQuery)).slice().reverse()"
                 :key="i + c"
                 class="item"
                 type="button"
@@ -1556,8 +1727,9 @@ function approvalTitle(ap: Approval) {
       <div class="types">
         <el-button text :class="{ on: newKind === 'local' }" @click="newKind = 'local'">本机壳</el-button>
         <el-button text :class="{ on: newKind === 'ssh' }" @click="newKind = 'ssh'">SSH</el-button>
+        <el-button v-if="ptySupported" text :class="{ on: newKind === 'pty' }" data-testid="st-new-kind-pty" @click="newKind = 'pty'">真终端 (PTY)</el-button>
       </div>
-      <template v-if="newKind === 'local'">
+      <template v-if="newKind !== 'ssh'">
         <div class="field">
           <label>外壳</label>
           <select v-model="newShellId">
@@ -1569,6 +1741,9 @@ function approvalTitle(ap: Approval) {
         <div class="field">
           <label>起始目录</label>
           <input v-model="newCwd" placeholder="用户主目录" />
+        </div>
+        <div v-if="newKind === 'pty'" class="key-hint" data-testid="st-pty-hint">
+          真终端（ConPTY）：ANSI 直渲、双向键入、窗口随面板自适应。关闭标签或断线仅脱离会话，进程保留，重开可回放并继续。
         </div>
       </template>
       <template v-else>

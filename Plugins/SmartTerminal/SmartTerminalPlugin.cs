@@ -53,6 +53,7 @@ public class SmartTerminalPlugin : IPlugin
         services?.AddSingleton<TerminalSessionService>();
         services?.AddSingleton<ITerminalSessionService>(sp => sp.GetRequiredService<TerminalSessionService>());
         services?.AddSingleton<ISmartTerminalV2>(sp => sp.GetRequiredService<TerminalSessionService>());
+        services?.AddSingleton<PtySessionService>();
 
         RegisterMenu(pluginId);
         RegisterTools(pluginId, ctx);

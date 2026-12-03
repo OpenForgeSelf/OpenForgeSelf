@@ -6,6 +6,19 @@ expected_files:
   - Plugins/AgentHub/web/src/AgentHubConversation.vue
   - Plugins/AgentHub/web/src/friendlyStream.ts
   - Plugins/AgentHub/web/src/friendlyStream.spec.ts
+  - Plugins/AgentHub/web/src/AgentHubAgentCard.vue
+  - Plugins/AgentHub/web/src/AgentHubAgentForm.vue
+  - Plugins/AgentHub/web/src/AgentHubEventStream.vue
+  - Plugins/AgentHub/web/src/RuntimeBrandIcon.vue
+  - Plugins/AgentHub/web/src/http.ts
+  - Plugins/AgentHub/web/src/runtimeBrand.spec.ts
+  - Plugins/AgentHub/web/src/runtimeBrand.ts
+  - Plugins/AgentHub/web/src/runtimePresent.spec.ts
+  - Plugins/AgentHub/web/src/runtimePresent.ts
+  - Plugins/AgentHub/web/package.json
+  - Plugins/AgentHub/web/pnpm-lock.yaml
+  - Plugins/AgentHub/web/vite.config.ts
+  - ForgeSelf.Web/e2e/plugins/agent-hub/agent-hub.spec.ts
 rollback: 还原 AgentHubView.vue、删除新增两文件与其 spec，重跑 pnpm run build
 ---
 

@@ -18,7 +18,7 @@
 - 后端测试：`ForgeSelf.Api.Tests/Plugins/AgentHub/` 下 6 个修改文件
 - 浏览器测试：`ForgeSelf.Web/e2e/plugins/agent-hub/agent-hub.spec.ts`、`ForgeSelf.Web/e2e/trust/feature-map-reach.spec.ts`
 - 文档：`Plugins/AgentHub/docs/ui-design-brief.md`、`docs/02-features/032-agent-hub.md`、`docs/feature-map/agent-hub.md`、`docs/04-standards/packaging-upgrade-backup.md`
-- 问题类：`docs/11-troubleshooting/problem-classes/PC-053-readable-reply-evidence-projection.md`、`docs/11-troubleshooting/cases/2026-11-30-agenthub-readable-reply-projection.md` 及三处索引
+- 问题类：`docs/11-troubleshooting/problem-classes/PC-055-readable-reply-evidence-projection.md`、`docs/11-troubleshooting/cases/2026-11-30-agenthub-readable-reply-projection.md` 及三处索引
 - 工作流：`TODO.md`、`docs/ai/pilot/2026-11-29-agent-hub-runtime-path/`
 - `ForgeSelf.Web/components.d.ts` 在工作树状态中出现，但 `git diff --` 无内容差异，只有换行提示；没有业务语义改动（Verified）。
 
@@ -192,7 +192,7 @@ Result: FAIL（Verified）。唯一隔离冒烟未通过；浏览器手工同路
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC01 可读任务结果 | PASS | CodeBuddy 成功任务结果区精确 marker；PC-053 守卫 32/32（Verified） |
+| AC01 可读任务结果 | PASS | CodeBuddy 成功任务结果区精确 marker；PC-055 守卫 32/32（Verified） |
 | AC02 加载时不摆假卡 | PASS | 刷新浏览器 loading 无假 0/假卡（Verified） |
 | AC03 模型显式点选 | PASS | 打开名单不写已选，点 Hy4 后才写（Verified） |
 | AC04 长原因不撑卡 | PASS | 卡片短状态 + 详情，截图实读（Verified） |

@@ -54,6 +54,8 @@
 | 插件 web 构建报 `SAFE_DELETE_BULK_CONFIRM_REQUIRED` / 发布链首插件挂 / `emptyOutDir` | PC-047 |
 | 发布链 `pnpm install` 报 `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY` / 清 modules 确认 / 无 TTY 智能终端挂 | PC-048 |
 | 运行实况列表 / 来源详情信封 / 深链是否打到当前页面 | PC-052 |
+| 任务结果截断 / 历史事件包装 / 流式分片 / 可读回复丢失 | PC-055 |
+| 会话元数据（模型）显示「未记录」/ 运行时 `session.status` 折叠对象 / 存活期回写 | PC-056 |
 
 ## 台账总表
 
@@ -113,6 +115,8 @@
 | PC-052 | 运行实况或来源页读到的列表，不是接口注释和页面所声称的那一份 | guarded | G1 active（信封、阻塞计数、扫描留在当前列表）+ G2 active（会话数据存续、真库往返、路由写回） | 1 | [PC-052](PC-052-runtime-board-list-not-the-list-shown.md) |
 | PC-053 | 测试含「不抛即过」隐式断言，机械守卫判为空断言 | guarded | G1 active（check-agents-md.sh ② 段全仓空断言扫描） | 0 | [PC-053](PC-053-implicit-assertion-test.md) |
 | PC-054 | 测试改写进程级全局单例（Config Provider.FileName）不还原不隔离，跨用例泄漏成顺序耦合假 flaky | guarded-partial | G1 active（SharedGlobalStateCollectionGuardTests：UnifyAllConfigFiles 测试调用方必挂集合；基础设施 ModuleInitializer 豁免） | 0 | [PC-054](PC-054-test-global-singleton-state-leak.md) |
+| PC-055 | 任务结果投影丢弃可恢复的真实回复 | guarded | G1 active（真实旧事件形状回归） | 0 | [PC-055](PC-055-readable-reply-evidence-projection.md) |
+| PC-056 | 运行时报告的会话元数据未落库（折叠对象未解析） | guarded | G1×2 active（真实 Worker 回归 + 写库语义守卫） | 0 | [PC-056](PC-056-runtime-metadata-not-persisted-folded-shape.md) |
 
 ## 悬空检查（每次新增/更新 PC 后核对；Registry 测试自动兜底）
 

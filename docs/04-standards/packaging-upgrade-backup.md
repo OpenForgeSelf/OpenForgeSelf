@@ -142,6 +142,7 @@
 
 **插件包统一交付目录（2026-11-15 输入25 用户立）**：`package-plugin.ps1` 打包成功后自动复制 zip 到 `<主仓根上级>\OpenForgeSelfPluginUpdates\`（worktree 从 `.git` 文件 gitdir 反解主仓根，同样落主仓侧该目录）；该目录是**插件 zip 取件/交付**用途，与宿主更新源（`release-local.ps1 -UpdateDir` → `../updates/`）语义分开，禁止各插件自创打包输出目录。
 
+**开发态同版本 reload 边界（2026-11-30 读码；本次未执行）**：dev 总闸开启时，`POST /api/dev/plugin/{pluginId}/reload` 可经 `PluginManager.ReloadPlugin` 销毁并重新装载指定插件，不修改清单、不创建 `versions/`、不要求版本递增（`DevController.cs:24-63`、`PluginManager.cs:1091`）。宿主级 `HostedService` 不随该动作重启。源码编辑或隔离目录构建本身不会改变已加载实例；必须先让当前实例实际使用的插件路径持有新产物，再显式 reload，或走上述版本化 `update`。用户未批准侧载/reload 时，只能保留源码变更，等用户控制的下一次冷启动；agent 不得代为停启宿主。自动文件监视已移除，不存在“改文件自动生效”。
 ### 1.8.1 全新插件首次安装（不动宿主）——动线与已知缺口（2026-11-04 输入3 问答读码沉淀）
 
 > 区别于上表「**已装插件**换版本」：新插件此前从未被宿主扫描过，上表三条口子都帮不上（`update`/`rollback` 都要求 `metadata` 已在内存）。**架构事实**：插件 = 独立程序集 + 顶层 `plugin.json` 清单，宿主代码/二进制零改动，只要落进**两路扫描根**任一路即可被识别（`PluginManager.cs:303-375`：内置根 `versions/<ver>/plugins/` + 数据根 `~/.forgeself/plugins/`，同 Id 按版本裁决，裁决细则见 §1.7）。

@@ -126,7 +126,7 @@ public class AgentHubTasksController : ControllerBase
 
     /// <summary>取任务事件流（历史全量）</summary>
     /// <param name="id">任务主键</param>
-    /// <param name="fromSeq">起始序号（含；用于断线续读 G1）</param>
+    /// <param name="fromSeq">起始序号（不含；用于断线续读 G1）</param>
     /// <returns>事件列表</returns>
     [HttpGet("{id:int}/events")]
     public ActionResult<ApiResponse<Object>> Events(Int32 id, [FromQuery] Int32 fromSeq = 0)
@@ -143,7 +143,7 @@ public class AgentHubTasksController : ControllerBase
     /// 支持 <c>?fromSeq=N</c> 断线续读（G1）：先补历史，再持续推送新增。
     /// </summary>
     /// <param name="id">任务主键</param>
-    /// <param name="fromSeq">起始序号（含）</param>
+    /// <param name="fromSeq">起始序号（不含）</param>
     /// <param name="ct">取消令牌（客户端断开时触发）</param>
     /// <returns>SSE 流</returns>
     [HttpGet("{id:int}/stream")]

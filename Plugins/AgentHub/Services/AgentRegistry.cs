@@ -94,10 +94,10 @@ public class AgentRegistry : IAgentRegistry
 
         entity.Insert();
 
-        // 交互口：不传 → 按 profile 预填；传空数组 → 显式不建（用户稍后手填）
+        // 交互口：不传 → 有 profile 则预填 CLI，没有则按厂商建 OAR 交互口；传空数组 → 显式不建
         if (request.AccessPoints == null)
         {
-            CreateAccessPointsFromProfile(entity.Id, profile);
+            CreateDefaultAccessPoint(entity.Id, entity.Vendor, profile);
         }
         else if (request.AccessPoints.Count > 0)
         {
@@ -272,10 +272,28 @@ public class AgentRegistry : IAgentRegistry
     }
 
     #region 内部方法
-    /// <summary>按 profile 预填交互口（内置 profile 的开箱即用路径）</summary>
-    private void CreateAccessPointsFromProfile(Int32 agentId, AgentProfile? profile)
+    /// <summary>
+    /// 不传交互口时的默认口：有内置 profile 走 CLI；没有（如 grok）走 OAR，RuntimeId 用厂商标识。
+    /// </summary>
+    private void CreateDefaultAccessPoint(Int32 agentId, String vendor, AgentProfile? profile)
     {
-        if (profile == null) return;
+        if (profile == null)
+        {
+            if (vendor.IsNullOrWhiteSpace()) return;
+
+            var oar = new AgentAccessPoint
+            {
+                AgentId = agentId,
+                Mode = "Session",
+                Transport = "Oar",
+                RuntimeId = vendor.Trim(),
+                CancelSupported = true,
+                Health = "Unknown",
+                IsDefault = true
+            };
+            oar.Insert();
+            return;
+        }
 
         var ap = new AgentAccessPoint
         {

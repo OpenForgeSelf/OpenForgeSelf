@@ -71,6 +71,42 @@ function attachEvents(ctx: WorkerContext, tracked: TrackedSession): void {
 
 type Params = Record<string, unknown> | undefined;
 
+function workerEnvironment() {
+  const pathEntries = (process.env.PATH ?? process.env.Path ?? '').split(process.platform === 'win32' ? ';' : ':');
+  const windowsAbsolute = (value: string) => process.platform !== 'win32'
+    || /^(?:[A-Za-z]:[\\/]|\\\\)/.test(value);
+  return {
+    cwd: process.cwd(),
+    execPath: process.execPath,
+    temp: process.env.TEMP ?? process.env.TMP ?? null,
+    home: process.env.HOME ?? process.env.USERPROFILE ?? null,
+    appData: process.env.APPDATA ?? null,
+    localAppData: process.env.LOCALAPPDATA ?? null,
+    path: {
+      entries: pathEntries.length,
+      windowsAbsolute: pathEntries.filter(windowsAbsolute).length,
+      relative: pathEntries.filter((entry) => entry && !windowsAbsolute(entry)).length,
+      empty: pathEntries.filter((entry) => !entry).length,
+    },
+    shell: {
+      comspec: Boolean(process.env.COMSPEC),
+      pathext: Boolean(process.env.PATHEXT),
+      systemRoot: Boolean(process.env.SystemRoot),
+    },
+    homes: {
+      userProfile: Boolean(process.env.USERPROFILE),
+      grok: Boolean(process.env.GROK_HOME),
+      xdgConfig: Boolean(process.env.XDG_CONFIG_HOME),
+      xdgData: Boolean(process.env.XDG_DATA_HOME),
+    },
+    proxy: {
+      http: Boolean(process.env.HTTP_PROXY || process.env.http_proxy),
+      https: Boolean(process.env.HTTPS_PROXY || process.env.https_proxy),
+      noProxy: Boolean(process.env.NO_PROXY || process.env.no_proxy),
+    },
+  };
+}
+
 function asRecord(params: unknown): Params {
   if (params == null) return undefined;
   if (typeof params !== 'object' || Array.isArray(params)) {
@@ -110,6 +146,7 @@ export async function dispatch(
         pid: process.pid,
         uptimeMs: Date.now() - ctx.startedAt,
         sessions: ctx.sessions.list().length,
+        environment: workerEnvironment(),
       };
 
     case 'runtime.list': {

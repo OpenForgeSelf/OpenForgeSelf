@@ -2,6 +2,32 @@ import * as readline from 'node:readline';
 import type { JsonRpcError, JsonRpcId, JsonRpcRequest, JsonRpcSuccess } from './protocol.js';
 import { createWorkerContext, dispatch } from './handlers.js';
 
+export function errorData(error: unknown): unknown {
+  if (error == null || typeof error !== 'object') return undefined;
+  const seen = new WeakSet<object>();
+  const sensitive = /^(?:authorization|proxy-authorization|cookie|set-cookie|token|access[-_]?token|refresh[-_]?token|api[-_]?key|password|secret|credential|headers)$/i;
+  const diagnostic = (value: unknown, depth: number): unknown => {
+    if (typeof value === 'bigint') return value.toString();
+    if (value == null || typeof value !== 'object') return value;
+    if (seen.has(value)) return '[Circular]';
+    seen.add(value);
+    if (depth > 5) return '[Truncated]';
+    if (Array.isArray(value)) return value.map((item) => diagnostic(item, depth + 1));
+    if (value instanceof Error) {
+      return diagnostic(Object.getOwnPropertyNames(value).reduce<Record<string, unknown>>((fields, key) => {
+        fields[key] = (value as unknown as Record<string, unknown>)[key];
+        return fields;
+      }, {}), depth);
+    }
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [
+      key,
+      sensitive.test(key) ? '[Redacted]' : diagnostic(item, depth + 1),
+    ]));
+  };
+  const result = diagnostic(error, 0);
+  return result && typeof result === 'object' && Object.keys(result).length ? result : undefined;
+}
+
 function writeLine(obj: unknown): void {
   process.stdout.write(`${JSON.stringify(obj)}\n`);
 }
@@ -65,7 +91,9 @@ export function runStdioWorker(): void {
         const code = typeof err.code === 'number' ? err.code : -32000;
         const message = err.message ?? String(e);
         if (id !== undefined) {
-          writeError(id, code, message, err.data);
+          const diagnostic = errorData(e);
+          writeError(id, code, message, diagnostic);
+          process.stderr.write(`[agenthub-runtime] error method=${msg.method} code=${code}: ${JSON.stringify(diagnostic ?? { message })}\n`);
         } else {
           process.stderr.write(`[agenthub-runtime] notify error ${msg.method}: ${message}\n`);
         }

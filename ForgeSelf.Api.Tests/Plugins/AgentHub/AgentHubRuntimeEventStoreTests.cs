@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FluentAssertions;
 using ForgeSelf.Api.Plugins.AgentHub.Entities;
 using ForgeSelf.Api.Plugins.AgentHub.Services;
@@ -57,6 +58,23 @@ public class AgentHubRuntimeEventStoreTests : IClassFixture<XCodeTestFixture>
         var rec = store.Append(session.SessionKey, "blob", huge);
         rec.Truncated.Should().BeTrue();
         rec.PayloadJson!.Length.Should().Be(AgentRuntimeEventStore.MaxPayloadChars);
+    }
+
+    [Fact]
+    public void Append_长JSON载荷_截断后仍可解析且保留原始长度()
+    {
+        var mgr = new AgentSessionManager();
+        var store = new AgentRuntimeEventStore(mgr);
+        var session = mgr.Open(1, 1, "Oar", "scripted", null, null, null);
+        var original = JsonSerializer.Serialize(new { text = new string('x', AgentRuntimeEventStore.MaxPayloadChars + 500) });
+
+        var rec = store.Append(session.SessionKey, "oar_event", original);
+
+        rec.Truncated.Should().BeTrue();
+        rec.PayloadJson!.Length.Should().BeLessThanOrEqualTo(AgentRuntimeEventStore.MaxPayloadChars);
+        using var doc = JsonDocument.Parse(rec.PayloadJson);
+        doc.RootElement.GetProperty("truncated").GetBoolean().Should().BeTrue();
+        doc.RootElement.GetProperty("originalLength").GetInt32().Should().Be(original.Length);
     }
 
     [Fact]

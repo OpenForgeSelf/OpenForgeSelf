@@ -68,6 +68,10 @@ public class AgentHubSessionsController : ControllerBase
         if (body == null || body.Text.IsNullOrWhiteSpace())
             return BadRequest(ApiResponse<AgentControlResult>.Error("text 不能为空", 400));
 
+        var rejection = AgentSessionManager.GetTerminalRejection(_sessions.Find(sessionKey));
+        if (rejection.Code != null)
+            return BadRequest(ApiResponse<AgentControlResult>.Error(rejection.Reason!, 400));
+
         var result = await _runtime.SendInputAsync(sessionKey, new AgentInput
         {
             Text = body.Text!,
@@ -86,6 +90,9 @@ public class AgentHubSessionsController : ControllerBase
         var entity = _sessions.Find(sessionKey);
         if (entity == null)
             return NotFound(ApiResponse<AgentControlResult>.Error($"会话 {sessionKey} 不存在", 404));
+        var rejection = AgentSessionManager.GetTerminalRejection(entity);
+        if (rejection.Code != null)
+            return BadRequest(ApiResponse<AgentControlResult>.Error(rejection.Reason!, 400));
 
         // Worker 键：库内可能与 SessionKey 对齐；优先用对外 SessionKey 调 control
         var workerKey = entity.SessionKey;
@@ -101,7 +108,7 @@ public class AgentHubSessionsController : ControllerBase
             try
             {
                 _eventStore.Append(sessionKey, "session.abort",
-                    $"{{\"accepted\":{result.Accepted.ToString().ToLowerInvariant()},\"code\":\"{result.Code}\"}}");
+                    JsonSerializer.Serialize(new { accepted = result.Accepted, code = result.Code }, ForgeJson.Default));
             }
             catch { /* ignore persist */ }
 
@@ -228,6 +235,10 @@ public class AgentHubSessionsController : ControllerBase
     [HttpPost("{sessionKey}/close")]
     public async Task<ActionResult<ApiResponse>> Close(String sessionKey, CancellationToken ct)
     {
+        var rejection = AgentSessionManager.GetTerminalRejection(_sessions.Find(sessionKey));
+        if (rejection.Code != null)
+            return BadRequest(ApiResponse.Error(rejection.Reason!, 400));
+
         await _runtime.CloseSessionAsync(sessionKey, ct).ConfigureAwait(false);
         return Ok(ApiResponse.Ok($"会话 {sessionKey} 已关闭"));
     }

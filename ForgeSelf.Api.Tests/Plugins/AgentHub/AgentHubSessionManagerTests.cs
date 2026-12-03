@@ -56,4 +56,31 @@ public class AgentHubSessionManagerTests : IClassFixture<XCodeTestFixture>
         n.Should().BeGreaterThanOrEqualTo(1);
         mgr.Find(a.SessionKey)!.Status.Should().Be(AgentHubSession.SessionStatus.Interrupted);
     }
+
+    [Fact]
+    public void FillModelIfEmpty_只写一次且不回退其它写方刚更新的列()
+    {
+        var mgr = new AgentSessionManager();
+        var opened = mgr.Open(1, 1, "Oar", "scripted", "o1", null, null);
+        mgr.Touch(opened, generation: 3, lastTaskId: 77);
+
+        mgr.FillModelIfEmpty(opened.SessionKey, "runtime-model-1").Should().BeTrue();
+        mgr.FillModelIfEmpty(opened.SessionKey, "runtime-model-2").Should().BeFalse();
+
+        var found = mgr.Find(opened.SessionKey)!;
+        found.Model.Should().Be("runtime-model-1");
+        found.Generation.Should().Be(3);
+        found.LastTaskId.Should().Be(77);
+        found.Status.Should().Be(AgentHubSession.SessionStatus.Open);
+    }
+
+    [Fact]
+    public void FillModelIfEmpty_不覆盖用户显式选择的模型()
+    {
+        var mgr = new AgentSessionManager();
+        var opened = mgr.Open(1, 1, "Oar", "scripted", "o2", null, "user-pick");
+
+        mgr.FillModelIfEmpty(opened.SessionKey, "runtime-model").Should().BeFalse();
+        mgr.Find(opened.SessionKey)!.Model.Should().Be("user-pick");
+    }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentFocusFromQuery, agentRouteQuery, applyEvent, emptyThreadState, extractCodeFences, primaryKind, splitProse, statusLabel, toolApprovalCards, toolExpandText } from './session.logic'
+import { agentFocusFromQuery, agentRouteQuery, applyEvent, emptyThreadState, extractCodeFences, pickDefaultAgentId, primaryKind, splitProse, statusLabel, stripContextNote, toolApprovalCards, toolExpandText, withContextNote } from './session.logic'
 
 describe('agentFocusFromQuery', () => {
   it('主参数 id 打开对话，planId 打开计划 Run', () => {
@@ -313,5 +313,45 @@ describe('applyEvent tool.completed', () => {
     const item = s.items.find((it) => it.kind === 'tool')
     expect(item?.kind === 'tool' && !item.tool.detail).toBe(true)
     expect(item?.kind === 'tool' && toolExpandText(item.tool)).toBe('列出 /tmp')
+  })
+})
+
+describe('pickDefaultAgentId（嵌入方默认角色）', () => {
+  const agents = [{ id: 'a1', name: '协调者' }, { id: 'a2', name: '通用助手' }]
+
+  it('指定名称命中即取该角色', () => {
+    expect(pickDefaultAgentId(agents, '通用助手')).toBe('a2')
+  })
+
+  it('名单没有该名称或未指定时退回首项，空名单给空串', () => {
+    expect(pickDefaultAgentId(agents, '不存在的角色')).toBe('a1')
+    expect(pickDefaultAgentId(agents)).toBe('a1')
+    expect(pickDefaultAgentId([], '通用助手')).toBe('')
+  })
+})
+
+describe('withContextNote（宿主上下文随消息下发）', () => {
+  it('有说明时追加宿主上下文段，用户原文照旧', () => {
+    expect(withContextNote('  看一下当前目录  ', '会话 id=st-1')).toBe(
+      '看一下当前目录\n\n[宿主上下文] 会话 id=st-1',
+    )
+  })
+
+  it('无说明（整页智能体）只返回 trim 后的正文', () => {
+    expect(withContextNote('  你好  ', undefined)).toBe('你好')
+    expect(withContextNote('你好', '   ')).toBe('你好')
+  })
+})
+
+describe('stripContextNote（历史回显摘掉宿主上下文附注）', () => {
+  it('withContextNote 写进去的附注，重新打开会话时读回原文', () => {
+    const sent = withContextNote('帮我确认一下当前终端环境', '当前终端会话 id=s-1')
+    expect(sent).toContain('[宿主上下文]')
+    expect(stripContextNote(sent)).toBe('帮我确认一下当前终端环境')
+  })
+
+  it('没有附注的正文原样返回', () => {
+    expect(stripContextNote('普通消息')).toBe('普通消息')
+    expect(stripContextNote('')).toBe('')
   })
 })

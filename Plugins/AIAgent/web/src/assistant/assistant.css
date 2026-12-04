@@ -240,6 +240,12 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
+  /* el-button 自带 height:32px，工具行折行后文字会溢出到下一行气泡上（宿主 EP 样式，非插件可隔离）。
+     这里显式放开高度，让工具行按内容撑开。 */
+  height: auto;
+  min-height: 0;
+  line-height: 1.55;
+  align-items: flex-start;
 }
 .aa-tool:hover { color: var(--el-text-color-primary); }
 .aa-tool-detail {

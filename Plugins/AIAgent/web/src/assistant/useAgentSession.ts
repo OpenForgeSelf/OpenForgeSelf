@@ -1,7 +1,7 @@
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import * as api from './api'
 import { agentAuthHeaders } from './http'
-import { applyEvent, defaultCatalog, emptyThreadState, extractCodeFences, isSettledStatus, primaryKind, toolApprovalCards, type ThreadState } from './session.logic'
+import { applyEvent, defaultCatalog, emptyThreadState, extractCodeFences, isSettledStatus, pickDefaultAgentId, primaryKind, stripContextNote, toolApprovalCards, withContextNote, type ThreadState } from './session.logic'
 import { subscribeSessionEvents } from './sse'
 import type {
   AgentAssistantLayout,
@@ -21,6 +21,10 @@ export interface UseAgentSessionOptions {
   context: () => AgentEmbedContext | undefined
   toolScope: () => AgentToolScope | undefined
   surfaceKey?: () => string | undefined
+  /** 嵌入方指定的默认智能体名称（如「通用助手」）；名单缺失时退回首项。 */
+  defaultAgentName?: () => string | undefined
+  /** 嵌入方给的宿主上下文说明，随每条消息发给模型（界面不展示这段）。 */
+  contextNote?: () => string | undefined
 }
 
 export function useAgentSession(opts: UseAgentSessionOptions) {
@@ -84,7 +88,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       const [a, m] = await Promise.all([api.listAgents(), api.listModels()])
       agents.value = Array.isArray(a) ? a : []
       models.value = Array.isArray(m) ? m : []
-      if (!agentId.value && agents.value[0]) agentId.value = agents.value[0].id
+      if (!agentId.value) agentId.value = pickDefaultAgentId(agents.value, opts.defaultAgentName?.())
       if (!modelId.value && models.value[0]) modelId.value = models.value[0].id
     } catch (e) {
       report(e)
@@ -175,7 +179,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           const role = String(msg.role ?? msg.kind ?? '')
           const text = String(msg.text ?? msg.content ?? '')
           const mid = String(msg.id ?? `msg-${thread.items.length}`)
-          if (role === 'user') thread.items.push({ kind: 'user', id: mid, text })
+          if (role === 'user') thread.items.push({ kind: 'user', id: mid, text: stripContextNote(text) })
           // 助手正文只跟 SSE 事件走。会话快照里的合并全文没有工具插入点，铺上去会再堆成一段。
         }
       }
@@ -239,7 +243,11 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     thread.items.push({ kind: 'user', id: userId, text })
     draft.value = ''
     try {
-      const res = await api.sendMessage(id, { text, attachments: pins, embed: embed() })
+      const res = await api.sendMessage(id, {
+        text: withContextNote(text, opts.contextNote?.()),
+        attachments: pins,
+        embed: embed(),
+      })
       thread.runId = res.runId
       // 关键词 mock 可能在 send 返回前就把终态事件推完，不能再把状态改回 running
       if (!isSettledStatus(thread.status)) {

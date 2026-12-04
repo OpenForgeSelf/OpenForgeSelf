@@ -11,6 +11,9 @@
 - FR-6 认证决策树：交互式密码默认；auth=key；URL+sshpass 内网过渡 + 风险知情确认；S5 先框后标签；地址栏密码擦除；零持久化。
 - FR-7 刷新恢复：标签/连接摘要（无密码）/近期输出缓冲（1000 行或 100KB，sessionStorage）；关标签即焚。
 - FR-8 宿主集成：api/smart-terminal（18 端点，类级 [Authorize("ApiKeyPolicy")]）+ st_* 工具 8 件 + 版本徽标 + CT 画廊。
+- FR-9 右侧助手复用宿主智能体：rail「AI 助手」嵌入 ai-agent 的 `AgentAssistant`（宿主 `forgeAgentAssistant` 桥 + `/api/agent`），
+  自然语言 → `st_run_command` 真执行 → 回显进终端面板；智能体下拉按嵌入参数隐藏（默认「通用助手」），模型仍为下拉；
+  写/高风险命令仍人在界面审批，Agent 无自批工具（不提供绕过权限闸的「直接执行」接口）。
 
 ## 用户动线
 菜单「智能终端」（/smart-terminal）进入 → + 建标签 → 输入命令（写命令走审批）→ 审计抽屉查记录；URL 深链直达指定 profile 会话；F5 恢复现场。

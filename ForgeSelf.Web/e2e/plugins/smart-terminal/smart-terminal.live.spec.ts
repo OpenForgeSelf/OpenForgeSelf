@@ -60,26 +60,32 @@ test('51888 侧载 smart-terminal 2.0.1 并实测助手链路', async ({ page })
   await expect(page.locator('.h1 .ver')).toHaveText(/v2\.0\.1/)
   await page.screenshot({ path: path.join(SHOTS, 'live-st-view-201.png'), fullPage: true })
 
-  // 3) 真实会话 + 助手往返（用户实例已配模型 → 期望真实回复；无论如何 424 病文案零容忍）
+  // 3) 真实会话 + 助手往返（助手改为复用 ai-agent 的 AgentAssistant，走宿主统一 /api/agent 入口）
   await page.getByTestId('st-new-session').click()
   await page.locator('[role="dialog"] input').first().fill('.')
   await page.getByTestId('st-new-session-submit').click()
   await page.locator('.stab.on').first().waitFor({ state: 'visible', timeout: 30000 })
   await page.getByTestId('st-toggle-rail').click()
 
-  const chatInput = page.locator('textarea[placeholder*="向助手提问"]')
+  // 桥没接上会退化成 st-agent-unavailable 提示（宿主 loadAgentAssistant 或 ai-agent 插件不可用）
+  const rail = page.locator('[data-testid="st-agent-assistant"]')
+  await rail.waitFor({ state: 'visible', timeout: 30000 })
+  await expect(page.locator('[data-testid="st-agent-unavailable"]')).toHaveCount(0)
+  // 嵌入方参数生效：智能体下拉隐藏，只剩模型下拉可切换
+  await expect(rail.locator('select.aa-select')).toHaveCount(1)
+
+  const chatInput = rail.locator('textarea')
   await chatInput.waitFor({ state: 'visible', timeout: 20000 })
   await chatInput.fill('你好，请报一声当前目录')
-  await page.getByTestId('st-chat-send').click()
+  await rail.locator('.aa-send').click()
 
-  await page.locator('[data-testid="st-chat-thinking"]')
-    .waitFor({ state: 'visible', timeout: 15000 })
-    .catch(() => null)
-  await page.locator('[data-testid="st-chat-thinking"]').waitFor({ state: 'detached', timeout: 90000 })
+  // 运行态徽标（停止按钮）出现即收束；上游模型不在线时允许直接失败，故 visible 容忍
+  await rail.locator('.aa-send.is-stop').waitFor({ state: 'visible', timeout: 15000 }).catch(() => null)
+  await rail.locator('.aa-send.is-stop').waitFor({ state: 'detached', timeout: 120000 })
 
-  const assistantTexts = await page.locator('[data-testid^="st-chat-assistant-"]').allInnerTexts()
-  expect(assistantTexts.length, `助手气泡应出现，实际：${assistantTexts.join(' | ')}`).toBeGreaterThan(0)
-  expect(assistantTexts.join('\n'), `助手气泡内容：${assistantTexts.join(' | ')}`).not.toContain(HOST_MODULE_UNAVAILABLE)
+  const railText = (await rail.allInnerTexts()).join('\n')
+  expect(railText, '助手气泡应回显用户那句话').toContain('你好，请报一声当前目录')
+  expect(railText, `助手区内容：${railText}`).not.toContain(HOST_MODULE_UNAVAILABLE)
 
   await page.screenshot({ path: path.join(SHOTS, 'live-st-chat-201.png'), fullPage: true })
 

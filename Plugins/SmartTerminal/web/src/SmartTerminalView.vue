@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, inject, markRaw, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import type { Component } from 'vue'
 // 版本徽标数据源 = 构建期 vite define 注入（../plugin.json 的 Version），禁止硬编码
 // （2026-11-15 live 走查实证：清单 bump 后硬编码字面量滞后报旧版）
 const pluginVersion = __PLUGIN_VERSION__
@@ -167,6 +168,45 @@ const contextLine = computed(() => {
   if (!b) return '尚未点选命令块，将使用最近一条非系统命令作上下文'
   return `上下文：${b.command}`
 })
+// ── 智能体助手（复用 ai-agent 的 AgentAssistant；界面与取数都在该插件，本插件只挂载）──
+const assistantLoader =
+  inject<(() => Component) | null>('forgeAgentAssistant', null) ??
+  (window as unknown as { __FORGE_AGENT_ASSISTANT__?: () => Component }).__FORGE_AGENT_ASSISTANT__
+/** 加载器每调一次就新建一层异步包装，故 setup 期取一次即可。 */
+const AgentAssistantPanel = assistantLoader ? markRaw(assistantLoader()) : null
+
+/**
+ * 助手可驱动终端的工具白名单：执行命令、读回显、列会话、调权限模式。
+ * 建会话与审批不在内——Agent 不得自行批准，也不得绕过人在 UI 的确认。
+ */
+const AGENT_ST_TOOLS = ['st_run_command', 'st_get_output', 'st_list_sessions', 'st_set_permission_mode']
+
+const assistantContext = computed(() => {
+  const s = active.value
+  if (!s) return undefined
+  return {
+    pluginId: 'smart-terminal',
+    surfaceKey: s.id,
+    cwd: s.cwd || undefined,
+    objectType: 'terminal-session',
+    objectId: s.id,
+    title: s.title,
+  }
+})
+
+const assistantToolScope = computed(() => ({ allow: AGENT_ST_TOOLS, allowTools: AGENT_ST_TOOLS }))
+
+/** 模型没有别的通道拿到当前终端会话 id，故随每条消息带上口径（对话气泡仍只显示用户原文）。 */
+const assistantNote = computed(() => {
+  const s = active.value
+  if (!s) return ''
+  return (
+    `本对话挂在智能终端插件，当前终端会话 id=${s.id}（标题「${s.title}」，` +
+    `cwd=${s.cwd || '未知'}，权限模式 ${s.permissionMode}）。需要执行命令时调用 st_run_command 并带 ` +
+    `sessionId=${s.id}，随后用 st_get_output 读取回显；写命令与高风险命令仍由人在界面审批，不得自行批准。`
+  )
+})
+
 const promptBusy = computed(() => {
   const s = active.value
   if (!s || s.status !== 'connected') return true
@@ -1208,6 +1248,50 @@ function stopPoll(id: string) {
   pollTimers.delete(id)
 }
 
+/**
+ * 助手（智能体）经 st_run_command 在后台执行命令时，前端没有「本地提交」这个动作，
+ * 原有的 startPoll 又会在没有运行中块时自行停表 —— 于是回显永远看不见。
+ * 侧栏助手开着就按拍拉一次块，把 agent 执行的命令块合并进终端。
+ */
+let assistantTimer: ReturnType<typeof setInterval> | undefined
+
+async function pullAssistantBlocks(s: ViewSession) {
+  const after = s.blocks.reduce((m, b) => Math.max(m, b.seq), 0)
+  try {
+    const pack = await api.blocks(s.id, Math.max(0, after - 1))
+    if (pack?.items) for (const b of pack.items) mergeBlock(s, b)
+    applySessionPack(s, pack)
+  } catch {
+    // 下一拍再试
+  }
+}
+
+function stopAssistantWatch() {
+  if (assistantTimer) clearInterval(assistantTimer)
+  assistantTimer = undefined
+}
+
+function syncAssistantWatch() {
+  const s = active.value
+  const want =
+    !isFixture.value && showRail.value && railTab.value === 'ai' &&
+    !!s && s.status === 'connected' && !s.pty
+  if (!want) {
+    stopAssistantWatch()
+    return
+  }
+  const id = s!.id
+  if (assistantTimer) return
+  assistantTimer = setInterval(() => {
+    const cur = active.value
+    if (!cur || cur.id !== id || cur.pty || cur.status !== 'connected') {
+      stopAssistantWatch()
+      return
+    }
+    void pullAssistantBlocks(cur)
+  }, 1200)
+}
+
 function startPoll(s: ViewSession) {
   if (isFixture.value) return
   stopPoll(s.id)
@@ -1447,6 +1531,7 @@ onUnmounted(() => {
   document.removeEventListener('click', closeQuickMenuOnOutside)
   if (toastTimer) clearTimeout(toastTimer)
   for (const id of [...pollTimers.keys()]) stopPoll(id)
+  stopAssistantWatch()
 })
 
 watch(
@@ -1465,6 +1550,9 @@ watch(activeId, () => {
 
 const showRail = computed(() => railOpen.value && pageState.value === 'ready')
 const layoutClass = computed(() => (showRail.value ? 'body with-rail' : 'body'))
+
+// 助手侧栏开着 = 按拍拉块，让智能体执行的命令回显进终端（切标签 / 关侧栏即停）。
+watch([showRail, railTab, activeId, () => active.value?.status], syncAssistantWatch, { immediate: true })
 
 function approvalTitle(ap: Approval) {
   if (isHighRisk(ap.risk) || ap.mode === 'AskHighRisk') return 'ASKHIGHRISK · 高风险确认'
@@ -1677,7 +1765,33 @@ function approvalTitle(ap: Approval) {
             <el-button text :class="{ on: railTab === 'snippets' }" data-testid="st-rail-snippets" @click="railTab = 'snippets'">片段</el-button>
             <el-button text :class="{ on: railTab === 'history' }" data-testid="st-rail-history" @click="railTab = 'history'">历史</el-button>
           </div>
-          <div v-if="railTab === 'ai'" class="chat" data-testid="st-rail-body">
+          <div v-if="railTab === 'ai' && !isFixture" class="agent-rail" data-testid="st-rail-body">
+            <div class="chat-context" data-testid="st-chat-context">
+              <b>复用智能体插件的助手</b> · 走宿主统一 Agent 入口与已配置模型，命令仍经本插件权限闸
+              <br />
+              {{ active
+                ? `已绑定会话「${active.title}」· ${active.permissionMode}${active.cwd ? ` · ${active.cwd}` : ''}`
+                : '还没有打开的会话 —— 先新建或选中一个会话，助手才能驱动终端' }}
+            </div>
+            <div v-if="AgentAssistantPanel" class="agent-mount" data-testid="st-agent-assistant">
+              <component
+                :is="AgentAssistantPanel"
+                layout="panel"
+                hide-agent-picker
+                default-agent-name="通用助手"
+                :surface-key="active?.id"
+                :context="assistantContext"
+                :tool-scope="assistantToolScope"
+                :context-note="assistantNote"
+                @insert-text="insertCmd"
+              />
+            </div>
+            <p v-else class="muted" data-testid="st-agent-unavailable" style="padding:8px">
+              未取到智能体助手组件 —— 请确认「智能体」插件（ai-agent）已启用，宿主已挂载助手桥
+              <code>window.__FORGE_AGENT_ASSISTANT__</code>。
+            </p>
+          </div>
+          <div v-else-if="railTab === 'ai'" class="chat" data-testid="st-rail-body">
             <div class="chat-context" data-testid="st-chat-context">
               <b>复用宿主已有设施</b> · 走宿主 AI 网关与已配置模型，不另开账号
               <br />

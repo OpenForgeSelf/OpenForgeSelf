@@ -18,6 +18,7 @@
  */
 
 import * as vue from 'vue'
+import type { Component } from 'vue'
 import * as vueRouter from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
 import * as pinia from 'pinia'
@@ -76,6 +77,15 @@ declare global {
      * 且失效表现与「宿主未 provide」完全一致。window 是双方唯一确定共享的全局，作硬兜底。
      */
     __FORGE_OPEN_PAGE__?: (to: RouteLocationRaw, label?: string) => void
+    /**
+     * 智能体助手加载器（`shared/agent-assistant` 的 `loadAgentAssistant`）。
+     *
+     * 契约：实现在 ai-agent 插件，宿主与其它插件页面**只消费**——拿同一个 `AgentAssistant`
+     * 组件按 `layout="panel"` 挂进自己的侧栏槽位，禁止再各自实现聊天/执行界面
+     * （见 `Plugins/AIAgent/docs/chat-page-redesign/03-frontend-component-scheme.md`）。
+     * 插件调用优先级：inject('forgeAgentAssistant') → window.__FORGE_AGENT_ASSISTANT__。
+     */
+    __FORGE_AGENT_ASSISTANT__?: () => Component
   }
 }
 

@@ -1,5 +1,6 @@
 import type {
   AgentApproval,
+  AgentCatalogAgent,
   AgentEventEnvelope,
   AgentSessionStatus,
   AgentStuck,
@@ -14,6 +15,37 @@ import type {
 export const PAGE_TOOL_SCOPE: AgentToolScope = {
   allow: ['list_files', 'write_file'],
   allowTools: ['list_files', 'write_file'],
+}
+
+/**
+ * 默认智能体：嵌入方指定名称优先（如智能终端侧栏要求默认「通用助手」），
+ * 名单里没有该名称时退回清单首项（与 AiAgentView 的恢复口径一致）。
+ */
+export function pickDefaultAgentId(agents: AgentCatalogAgent[], name?: string): string {
+  const wanted = name ? agents.find((a) => a.name === name) : undefined
+  return (wanted ?? agents[0])?.id ?? ''
+}
+
+/** 宿主上下文附注的分隔标记（withContextNote 写入、stripContextNote 读回，两处共用同一字面量）。 */
+const CONTEXT_NOTE_MARK = '\n\n[宿主上下文] '
+
+/**
+ * 嵌入场景把宿主上下文随每条消息带上去（模型侧没有别的通道拿到宿主对象 id）。
+ * 展示气泡仍用用户原文，避免这段说明污染对话记录。
+ */
+export function withContextNote(text: string, note?: string): string {
+  const body = text.trim()
+  const tail = (note ?? '').trim()
+  return tail ? `${body}${CONTEXT_NOTE_MARK}${tail}` : body
+}
+
+/**
+ * withContextNote 的逆操作：会话历史里存的是「正文 + 附注」的整串（TaskInput 只有这一条通道），
+ * 重新打开会话时要把附注摘掉，气泡只展示用户真正写的那句话。
+ */
+export function stripContextNote(text: string): string {
+  const at = text.indexOf(CONTEXT_NOTE_MARK)
+  return at < 0 ? text : text.slice(0, at).trimEnd()
 }
 
 export type ProsePart =

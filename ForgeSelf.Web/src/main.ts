@@ -11,6 +11,7 @@ import { settingsApi } from './services/settingsApi'
 import { useOpenPage } from './composables/useOpenPage'
 import { initAuthToken, consumeTokenFromHash, installTokenHashWatcher } from './services/authInit'
 import { exposeSharedDeps } from './shared/exposeSharedDeps'
+import { loadAgentAssistant } from './shared/agent-assistant'
 
 /* 样式引入顺序（后加载优先级更高）：
    1. Element Plus 官方暗色变量基础
@@ -65,6 +66,12 @@ app.provide('forgeOpenPage', forgeOpenPage)
 
 // 兜底通道声明于 src/shared/exposeSharedDeps.ts 的 declare global；此处仅挂载，保持与 provide 同实例。
 window.__FORGE_OPEN_PAGE__ = forgeOpenPage
+
+// 智能体助手桥：把 ai-agent 导出的 AgentAssistant 交给其它插件页面复用（嵌入契约见
+// src/shared/agent-assistant）。与导航桥同规格——provide 主路 + window 硬兜底；
+// 消费方（如智能终端侧栏）只挂载与传参，不再各自实现聊天/执行界面。
+app.provide('forgeAgentAssistant', loadAgentAssistant)
+window.__FORGE_AGENT_ASSISTANT__ = loadAgentAssistant
 
 useThemeStore(pinia).initialize()
 useAppearanceStore(pinia).initialize()

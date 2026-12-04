@@ -20,6 +20,12 @@ const props = withDefaults(
     initialPanel?: string
     initialSession?: string
     initialPlanId?: string
+    /** 藏掉 composer 的智能体下拉（嵌入方固定用一个角色时使用）。 */
+    hideAgentPicker?: boolean
+    /** 默认智能体名称，如「通用助手」；名单缺失时退回首项。 */
+    defaultAgentName?: string
+    /** 宿主上下文说明：随每条消息发给模型，让助手知道自己在驱动宿主的哪个对象。 */
+    contextNote?: string
   }>(),
   { layout: 'page' }
 )
@@ -35,6 +41,8 @@ const session = useAgentSession({
   context: () => props.context ?? { pluginId: 'ai-agent' },
   toolScope: () => props.toolScope,
   surfaceKey: () => props.surfaceKey ?? props.context?.surfaceKey,
+  defaultAgentName: () => props.defaultAgentName,
+  contextNote: () => props.contextNote,
 })
 
 const rootClass = computed(() => [
@@ -142,6 +150,7 @@ defineExpose({ insertText: (text: string) => emit('insertText', text) })
         />
         <AgentComposer
           :draft="session.draft.value"
+          :show-agent="!props.hideAgentPicker"
           @update:draft="session.draft.value = $event"
           :mode="session.mode.value"
           :agent-id="session.agentId.value"

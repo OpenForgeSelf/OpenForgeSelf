@@ -13,6 +13,8 @@ const props = defineProps<{
   attachOpen: boolean
   running: boolean
   disabled?: boolean
+  /** 嵌入方（如智能终端侧栏）可藏掉智能体下拉，固定用默认角色。 */
+  showAgent?: boolean
 }>()
 const emit = defineEmits<{
   'update:mode': [AgentMode]
@@ -74,7 +76,7 @@ function onKey(e: KeyboardEvent) {
             <el-button text :class="{ 'is-on': mode === 'open' }" @click="emit('update:mode', 'open')">开放任务</el-button>
             <el-button text :class="{ 'is-on': mode === 'planned' }" @click="emit('update:mode', 'planned')">计划任务</el-button>
           </div>
-          <select class="aa-select" :value="agentId" @change="emit('update:agentId', ($event.target as HTMLSelectElement).value)">
+          <select v-if="showAgent !== false" class="aa-select" :value="agentId" @change="emit('update:agentId', ($event.target as HTMLSelectElement).value)">
             <option v-if="!agents.length" value="">智能体</option>
             <option v-for="a in agents" :key="a.id" :value="a.id">{{ a.name }}</option>
           </select>

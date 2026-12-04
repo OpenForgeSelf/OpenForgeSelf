@@ -9,6 +9,10 @@ import { injectRealApiKey } from '../../helpers/real-auth'
  * PC-034（2026-11-14）验收扩展：会话内发一条真实助手消息——
  * 「宿主对话模块不可用」（424，StHostGateway 拿错容器）零容忍；
  * 上游模型不在线时允许出现其他上游错误（气泡存在且不含 424 文案即接线健康）。
+ * 2026-12-04 助手改造：rail 不再自造聊天 UI，改为嵌入 ai-agent 的 AgentAssistant
+ * （宿主 loadAgentAssistant 桥 + /api/agent 统一入口）。因此验收口径同步为：
+ * 桥必须挂上（无 st-agent-unavailable 兜底文案）、智能体下拉按嵌入参数隐藏、
+ * 一轮消息能收束且不含 424 文案。
  */
 const manifest = JSON.parse(
   readFileSync(fileURLToPath(new URL('../../../../Plugins/SmartTerminal/plugin.json', import.meta.url)), 'utf-8'),
@@ -55,23 +59,26 @@ test.describe('smart-terminal smoke', () => {
     // 助手聊天面板在右侧 rail（st-toggle-rail 开关；railTab 默认 'ai'）
     await page.getByTestId('st-toggle-rail').click()
 
-    const chatInput = page.locator('textarea[placeholder*="向助手提问"]')
+    // rail 里的助手复用 ai-agent 的 AgentAssistant（宿主 loadAgentAssistant 桥）。
+    // 桥没接上会退化成 st-agent-unavailable 文案，这里按「必须挂上」判。
+    const rail = page.locator('[data-testid="st-agent-assistant"]')
+    await rail.waitFor({ state: 'visible', timeout: 30000 })
+    await expect(page.locator('[data-testid="st-agent-unavailable"]')).toHaveCount(0)
+    // 嵌入方参数：智能体下拉隐藏，只留模型下拉
+    await expect(rail.locator('select.aa-select')).toHaveCount(1)
+
+    const chatInput = rail.locator('textarea')
     await chatInput.waitFor({ state: 'visible', timeout: 20000 })
     await chatInput.fill('你好，请报一声当前目录')
-    await page.getByTestId('st-chat-send').click()
+    await rail.locator('.aa-send').click()
 
-    // thinking 出现（快失败时可能来不及可见，容忍）→ 消失 = 往返完成
-    await page.locator('[data-testid="st-chat-thinking"]')
-      .waitFor({ state: 'visible', timeout: 15000 })
-      .catch(() => null)
-    await page.locator('[data-testid="st-chat-thinking"]').waitFor({ state: 'detached', timeout: 60000 })
+    // 运行态徽标（停止按钮）出现 → 消失 = 往返收束（快失败时可能来不及可见，容忍）
+    await rail.locator('.aa-send.is-stop').waitFor({ state: 'visible', timeout: 15000 }).catch(() => null)
+    await rail.locator('.aa-send.is-stop').waitFor({ state: 'detached', timeout: 90000 })
 
-    const assistantTexts = await page.locator('[data-testid^="st-chat-assistant-"]').allInnerTexts()
-    expect(assistantTexts.length, '助手气泡应已出现（真实回复或上游错误气泡）').toBeGreaterThan(0)
-    expect(
-      assistantTexts.join('\n'),
-      `助手气泡内容：${assistantTexts.join(' | ')}`,
-    ).not.toContain(HOST_MODULE_UNAVAILABLE)
+    const railText = (await rail.allInnerTexts()).join('\n')
+    expect(railText, '助手气泡应回显用户那句话').toContain('你好，请报一声当前目录')
+    expect(railText, `助手区内容：${railText}`).not.toContain(HOST_MODULE_UNAVAILABLE)
 
     await page.screenshot({ path: path.join(SHOTS, 'smoke-chat.png'), fullPage: true })
 

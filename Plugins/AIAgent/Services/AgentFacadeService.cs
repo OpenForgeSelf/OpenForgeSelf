@@ -482,6 +482,48 @@ public sealed class AgentFacadeService : IAgentFacadeService
         };
     }
 
+    /// <summary>
+    /// 绑定会话的项目目录：验证目录存在 → 写入会话 Context（Cwd/Title）→ 同步全局工作区（供文件工具/编辑）→ 持久化会话。
+    /// 新会话可在此选项目；已绑定后前端锁定（本项目不再提供改绑入口）。
+    /// </summary>
+    public object? SetSessionProject(string sessionId, string root, out string? error)
+    {
+        error = null;
+        if (!_sessions.TryGetValue(sessionId, out var s) || s.Deleted)
+        {
+            error = "会话不存在";
+            return null;
+        }
+        if (string.IsNullOrWhiteSpace(root))
+        {
+            error = "项目根目录不能为空";
+            return null;
+        }
+
+        // 目录存在性验证与全局工作区同步（复用 IProjectWorkspaceService 的校验逻辑）
+        var workspace = WorkspaceOrNull();
+        if (workspace == null)
+        {
+            error = "项目工作区服务不可用";
+            return null;
+        }
+        if (!workspace.TrySetProjectRoot(root, out var wsError))
+        {
+            error = wsError ?? "目录校验失败";
+            return null;
+        }
+
+        // 会话级绑定：写入 Context（优先于全局兜底 root）
+        var ctx = s.Context;
+        ctx.Cwd = workspace.ProjectRoot;
+        if (string.IsNullOrWhiteSpace(ctx.Title))
+            ctx.Title = FolderName(workspace.ProjectRoot!);
+        Touch(s);
+        Persist(s);
+        Append(s, "workspace.updated", s.CurrentRun?.Id, WorkspacePayload(s));
+        return new { success = true, root = workspace.ProjectRoot, name = ctx.Title, panel = "project" };
+    }
+
     public object? WriteMemory(string sessionId, WorkspaceWritebackRequest request)
     {
         if (!_sessions.TryGetValue(sessionId, out var s) || s.Deleted) return null;
@@ -1352,7 +1394,16 @@ public sealed class AgentFacadeService : IAgentFacadeService
                     ctx.Title = FolderName(root);
             }
         }
-        return new { panel = "project", context = ctx, status = items.First(i => i.Id == "project").Status };
+        // 项目清单（下拉选项）：经宿主 IProjectRegistry 接缝取当前已登记项目。
+        var registry = _ctx?.Get<IProjectRegistry>();
+        var projects = registry?.GetAll() ?? new List<ProjectInfo>();
+        return new
+        {
+            panel = "project",
+            context = ctx,
+            status = items.First(i => i.Id == "project").Status,
+            projects = projects.Select(p => new { p.Id, p.Root, p.Name, p.Type, p.Description })
+        };
     }
 
     private static void RememberPlanStep(RunState run, string type, object? payload)

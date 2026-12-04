@@ -442,3 +442,38 @@ export function agentRouteQuery(query: Record<string, unknown>, sessionId: strin
   else delete next.id
   return next
 }
+
+/* ------------------------------------------------------------------ */
+/* 项目面板（右侧「项目」）：下拉选项解析 + 锁定判定（纯函数，可单测）    */
+/* ------------------------------------------------------------------ */
+
+/** 项目面板下拉选项（来自后端 project 面板 detail.projects）。 */
+export interface ProjectPanelOption {
+  root: string
+  name?: string
+  id?: number
+  type?: string
+  description?: string
+}
+
+/** 从后端 project 面板 detail 解析项目清单（含大写/小写字段兼容）。 */
+export function parseProjectOptions(detail: Record<string, unknown> | null): ProjectPanelOption[] {
+  const list = detail?.projects
+  if (!Array.isArray(list)) return []
+  return (list as Array<Record<string, unknown>>)
+    .map((p) => ({
+      root: String(p.root ?? p.Root ?? ''),
+      name: String(p.name ?? p.Name ?? ''),
+      id: typeof p.id === 'number' ? p.id : undefined,
+      type: String(p.type ?? p.Type ?? ''),
+      description: String(p.description ?? p.Description ?? ''),
+    }))
+    .filter((p) => !!p.root)
+}
+
+/** 从后端 project 面板 detail.context 读取当前绑定根（未绑定为空）。 */
+export function projectBoundRoot(detail: Record<string, unknown> | null): string {
+  const ctx = (detail?.context ?? null) as Record<string, unknown> | null
+  if (!ctx) return ''
+  return String(ctx.cwd ?? ctx.Cwd ?? '')
+}

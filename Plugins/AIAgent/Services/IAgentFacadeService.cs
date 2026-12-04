@@ -25,6 +25,8 @@ public interface IAgentFacadeService
     object? CommitDesign(string sessionId, WorkspaceWritebackRequest request);
     object? DispatchTodo(string sessionId, string todoId);
     object? SaveSnippet(string sessionId, WorkspaceWritebackRequest request);
+    /// <summary>绑定会话的项目目录（写入会话 Context + 同步全局工作区），返回项目根；失败返回 null + error。</summary>
+    object? SetSessionProject(string sessionId, string root, out string? error);
     IReadOnlyList<CatalogModelDto> ListModels();
     IReadOnlyList<CatalogAgentDto> ListAgents();
 }

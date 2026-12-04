@@ -103,6 +103,14 @@ export function getWorkspace(id: string, panel?: Exclude<AgentWorkspacePanelId, 
   return agentRequest(`/sessions/${encodeURIComponent(id)}/workspace${q}`)
 }
 
+/** 绑定会话的项目目录（右侧面板下拉选择）。 */
+export function setSessionProject(id: string, root: string): Promise<Record<string, unknown>> {
+  return agentRequest(`/sessions/${encodeURIComponent(id)}/project`, {
+    method: 'POST',
+    json: { root },
+  })
+}
+
 export function writeMemory(id: string, body: { content: string; title?: string }): Promise<void> {
   return agentRequest(`/sessions/${encodeURIComponent(id)}/workspace/memory/writeback`, { method: 'POST', json: body })
 }

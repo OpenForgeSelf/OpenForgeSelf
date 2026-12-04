@@ -125,6 +125,12 @@ public sealed class WorkspaceWritebackRequest
     public string? Title { get; set; }
 }
 
+public sealed class SetSessionProjectRequest
+{
+    /// <summary>项目根目录绝对路径（须已存在目录）。</summary>
+    public string Root { get; set; } = string.Empty;
+}
+
 public sealed class AgentPlanDto
 {
     public string Goal { get; set; } = string.Empty;

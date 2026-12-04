@@ -423,6 +423,21 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     await loadWorkspace(id)
   }
 
+  /** 右侧面板选择项目：写入会话绑定（后端），成功后刷新 project 面板详情。 */
+  async function selectProject(root: string) {
+    if (!activeId.value || !root) return
+    try {
+      const res = await api.setSessionProject(activeId.value, root)
+      if (res && (res as Record<string, unknown>).error) {
+        report((res as Record<string, unknown>).error)
+        return
+      }
+      await loadWorkspace('project')
+    } catch (e) {
+      report(e)
+    }
+  }
+
   async function writeMemory() {
     if (!activeId.value) return
     const content = (memoryDraft.value || memoryItemsContent(workspaceDetail.value)).trim()
@@ -575,6 +590,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     actStuck,
     openPanel,
     loadWorkspace,
+    selectProject,
     writeMemory,
     commitDesign,
     dispatchTodo,

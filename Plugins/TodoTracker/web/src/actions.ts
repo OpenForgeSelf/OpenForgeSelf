@@ -5,8 +5,32 @@
  * 一旦写进 .vue 模板里就很难测；集中成纯函数后 vitest 能直接锁死，
  * 而它们恰恰是"界面看着有数字、其实数字是假的"的高发区。
  */
-import type { ArtifactFile, ArtifactSet, TodoItem, TodoStage } from './types'
+import type { ArtifactFile, ArtifactSet, TodoItem, TodoProject, TodoStage } from './types'
 import { RequiredFieldLabels, StageLabels } from './types'
+
+/** 项目下拉选项：统一三处（顶部新建 / 项目过滤 / 详情关联）的映射口径，可单测。 */
+export interface ProjectOption {
+  value: number
+  label: string
+  root: string
+  count: number
+}
+
+/**
+ * 项目档案 → 下拉选项（复用已有 listProjects 结果）。
+ * 名称缺失时回退短路径；选项标题保留完整 root，避免同名项目分不清。
+ */
+export function toProjectOptions(projects: TodoProject[]): ProjectOption[] {
+  return projects.map(p => {
+    const label = p.name || shortPath(p.root, 28)
+    return { value: p.id, label, root: p.root, count: p.taskCount }
+  })
+}
+
+/** 下拉选项的显示文案（名称 · 短路径（N 任务）），三处一致。 */
+export function projectOptionLabel(o: ProjectOption): string {
+  return `${o.label} · ${shortPath(o.root, 30)}（${o.count} 任务）`
+}
 
 /** 阶段标签配色（Element Plus tag type）。终态与进行中要一眼分得开。 */
 export function stageTagType(stage: TodoStage | string): 'info' | 'primary' | 'success' | 'warning' | 'danger' {

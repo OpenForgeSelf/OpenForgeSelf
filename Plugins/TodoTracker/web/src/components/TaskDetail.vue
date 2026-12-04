@@ -16,11 +16,11 @@ import { listArtifactSets } from '../http'
 import { confirmAction, showToast } from '../notify'
 import {
   agentNameOrFallback, agentStatusMeta, copyText, defaultSelectionFor, missingLabels,
-  priorityLabel, shortPath, stageLabel, stageTagType
+  priorityLabel, projectOptionLabel, shortPath, stageLabel, stageTagType, toProjectOptions
 } from '../actions'
 import type { ArtifactSet, TodoItem } from '../types'
 import type { TagType } from '../actions'
-import { ElButton } from 'element-plus'
+import { ElButton, ElOption, ElSelect } from 'element-plus'
 
 const props = defineProps<{ task: TodoItem }>()
 const s = store.state
@@ -56,11 +56,25 @@ const form = reactive({
 })
 
 const blockReason = ref('')
-const projectPath = ref('')
-const projectEditing = ref(false)
-/** 项目关联模式：'path' = 手动输入路径；'select' = 从宿主项目档案选择（FR-1.2）。 */
-const projectMode = ref<'path' | 'select'>('path')
+/** 详情项目下拉：选中档案 id 即关联（点即保存）；0 = 未关联。 */
 const selectedProjectId = ref(0)
+/**
+ * 项目下拉选项（复用已有 listProjects 结果 store.state.projects）。
+ * 已关联任务即使档案被清，也把自己的根路径补成兜底项，避免下拉回显空白。
+ */
+const projectOptions = computed(() => {
+  const options = toProjectOptions(store.state.projects)
+  const currentId = props.task.projectId
+  if (currentId > 0 && !options.some(o => o.value === currentId)) {
+    options.unshift({
+      value: currentId,
+      label: props.task.projectName || shortPath(props.task.projectRoot, 28),
+      root: props.task.projectRoot,
+      count: 0
+    })
+  }
+  return options
+})
 
 const sets = ref<ArtifactSet[]>([])
 const setsError = ref('')
@@ -102,7 +116,7 @@ function fill(t: TodoItem): void {
   form.assignee = t.assignee
   form.priority = t.priority || 1
   form.permissionMode = t.permissionMode || 'read-only'
-  projectPath.value = t.projectRoot || t.projectPathRaw || ''
+  selectedProjectId.value = t.projectId || 0
 }
 
 function resetSections(): void {
@@ -205,13 +219,11 @@ async function doRecord(): Promise<void> {
   if (s.selectedId === props.task.id) scrollToRecords()
 }
 
-async function selectProject(): Promise<void> {
-  if (!selectedProjectId.value) {
-    showToast('先从列表选一个项目档案', 'warning')
-    return
-  }
-  const ok = await store.linkProjectById(props.task, selectedProjectId.value)
-  if (ok) projectMode.value = 'path'
+/** 项目下拉选中即关联（点即保存）；点同一项不重复请求，失败回退避免显示与落库不一致。 */
+async function onProjectChange(projectId: number): Promise<void> {
+  if (!projectId || projectId === props.task.projectId) return
+  const ok = await store.linkProjectById(props.task, projectId)
+  if (!ok) selectedProjectId.value = props.task.projectId || 0
 }
 
 /** 失焦即存：只提交真正改过的栏位。 */
@@ -251,19 +263,9 @@ async function chooseStage(target: string): Promise<void> {
   blockReason.value = ''
 }
 
-async function saveProject(): Promise<void> {
-  const path = projectPath.value.trim()
-  if (!path) {
-    showToast('要关联项目请先填路径（任意本机写法，由服务端归一）', 'warning')
-    return
-  }
-  const ok = await store.linkProject(props.task, path)
-  if (ok) projectEditing.value = false
-}
-
 async function removeProject(): Promise<void> {
   await store.unlinkProject(props.task)
-  projectEditing.value = false
+  selectedProjectId.value = 0
 }
 
 async function loadSets(): Promise<void> {
@@ -434,7 +436,7 @@ onMounted(() => {
         </div>
       </section>
 
-      <!-- 2 项目关联 -->
+      <!-- 2 项目关联（下拉选项目档案，选中即关联；无手输路径入口） -->
       <section class="td-section" data-test="section-project">
         <el-button text class="td-section-head" :aria-expanded="openSections.project" @click="toggleSection('project')">
           <span class="td-section-title">项目关联</span>
@@ -443,47 +445,34 @@ onMounted(() => {
         </el-button>
         <div v-if="openSections.project" class="td-section-body">
           <div class="td-block-head">
-            <span class="td-label td-strong">项目路径</span>
-            <span v-if="!task.projectId" class="td-mode-switch">
-              <el-button text class="td-link" :class="{ 'is-on': projectMode === 'select' }"
-                :title="store.state.projects.length ? '从宿主项目档案里选一个，自动带出项目地址' : '宿主还没有项目档案，可输入路径创建'"
-                @click="projectMode = projectMode === 'select' ? 'path' : 'select'">
-                {{ projectMode === 'select' ? '改用输入路径' : '选择项目' }}
-              </el-button>
-            </span>
-            <el-button text v-if="!projectEditing && task.projectId"  class="td-link" @click="projectEditing = true">改</el-button>
+            <span class="td-label td-strong">所属项目</span>
           </div>
+          <p v-if="!store.state.projects.length && !task.projectId" class="td-empty-line">
+            宿主还没有项目档案 —— 请先在「项目档案」里登记目录，再到这里选择。
+          </p>
+          <ElSelect
+            v-model="selectedProjectId"
+            class="td-project-select"
+            data-test="project-select"
+            placeholder="选择项目档案…"
+            filterable
+            :disabled="!store.state.projects.length && !task.projectId"
+            :no-data-text="projectOptions.length ? '无匹配项目' : '暂无项目档案'"
+            @change="onProjectChange"
+          >
+            <ElOption
+              v-for="o in projectOptions" :key="o.value" :value="o.value" :label="projectOptionLabel(o)"
+            >
+              <span class="td-project-opt-name">{{ o.label }}</span>
+              <span class="td-project-opt-root">{{ o.root }}</span>
+            </ElOption>
+          </ElSelect>
           <template v-if="task.projectId">
             <p class="td-proj-line"><b>{{ projectLabel }}</b></p>
             <p class="td-mono" :title="task.projectRoot">{{ task.projectRoot }}</p>
-            <p v-if="task.projectPathRaw && task.projectPathRaw !== task.projectRoot" class="td-dim">
-              你的写法：<span class="td-mono">{{ task.projectPathRaw }}</span>
-            </p>
-            <div v-if="projectEditing" class="td-row td-row-top">
-              <input v-model="projectPath" class="td-input td-grow" placeholder="填写项目根目录路径">
-              <el-button type="primary" class="td-btn is-primary" @click="saveProject">保存</el-button>
-              <el-button class="td-btn" @click="removeProject">解除</el-button>
-            </div>
+            <el-button text class="td-link td-unlink" data-test="unlink-project" @click="removeProject">解除关联</el-button>
           </template>
-          <template v-else>
-            <p class="td-empty-line">未关联项目 —— 下发时 agent 不知道在哪个目录干活。</p>
-            <div v-if="projectMode === 'select'" class="td-row td-row-top">
-              <select v-model.number="selectedProjectId" class="td-input td-grow" data-test="project-select">
-                <option :value="0">选择项目档案…</option>
-                <option v-for="p in store.state.projects" :key="p.id" :value="p.id" :title="`${p.root}`">
-                  {{ p.name || shortPath(p.root, 24) }} · {{ shortPath(p.root, 30) }}（{{ p.taskCount }} 任务）
-                </option>
-              </select>
-              <el-button type="primary" class="td-btn is-primary" :disabled="!selectedProjectId" @click="selectProject">关联</el-button>
-            </div>
-            <div v-else class="td-row td-row-top">
-              <input v-model="projectPath" class="td-input td-grow" placeholder="填写项目根目录路径（任意本机写法，由服务端归一）">
-              <el-button type="primary" class="td-btn is-primary" :disabled="!projectPath.trim()" @click="saveProject">关联</el-button>
-            </div>
-            <p v-if="projectMode === 'select' && !store.state.projects.length" class="td-empty-line">
-              宿主还没有项目档案 —— 可切回「输入路径」直接填目录创建。
-            </p>
-          </template>
+          <p v-else class="td-empty-line">关联后，下发时 agent 才知道在哪个目录干活。</p>
         </div>
       </section>
 
@@ -768,8 +757,17 @@ onMounted(() => {
 .td-btn.is-danger { color: var(--el-color-danger); border-color: var(--el-color-danger-light-5); }
 .td-link { border: 0; background: transparent; color: var(--el-color-primary); cursor: pointer; font-size: 12px; padding: 0; }
 .td-link:disabled { color: var(--el-text-color-placeholder); cursor: not-allowed; }
-.td-mode-switch .td-link.is-on { color: var(--el-color-primary); font-weight: 600; }
-.td-mode-switch { margin-left: auto; }
+.td-unlink { display: inline-block; margin-top: 6px; }
+/* 项目下拉：占满整行，选项两行（名 + 根路径） */
+.td-project-select { width: 100%; margin: 2px 0 8px; }
+.td-project-opt-name {
+  display: block; font-size: 12px; color: var(--el-text-color-primary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.td-project-opt-root {
+  display: block; font-size: 10px; color: var(--el-text-color-placeholder);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 
 .td-dirty { margin: 2px 0 0; font-size: 12px; color: var(--el-color-warning); }
 .td-missing { font-size: 12px; color: var(--el-color-danger); margin: 0; }

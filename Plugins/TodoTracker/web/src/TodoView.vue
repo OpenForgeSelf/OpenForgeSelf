@@ -10,10 +10,11 @@ import { changeStage, fetchPluginVersion } from './http'
 import { confirmAction, showToast } from './notify'
 import {
   agentFallbackByStage, agentNameOrFallback, agentStatusMeta, missingLabels, priorityLabel,
-  relativeTime, shortPath, sortTasks, stageLabel, stageTagType
+  projectOptionLabel, relativeTime, shortPath, sortTasks, stageLabel, stageTagType, toProjectOptions
 } from './actions'
 import type { TagType } from './actions'
 import type { TodoItem, TodoStage } from './types'
+import { ElOption, ElSelect } from 'element-plus'
 
 const STAGES: TodoStage[] = ['Draft', 'Ready', 'Dispatched', 'Running', 'Blocked', 'Review', 'Done', 'Cancelled']
 const STAGE_LABELS: Record<string, string> = Object.fromEntries(STAGES.map(s => [s, stageLabel(s)]))
@@ -29,8 +30,7 @@ const filtered = computed(() => !!(s.stageFilter || s.statusFilter || s.projectF
 const pageCount = computed(() => Math.max(1, Math.ceil(s.total / s.pageSize)))
 const focusItems = computed(() => s.attentionItems)
 
-const projectOptions = computed(() =>
-  store.state.projects.map(p => ({ id: p.id, label: p.name || shortPath(p.root, 28), count: p.taskCount, root: p.root })))
+const projectOptions = computed(() => toProjectOptions(store.state.projects))
 
 /** 列表行委派徽标（FR-3.1）：有批量实时数据用 agent 状态，缺失按阶段兜底；未委派返回 null。 */
 const delegationBadges = computed(() => {
@@ -178,10 +178,14 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
         <span class="tt-version" :title="`插件版本 ${version}`">{{ version }}</span>
       </div>
       <div class="tt-create">
-        <select v-model.number="newProjectId" class="tt-input tt-select tt-create-proj" aria-label="新建任务所属项目">
-          <option :value="0">不选项目</option>
-          <option v-for="p in projectOptions" :key="p.id" :value="p.id" :title="`${p.root}`">{{ p.label }} · {{ shortPath(p.root, 30) }}（{{ p.count }} 任务）</option>
-        </select>
+        <ElSelect v-model="newProjectId" class="tt-create-proj" aria-label="新建任务所属项目"
+          placeholder="不选项目" filterable :no-data-text="projectOptions.length ? '无匹配项目' : '暂无项目档案'">
+          <ElOption :value="0" label="不选项目" />
+          <ElOption v-for="p in projectOptions" :key="p.value" :value="p.value" :label="projectOptionLabel(p)">
+            <span class="tt-proj-opt-name">{{ p.label }}</span>
+            <span class="tt-proj-opt-root">{{ p.root }}</span>
+          </ElOption>
+        </ElSelect>
         <input v-model="newTitle" class="tt-input tt-create-input" maxlength="200"
           placeholder="新任务标题（回车创建）" @keyup.enter="create">
         <el-button type="primary" class="tt-btn is-primary" :disabled="!newTitle.trim()" @click="create">新建</el-button>
@@ -200,10 +204,14 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
 
     <section class="tt-filters" aria-label="过滤">
       <div class="tt-filter-right">
-        <select v-model.number="s.projectFilter" class="tt-input tt-select" aria-label="项目过滤">
-          <option :value="0">全部项目</option>
-          <option v-for="p in projectOptions" :key="p.id" :value="p.id" :title="`${p.root}`">{{ p.label }} · {{ shortPath(p.root, 30) }}（{{ p.count }} 任务）</option>
-        </select>
+        <ElSelect v-model="s.projectFilter" class="tt-filter-proj" aria-label="项目过滤"
+          placeholder="全部项目" filterable :no-data-text="projectOptions.length ? '无匹配项目' : '暂无项目档案'">
+          <ElOption :value="0" label="全部项目" />
+          <ElOption v-for="p in projectOptions" :key="p.value" :value="p.value" :label="projectOptionLabel(p)">
+            <span class="tt-proj-opt-name">{{ p.label }}</span>
+            <span class="tt-proj-opt-root">{{ p.root }}</span>
+          </ElOption>
+        </ElSelect>
         <select v-model="s.statusFilter" class="tt-input tt-select" aria-label="完成状态过滤">
           <option value="">不限完成态</option>
           <option value="Pending">未完成</option>
@@ -411,7 +419,17 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
 .tt-item-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; font-size: 12px; color: var(--el-text-color-secondary); }
 .tt-proj { color: var(--el-color-primary); }
 .tt-proj.is-missing { color: var(--el-color-warning); }
-.tt-create-proj { max-width: 200px; }
+.tt-create-proj { width: 220px; max-width: 40vw; }
+.tt-filter-proj { width: 200px; max-width: 40vw; }
+/* 项目下拉选项两行：名称 + 根路径（与详情抽屉、AIAgent 项目面板同款） */
+.tt-proj-opt-name {
+  display: block; font-size: 12px; line-height: 1.4; color: var(--el-text-color-primary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tt-proj-opt-root {
+  display: block; font-size: 10px; line-height: 1.4; color: var(--el-text-color-placeholder);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .tt-deleg { font-size: 11px; padding: 1px 7px; border-radius: 3px; }
 .tt-key { font-size: 11px; }
 /* 待办编号徽标（PILOT-085）：agent 工具引用的数字 id，与委派 run 串(#run:…)样式区分 */

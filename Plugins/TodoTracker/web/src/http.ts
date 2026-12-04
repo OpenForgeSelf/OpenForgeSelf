@@ -16,7 +16,6 @@ import type {
   ExecutionDraft,
   ImportResult,
   PagedResult,
-  ResolveProjectResult,
   TaskExecution,
   TodoItem,
   TodoProject,
@@ -172,11 +171,7 @@ export const changeStage = (id: number, stage: string, reason?: string, blockRea
 // ── 项目 ──────────────────────────────────────────────────────────────
 
 export const listProjects = () => apiGet<TodoProject[]>(`${BASE}/projects`)
-export const resolveProject = (path: string) =>
-  apiPost<ResolveProjectResult>(`${BASE}/projects/resolve`, { path })
-export const linkProject = (id: number, path: string) =>
-  apiPost<TodoItem>(`${BASE}/${id}/project`, { path })
-/** 按宿主项目档案 id 关联（FR-1.2：选中即带出项目名与完整地址，由服务端解析 known.Root）。 */
+/** 按宿主项目档案 id 关联（选中即带出项目名与完整地址，由服务端解析 known.Root）。 */
 export const linkProjectById = (id: number, projectId: number) =>
   apiPost<TodoItem>(`${BASE}/${id}/project`, { projectId })
 export const unlinkProject = (id: number) => apiDelete(`${BASE}/${id}/project`)

@@ -403,30 +403,6 @@ function applyUpdated(task: TodoItem): void {
 
 // ── 项目关联 ──────────────────────────────────────────────────────────
 
-/** 关联项目：任何写法都由服务端归一后落库，提示里回显"你的写法被理解成什么"。 */
-export async function linkProject(task: TodoItem, path: string): Promise<boolean> {
-  state.operating = true
-  try {
-    const saved = await api.linkProject(task.id, path)
-    if (saved) {
-      applyUpdated(saved)
-      showToast(
-        saved.projectPathRaw && saved.projectPathRaw !== saved.projectRoot
-          ? `已关联项目：${saved.projectRoot}（由「${saved.projectPathRaw}」归一）`
-          : `已关联项目：${saved.projectRoot}`,
-        'success', 6000)
-      await loadProjects()
-      return true
-    }
-    return false
-  } catch (e) {
-    showFailure('关联项目', e)
-    return false
-  } finally {
-    state.operating = false
-  }
-}
-
 export async function unlinkProject(task: TodoItem): Promise<void> {
   const ok = await confirmAction({
     title: '解除项目关联',

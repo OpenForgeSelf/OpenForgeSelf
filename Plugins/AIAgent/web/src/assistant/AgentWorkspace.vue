@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ElButton } from 'element-plus'
-import { statusLabel } from './session.logic'
+import { ElButton, ElOption, ElSelect } from 'element-plus'
+import { statusLabel, parseProjectOptions, projectBoundRoot } from './session.logic'
 import type { AgentSessionStatus, AgentWorkspaceItemStatus, AgentWorkspacePanelId } from './types'
 
 const props = defineProps<{
@@ -30,6 +30,7 @@ const emit = defineEmits<{
   pauseWorkflow: []
   cancelWorkflow: []
   chat: []
+  selectProject: [root: string]
 }>()
 const reviseNote = defineModel<string>('reviseNote', { default: '' })
 const memoryDraft = defineModel<string>('memoryDraft', { default: '' })
@@ -40,6 +41,35 @@ function asList(key: string): Array<Record<string, unknown>> {
 }
 function text(v: unknown): string {
   return typeof v === 'string' ? v : ''
+}
+
+/* ---- 项目面板（下拉选择项目，已选锁定） ---- */
+
+/** 项目清单（来自后端 project 面板 detail.projects）。 */
+const projectOptions = computed(() => parseProjectOptions(props.detail))
+
+/** 当前已绑定项目的根（来自 detail.context.cwd，未绑定为空）。 */
+const projectBoundRootValue = computed(() => projectBoundRoot(props.detail))
+
+/** 下拉当前值：已绑定时为绑定根，否则为空（可选）。 */
+const projectSelected = ref<string>('')
+
+/** 是否已绑定项目（锁定下拉不可再改）。 */
+const projectLocked = computed(() => !!projectBoundRootValue.value)
+
+// 面板数据变化（重新加载/绑定成功）时同步下拉当前值
+watch(
+  () => [props.panel, projectBoundRootValue.value],
+  () => {
+    projectSelected.value = projectBoundRootValue.value || ''
+  },
+  { immediate: true },
+)
+
+/** 用户从下拉选中项目：上抛给父层（写入会话 + 刷新）。 */
+function onSelectProject(root: string) {
+  if (!root || projectLocked.value) return
+  emit('selectProject', root)
 }
 
 async function copySnippet(value: string) {
@@ -291,8 +321,30 @@ function workflowStatusText(): string {
         </template>
         <template v-else-if="panel === 'project'">
           <div class="aa-art-sec">
-            <p v-if="!text(detail?.name) && !text(detail?.cwd)">未绑定。不会假装已有项目。</p>
-            <template v-else>
+            <!-- 项目信息：改为下拉，展示项目清单；新会话可选，已选锁定不可再改 -->
+            <p v-if="!text(detail?.name) && !text(detail?.cwd)" class="aa-muted-line">选择一个项目作为本会话的工作目录。</p>
+            <ElSelect
+              v-model="projectSelected"
+              class="aa-project-select"
+              placeholder="选择项目"
+              :disabled="projectLocked"
+              :no-data-text="projectOptions.length ? '无可选项目' : '暂无项目，请先在项目中登记目录'"
+              filterable
+              size="small"
+              @change="onSelectProject"
+            >
+              <ElOption
+                v-for="p in projectOptions"
+                :key="p.root"
+                :label="p.name || p.root"
+                :value="p.root"
+              >
+                <span class="aa-project-opt-name">{{ p.name || p.root }}</span>
+                <span class="aa-project-opt-root">{{ p.root }}</span>
+              </ElOption>
+            </ElSelect>
+            <p v-if="projectLocked" class="aa-muted-line">已选择项目，本会话不可再改。</p>
+            <template v-if="text(detail?.name) || text(detail?.cwd)">
               <p>{{ text(detail?.name) || '已绑定项目' }}</p>
               <p v-if="text(detail?.cwd)">{{ text(detail?.cwd) }}</p>
               <p v-if="text(detail?.summary)">{{ text(detail?.summary) }}</p>

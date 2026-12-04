@@ -178,6 +178,7 @@ defineExpose({ insertText: (text: string) => emit('insertText', text) })
       @update:memory-draft="session.memoryDraft.value = $event"
       @chat="session.panelLayer.value = 'chat'"
       @open="session.openPanel($event)"
+      @select-project="session.selectProject"
       @confirm="session.confirm()"
       @start-revise="session.revising.value = true"
       @revise="session.revise()"

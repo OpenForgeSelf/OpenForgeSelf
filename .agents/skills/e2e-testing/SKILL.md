@@ -1,4 +1,4 @@
-﻿---
+---
 name: e2e-testing
 description: OpenForgeSelf 端到端测试统一技能（应用层 + 插件层归口同一套 e2e）。单 Playwright 配置 + globalSetup 自动构建宿主、起 publish 宿主（真实后端 7102）、起前端 dev server（7002）、解密真实 API 密钥注入浏览器；所有用例零 mock 走真实前后端。含每个插件一个 e2e + 截图读图常规化视觉检查（图标/间距/颜色/留白/对齐/遮挡/溢出）。当用户要求「跑 e2e」「给插件写 e2e」「验证页面」「截图视觉检查」「统一/整合 e2e 测试」时使用。
 version: 1.0.0

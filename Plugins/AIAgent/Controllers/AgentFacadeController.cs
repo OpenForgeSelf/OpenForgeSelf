@@ -163,6 +163,18 @@ public sealed class AgentFacadeController : ControllerBase
     public IActionResult Workspace(string id, [FromQuery] string? panel) =>
         Wrap(_facade.GetWorkspace(id, panel));
 
+    /// <summary>绑定会话的项目目录（右侧面板下拉选择；新会话可选，已选后不再改）。</summary>
+    [HttpPost("sessions/{id}/project")]
+    public IActionResult SetSessionProject(string id, [FromBody] SetSessionProjectRequest request)
+    {
+        if (request == null || string.IsNullOrWhiteSpace(request.Root))
+            return BadRequest(new { error = "root 必填" });
+        var result = _facade.SetSessionProject(id, request.Root, out var error);
+        if (error != null)
+            return BadRequest(new { error });
+        return Ok(result);
+    }
+
     [HttpPost("sessions/{id}/workspace/memory/writeback")]
     public IActionResult WriteMemory(string id, [FromBody] WorkspaceWritebackRequest request) =>
         Wrap(_facade.WriteMemory(id, request));

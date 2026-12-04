@@ -124,6 +124,18 @@
 - **五态**：未选项目 → 空态 + 选目录按钮。
 - **视觉基准**：与中栏同高滚动；分组标题 `flex-shrink: 0`。
 
+### 4.8 项目面板（AgentWorkspace · 当前实际页面右侧「项目」）
+
+- **功能**：会话级项目绑定——下拉选择项目（项目清单来自后端 project 面板 `projects`），已选后锁定不可再改；切回会话继续该项目目录。
+- **交互**：
+  - 新会话未绑定 → 下拉可选（`el-select`，选项=项目名+根路径，filterable）；
+  - 选择项目 → `POST /api/agent/sessions/{id}/project {root}`（写入会话 Context.Cwd + 同步全局工作区）→ 刷新面板显示 name/cwd；
+  - 已绑定 → 下拉 `disabled` + 常驻提示「已选择项目，本会话不可再改」；
+  - 切换会话 → 恢复该会话绑定项目（后端从会话 Context 读，执行时 `ApplyWorkspace(cwd)` 供文件工具）。
+- **五态**：未绑定 → 空态 + 下拉可选；已绑定 → 展示 name/cwd + 锁定；清单空 → 「暂无项目，请先在项目中登记目录」。
+- **视觉基准**：下拉占满行，选项两行（名 + 根路径，根路径灰字小号）；提示行 `--el-text-color-placeholder`。
+- **实现**：`AgentWorkspace.vue` project 面板 + `session.logic.ts` `parseProjectOptions`/`projectBoundRoot`（纯函数，`project.panel.test.ts` 单测）；后端 `AgentFacadeService.SetSessionProject`。
+
 ---
 
 ## 五、五态总则（插件级）

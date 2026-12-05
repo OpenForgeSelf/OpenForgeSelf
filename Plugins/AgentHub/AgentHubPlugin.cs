@@ -100,8 +100,16 @@ public class AgentHubPlugin : IPlugin
         // 兼容旧解析：默认 Cli（测试/遗留注入点）
         services.AddSingleton<IAgentTransport>(sp => sp.GetRequiredService<CliTransport>());
 
-        // 运行时会话状态跨请求（工具 + SSE 都要看），必须单例
-        services.AddSingleton<DelegationRuntime>();
+        // 运行时会话状态跨请求（工具 + SSE 都要看），必须单例。
+        // IProjectRegistry 是宿主 seed 的软依赖：agent 委派的工作目录回流共享项目清单（与 sems 同源）；
+        // 经 sp 解析（ctx 在 Apply 期尚未 seed，届时取不到），缺失时传 null（委派不依赖清单）。
+        services.AddSingleton(sp => new DelegationRuntime(
+            sp.GetRequiredService<IAgentRegistry>(),
+            sp.GetRequiredService<ProfileLoader>(),
+            sp.GetRequiredService<PermissionBroker>(),
+            sp.GetRequiredService<IAgentTransportRegistry>(),
+            sp.GetRequiredService<AgentSessionManager>(),
+            projects: sp.GetService<IProjectRegistry>()));
 
         XTrace.Log.Debug("Agent 中枢插件已注册服务：ProfileLoader / AgentRegistry / PermissionBroker / AgentProbeService / TransportRegistry(Cli+Oar) / OarWorkerClient / AgentSessionManager / AgentRuntimeEventStore / DelegationRuntime / AgentHubSettingsStore");
     }

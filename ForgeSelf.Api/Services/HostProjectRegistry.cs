@@ -68,12 +68,19 @@ public class HostProjectRegistry : IProjectRegistry
         }
 
         var now = DateTime.Now;
-        var existing = Project.FindByRoot(fullPath);
+        // 归一后匹配（去尾分隔符 + 大小写不敏感）：历史登记可能是别的写法（带尾分隔符），
+        // 精确字符串匹配会把同一目录登记成两条档案（实测 MindHub 双档）。
+        var existing = Project.FindAll()
+            .FirstOrDefault(p => string.Equals(p.Root?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), StringComparison.OrdinalIgnoreCase));
         if (existing != null)
         {
             // 只刷新活跃时间；Name 仅在历史空值时补齐，绝不覆写用户已改的名字
             if (string.IsNullOrWhiteSpace(existing.Name))
                 existing.Name = Path.GetFileName(fullPath.TrimEnd(Path.DirectorySeparatorChar));
+            // Root 与本次归一形态不一致时校正（如旧值带尾分隔符），保持库内唯一形态
+            if (!string.Equals(existing.Root, fullPath, StringComparison.Ordinal))
+                existing.Root = fullPath;
             existing.LastActiveAt = now;
             existing.Save();
             return true;

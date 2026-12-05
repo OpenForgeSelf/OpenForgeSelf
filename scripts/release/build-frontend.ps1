@@ -113,6 +113,30 @@ function Invoke-PnpmBuild([string]$Dir, [string]$Label, [string]$Key = '', [stri
     finally { Pop-Location }
 }
 
+function Invoke-PluginWebBuild([string]$Dir, [string]$Label, [string]$Key, [string]$Artifact) {
+    # 版本一致且产物在 → 跳过复用（2026-11-27 输入3）
+    $pkgVersion = Get-PkgVersion -Dir $Dir
+    if ($Key -and $Artifact -and (Test-BuildUpToDate -Key $Key -Version $pkgVersion -Artifact $Artifact)) {
+        Write-Host ("[skip] {0}: package.json version {1} unchanged, reusing artifact {2}" -f $Label, $pkgVersion, $Artifact)
+        return
+    }
+    Write-Host "--- $Label : $Dir"
+    # 2026-12-05：插件 web 依赖已统一进宿主（12-03 bdb844ff 移除插件 build 脚本与独立 devDeps），
+    # 构建 = scripts/build-plugin-web.ps1 出树通道（宿主 vite，cwd=ForgeSelf.Web）。
+    # 宿主依赖缺失（如 SmartTerminal 的 @xterm/xterm）会让出树构建解析失败，先补一次 install。
+    $pluginName = Split-Path (Split-Path $Dir -Parent) -Leaf
+    & $pnpm install --dir (Join-Path $RepoRoot 'ForgeSelf.Web') --silent
+    Assert-ExitCode "pnpm install (host deps for $Label)"
+    & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path (Split-Path $PSScriptRoot -Parent) 'build-plugin-web.ps1') -Plugin $pluginName *> $null
+    if ($LASTEXITCODE -ne 0) {
+        # pwsh 不回显 stdout（历史坑），失败时重跑一次让输出直接打到当前控制台便于排障
+        & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path (Split-Path $PSScriptRoot -Parent) 'build-plugin-web.ps1') -Plugin $pluginName
+        throw "$Label (build-plugin-web $pluginName) failed with exit code $LASTEXITCODE"
+    }
+    # 构建成功才回写版本记录
+    Update-BuildManifestEntry -Key $Key -Version $pkgVersion
+}
+
 # 宿主版本一致性校验（2026-11-27 输入3 约定：web package.json version 紧跟 csproj VersionPrefix 三段，
 # 需要重打宿主前端时手动同步修改 api 与 web 两处版本；不一致仅警告不阻断，提示人工同步）
 $apiVersion = Get-CsprojReleaseVersion -RepoRoot $RepoRoot
@@ -139,7 +163,7 @@ if (-not $HostOnly) {
         }
         foreach ($d in $webDirs) {
             $name = Split-Path (Split-Path $d -Parent) -Leaf
-            Invoke-PnpmBuild $d "plugin-web/$name" -Key $name -Artifact (Join-Path $d 'dist/index.js')
+            Invoke-PluginWebBuild $d "plugin-web/$name" -Key $name -Artifact (Join-Path $d 'dist/index.js')
         }
     }
 }

@@ -15,6 +15,7 @@
     "build": "pnpm -C ForgeSelf.Web build",
     "preview": "pnpm -C ForgeSelf.Web preview",
     "package:plugin": "node scripts/package-plugin.cjs",
+    "release": "node scripts/release-local.cjs",
     "lint": "pnpm -C ForgeSelf.Web lint",
     "lint:fix": "pnpm -C ForgeSelf.Web lint:fix",
     "type-check": "pnpm -C ForgeSelf.Web type-check",

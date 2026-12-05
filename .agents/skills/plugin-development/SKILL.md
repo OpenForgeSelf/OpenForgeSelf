@@ -179,6 +179,20 @@ description: 新建 / 维护 OpenForgeSelf 插件的端到端指南（后端 + �
    - **第三方 NuGet 必须进插件输出目录。** 插件是类库，`PackageReference` 默认不复制到 `bin`。宿主 `StageAllPlugins` 只拷插件 bin。bin 里没有那份 DLL 时，宿主 `MapControllers` 抛 `ReflectionTypeLoadException` / `FileNotFoundException`，开发栈报「后端未就绪」。修法：该插件 csproj 加 `<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>`，再编宿主，核对 `ForgeSelf.Api/bin/Debug/net10.0/Plugins/<X>/` 里 deps.json 点名的非宿主 DLL 都在。`PluginLoadContext` 的同目录回退只是兜底，不能代替复制。已发生：2026-10-09 McpCenter 缺 `ModelContextProtocol*.dll`，宿主启动即崩；2026-11-02 BrowserUse 缺 `Microsoft.Playwright.dll`，`:7301` 起不来。自动守卫：`ForgeSelf.Api.Tests/Architecture/PluginLoadDependencyGuardTests.cs`（PC-020）。
    - **插件控制器和服务禁止构造注入宿主契约。** 插件子容器只有插件自己的服务加 `IContext`。构造函数写 `IApprovalService` / `IToolRegistry` 等，激活即 500：`Unable to resolve service for type ...`。写法：构造只收 `IContext`，用时 `_ctx.Get<T>()`，不把实例存成字段。已发生：2026-11-02 `ApprovalsController`、`ProjectController` 注入 `IApprovalService`，`CostController` 注入 `ITurnTelemetryQuery`。同条已写在 `architecture-design` 铁律 4 与 `docs/04-standards/agent-workflow/b-engineering-daily.md`。自动守卫同一测试类的「插件控制器不得构造注入宿主契约」。
 
+12d. **【改插件先 bump 版本铁律·2026-12-05 用户立】每次改动插件（任何实质变更：后端 C#、前端 `web/src`、plugin.json 契约字段），动手改码**之前**先同步 bump 两处版本号。**
+   - **两处都要 bump，缺一不可**：
+     ① `Plugins/<X>/plugin.json` 的 `Version`（三段号；bug 修 +0.0.1，新功能 +0.1，破坏性 +1）；
+     ② `Plugins/<X>/web/package.json` 的 `version`（与 ① 对齐或至少同步递增）。
+   - **为什么 `web/package.json` 必须一起动**：发布链 `build-frontend.ps1` 的构建缓存判据**只看它**——
+     `artifacts/frontend-build-versions.json` 记录的版本 == 该插件 `web/package.json` 的 `version` 且 dist 存在 ⇒ `[skip]`，
+     **复用旧 dist 直接打包**。只 bump `plugin.json` 不 bump `package.json` ⇒ zip 里 plugin.json 是新版本号、
+     前端却是旧 dist（「版本徽标显示新号、页面跑旧界面」的半升级态，2026-12-05 实证：
+     TodoTracker/AIAgent/SmartTerminal 三插件改码后均漏 bump，dist 分别停在 12-02/12-04，靠 dist 特征串探针才暴露）。
+   - **改完就发时也别忘了**：dev 快速回路（shadow-copy 热重载）不依赖版本号，但**交付打包必依赖**——
+     版本是「这批改动进没进包」的唯一机器判据（发布后核包：从 zip 解出 dist/plugin.json 比对版本号）。
+   - **反例警告**：不要事后补 bump——合并/提交后才 bump 的话，缓存判据在「下次构建」才生效，
+     若中间已跑过一次打包，旧 dist 已经进了包。bump 永远在改码**前**做。
+
 13. **【版本展示铁律】每个插件根视图必须在标题旁展示自身当前版本号。**
    - 根视图 header 标题旁加版本徽标（如 `v2.0.0`），数据从宿主 `GET /api/plugin` 解包
      `.data` 后按 `id` 过滤本插件取得（注意响应是 `{data:[...], code, message, success}`
@@ -462,7 +476,7 @@ cd Plugins/<PascalCase>/web && pnpm i && pnpm run build
 ## 四、维护闭环（改完插件必走 · 2026-10-11 用户输入3 拍板重排）
 
 ```
-读技能 → 改代码（实体改动走 Model.xml→xcode）→ ① 门禁（单测+集成测试）→ ② 本插件 1 个冒烟 e2e → ③ 起源码本地前后端按验收标准验收（dev 态预走查，必做）→ ③.5 提交前审计（review-bugbot 派发 CodeReview 子代理审暂存变更，Critical/High 当场修后复跑门禁，CONSIDER 修复或记 TODO；精确暂存与审计同范围，工作树混批时用 natural language/staged 目标避免审到别的批）→ ④ 按情况操作宿主（本地目录发布 + 页面点「检查更新→下载→重启并更新」）→ ⑤ 真实走查（运行实例只读复验，见 plugin-publish-verify「运行实例只读复验」）→ 更新插件文档 → 记日志
+读技能 → ⓪ bump 版本（plugin.json + web/package.json，铁律 12d）→ 改代码（实体改动走 Model.xml→xcode）→ ① 门禁（单测+集成测试）→ ② 本插件 1 个冒烟 e2e → ③ 起源码本地前后端按验收标准验收（dev 态预走查，必做）→ ③.5 提交前审计（review-bugbot 派发 CodeReview 子代理审暂存变更，Critical/High 当场修后复跑门禁，CONSIDER 修复或记 TODO；精确暂存与审计同范围，工作树混批时用 natural language/staged 目标避免审到别的批）→ ④ 按情况操作宿主（本地目录发布 + 页面点「检查更新→下载→重启并更新」）→ ⑤ 真实走查（运行实例只读复验，见 plugin-publish-verify「运行实例只读复验」）→ 更新插件文档 → 记日志
 ```
 
 > ③.5 立项背景（2026-10-16 用户指出漏执行）：网络代理批提交时只跑了测试门禁未做代码审计，补审后抓到
@@ -545,6 +559,9 @@ cd Plugins/<PascalCase>/web && pnpm i && pnpm run build
 0. **改实体时（先做这一步，再改代码）**：按铁律 9 走
    `改 Data/Model.xml → cd Data && xcode Model.xml → 确认无字段漂移`；
    业务方法写进 `.Biz.cs`，**不要碰 `.cs`**。
+0.5. **bump 版本（改码前必做，铁律 12d）**：`plugin.json` `Version` 与 `web/package.json` `version`
+   两处同步递增（bug 修 +0.0.1，新功能 +0.1）。漏 bump `web/package.json` ⇒ 发布链构建缓存 `[skip]`，
+   旧 dist 直接进 zip（2026-12-05 三插件实证）。
 1. **门禁（单测 + 集成测试）**
    - 前端：`cd ForgeSelf.Web && pnpm run check && pnpm run test`
    - 插件前端：`cd Plugins/<X>/web && pnpm run build`（沙箱内改用 §3.2 的出树构建兜底）
@@ -581,6 +598,7 @@ cd Plugins/<PascalCase>/web && pnpm i && pnpm run build
    - 功能文档 `docs/02-features/<NNN>-<功能>.md`：新能力/新端点/契约变化（如 status = int 枚举）补齐；
    - 契约变化同步到 `specs/<当前 spec>/contracts/`；
    - 插件**功能行为/契约**有实质变化时，升级插件版本并在文档标注（如 `plugin.json` Version + 文档版本号）。
+     ⚠ 版本升级应在**改码前**完成（铁律 12d / 步骤 0.5）；此处只核对没漏，别把 bump 留到收尾——留到收尾必撞缓存 `[skip]`。
 7. **记日志**：按 `AGENTS.md` §7.5 写当天工作日记 + 更新 `TODO.md`。
 
 ---

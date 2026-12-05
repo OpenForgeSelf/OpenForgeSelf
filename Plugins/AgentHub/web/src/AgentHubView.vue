@@ -75,6 +75,8 @@ import {
   type TaskDto,
   type TaskEventDto,
   fetchPluginVersion,
+  listSharedProjects,
+  type SharedProjectDto,
 } from './http'
 import AgentHubAgentCard from './AgentHubAgentCard.vue'
 import AgentHubAgentForm from './AgentHubAgentForm.vue'
@@ -244,6 +246,13 @@ const delegate = reactive({
   /** P3：续接 SessionKey（可选） */
   sessionKey: '',
 })
+
+/** 宿主共享项目清单（sems / AIAgent / agent-hub 同源）：委派工作目录联想候选。 */
+const sharedProjects = ref<SharedProjectDto[]>([])
+
+async function loadSharedProjects() {
+  sharedProjects.value = await listSharedProjects()
+}
 
 /** Runtime / Session 面（P3 + remaining-close）。 */
 const runtimes = ref<RuntimeDescriptorDto[]>([])
@@ -1073,7 +1082,7 @@ onMounted(async () => {
   const taskId = taskIdFromSearch(window.location.search)
   // 深链只依赖任务列表；本机 Agent 探测（listRuntimes）较慢，放后台并行，
   // 否则 ?id= 打开任务会被探测拖住十余秒。
-  void Promise.allSettled([loadAgents(), loadRuntimeSurface()])
+  void Promise.allSettled([loadAgents(), loadRuntimeSurface(), loadSharedProjects()])
   void fetchPluginVersion('agent-hub')
     .then((version) => { pluginVersion.value = version })
     .catch(() => { pluginVersion.value = '' })
@@ -1176,8 +1185,15 @@ onBeforeUnmount(() => {
           name="agent-hub-cwd"
           class="ok-input"
           v-model="delegate.cwd"
+          list="agent-hub-project-roots"
           :placeholder="(selectedRuntime && agentOf(selectedRuntime)?.defaultCwd) || '留空使用该 agent 的默认目录'"
         />
+        <datalist id="agent-hub-project-roots">
+          <option v-for="p in sharedProjects" :key="p.id ?? p.root" :value="p.root">{{ p.name || p.root }}</option>
+        </datalist>
+        <div v-if="sharedProjects.length" class="ok-form__note">
+          可从已登记项目（sems / 智能体同清单）中选择，也可手填其他目录。
+        </div>
 
         <label class="ok-form__label" for="agent-hub-permission">权限模式</label>
         <select id="agent-hub-permission" name="agent-hub-permission" class="ok-input" v-model="delegate.permissionMode">

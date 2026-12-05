@@ -188,4 +188,33 @@ public class AgentFacadeProjectBindingTests
             // 只建不删
         }
     }
+
+    [Fact]
+    public void SetSessionProject_RegistersUntrackedProject_IntoSharedRegistry()
+    {
+        // 一个目录即一个项目：绑定会话时未登记的目录应回流宿主共享清单（来源 ai-agent），
+        // 否则 sems 面板与其它插件看不到这个项目（清单不同源）。
+        var facade = BuildFacade(out _, out var registry);
+        var session = facade.CreateSession(new CreateAgentSessionRequest
+        {
+            Title = "proj-register-backflow",
+            Embed = new AgentEmbedOptions { PluginId = "AIAgent" }
+        });
+        var dir = MakeTempDir();
+        try
+        {
+            registry.GetAll().Should().NotContain(p => p.Root.Equals(dir, StringComparison.OrdinalIgnoreCase),
+                "前置：该目录尚未登记");
+
+            facade.SetSessionProject(session.Id, dir, out _);
+
+            var registered = registry.GetAll().FirstOrDefault(p => p.Root.Equals(dir, StringComparison.OrdinalIgnoreCase));
+            registered.Should().NotBeNull("绑定未登记目录应回流登记到共享清单");
+            registered!.Source.Should().Be("ai-agent", "登记来源应标记为 ai-agent");
+        }
+        finally
+        {
+            // 只建不删
+        }
+    }
 }

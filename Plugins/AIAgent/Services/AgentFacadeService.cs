@@ -518,6 +518,16 @@ public sealed class AgentFacadeService : IAgentFacadeService
         ctx.Cwd = workspace.ProjectRoot;
         if (string.IsNullOrWhiteSpace(ctx.Title))
             ctx.Title = FolderName(workspace.ProjectRoot!);
+        // 一个目录即一个项目：回流登记到宿主共享清单（来源 ai-agent），sems 面板同步可见。
+        // 已存在时宿主只刷新活跃时间；登记失败不阻断绑定（清单是辅助视图，绑定本身已成功）。
+        try
+        {
+            _ctx?.Get<IProjectRegistry>()?.Register(workspace.ProjectRoot!, "ai-agent", out _);
+        }
+        catch (Exception ex)
+        {
+            NewLife.Log.XTrace.Log.Warn("[AgentFacade] 项目登记失败（不影响绑定）{0}: {1}", workspace.ProjectRoot, ex.Message);
+        }
         Touch(s);
         Persist(s);
         Append(s, "workspace.updated", s.CurrentRun?.Id, WorkspacePayload(s));

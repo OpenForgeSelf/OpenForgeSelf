@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FluentAssertions;
 using Moq;
+using ForgeSelf.Abstractions;
 using ForgeSelf.Api.Plugins.AgentHub.Entities;
 using ForgeSelf.Api.Plugins.AgentHub.Models;
 using ForgeSelf.Api.Plugins.AgentHub.Profiles;
@@ -10,6 +11,8 @@ using XCode.DataAccessLayer;
 using Xunit;
 // 二义性消解：插件自有的 TaskStatus（任务状态常量）与 System.Threading.Tasks.TaskStatus 同名
 using TaskStatus = ForgeSelf.Api.Plugins.AgentHub.Services.TaskStatus;
+// Abstractions 里另有同名 IAgentRegistry（Agent 运行时注册表契约），显式别名消解
+using IAgentRegistry = ForgeSelf.Api.Plugins.AgentHub.Services.IAgentRegistry;
 
 namespace ForgeSelf.Api.Tests.Plugins.AgentHub;
 
@@ -62,6 +65,40 @@ public class AgentHubDelegationRuntimeTests : IClassFixture<XCodeTestFixture>
         var transports = new AgentTransportRegistry();
         transports.Register(new FakeTransport());
         return new DelegationRuntime(registry, loader, broker, transports);
+    }
+
+    /// <summary>带宿主项目登记表的 runtime（工作目录回流登记用）。</summary>
+    private static DelegationRuntime MakeRuntimeWithProjects(out AgentRegistry registry, out FakeProjectRegistry projects)
+    {
+        var loader = new ProfileLoader();
+        loader.LoadAll(null);
+        registry = new AgentRegistry(loader);
+        var broker = new PermissionBroker(registry);
+        var transports = new AgentTransportRegistry();
+        transports.Register(new FakeTransport());
+        projects = new FakeProjectRegistry();
+        return new DelegationRuntime(registry, loader, broker, transports, sessions: null, projects: projects);
+    }
+
+    /// <summary>宿主 IProjectRegistry 假实现：只记 Register 调用（断言用）。</summary>
+    private sealed class FakeProjectRegistry : IProjectRegistry
+    {
+        public List<(string Root, string? Source)> Registered { get; } = [];
+        public bool Register(string root, out string? error) => Register(root, null, out error);
+        public bool Register(string root, string? source, out string? error)
+        {
+            error = null;
+            Registered.Add((root, source));
+            return true;
+        }
+        public List<ProjectInfo> GetAll() => [];
+        public ProjectInfo? Get(int id) => null;
+        public bool Update(int id, ProjectUpdate update) => true;
+        public bool Remove(int id, out string? error) { error = null; return true; }
+        public int AddCommand(int projectId, RunCommandInfo command) => 1;
+        public bool UpdateCommand(int commandId, RunCommandUpdate update) => true;
+        public bool DeleteCommand(int commandId) => true;
+        public List<RunCommandInfo> GetCommands(int projectId) => [];
     }
 
     private static String Uniq(String p) => $"{p}-{Guid.NewGuid():N}"[..16];
@@ -166,6 +203,44 @@ public class AgentHubDelegationRuntimeTests : IClassFixture<XCodeTestFixture>
         {
             // 数据安全铁律：测试自建目录只创建、不自动删除
         }
+    }
+
+    [Fact]
+    public async Task 入队时_工作目录回流登记宿主项目清单()
+    {
+        // 一个目录即一个项目：agent 实际工作过的目录必须回流宿主共享清单（来源 agent-hub），
+        // 否则 sems 面板与其它插件看不到这个项目（清单不同源）。
+        var runtime = MakeRuntimeWithProjects(out var registry, out var projects);
+        var agentId = MakeAgent(registry, "opencode");
+        var dir = Path.Combine(Path.GetTempPath(), $"agenthub-backflow-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+
+        var task = await runtime.CreateAsync(new DelegationRequest
+        {
+            AgentId = agentId,
+            Prompt = "做点事",
+            Cwd = dir
+        });
+
+        task.Status.Should().Be(TaskStatus.Queued);
+        projects.Registered.Should().Contain(r => r.Root == dir && r.Source == "agent-hub",
+            "入队成功后工作目录应回流登记到宿主项目清单");
+    }
+
+    [Fact]
+    public async Task 无工作目录_不触发项目回流()
+    {
+        var runtime = MakeRuntimeWithProjects(out var registry, out var projects);
+        var agentId = MakeAgent(registry, "opencode");
+
+        var task = await runtime.CreateAsync(new DelegationRequest
+        {
+            AgentId = agentId,
+            Prompt = "不指定目录"
+        });
+
+        task.Status.Should().Be(TaskStatus.Queued);
+        projects.Registered.Should().BeEmpty("cwd 为空（用进程默认目录）时不应登记");
     }
 
     [Theory]

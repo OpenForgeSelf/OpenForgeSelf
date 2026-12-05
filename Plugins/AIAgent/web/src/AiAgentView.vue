@@ -967,6 +967,22 @@ function rememberProject(dir: string) {
     /* 隐私模式/超配额：面板退回「无已登记项目」，不阻断 */
   }
 }
+
+/**
+ * 项目面板候选并入宿主已登记项目（GET /api/projects，与 sems 面板同一真相）。
+ * 本机 localStorage 只是个人历史便利项；sems/AIAgent 登记的项目目录必须出现在
+ * 项目面板里，否则「下拉返回空/看不到 sems 项目」。失败静默（面板退回本地候选）。
+ */
+async function loadKnownRegistryProjects() {
+  try {
+    const data = await apiGet<{ projects?: Array<{ root?: string; name?: string }> }>('/api/projects')
+    const roots = (data?.projects ?? []).map((p) => String(p.root ?? '')).filter(Boolean)
+    const merged = [...roots, ...knownProjects.value.filter((p) => !roots.includes(p))]
+    knownProjects.value = merged.slice(0, 20)
+  } catch {
+    /* 宿主清单不可用（未装 sems/鉴权缺失）时保留本地候选 */
+  }
+}
 function onClearDirectory() {
   projectDir.value = ''
   localStorage.removeItem(LS_KEY_PROJECT)
@@ -1361,6 +1377,7 @@ onMounted(async () => {
     knownProjects.value = []
   }
   if (projectDir.value) rememberProject(projectDir.value)
+  void loadKnownRegistryProjects()
   void loadTodos()
   // 深链先写入 sessionId，随后的审批请求才打在这条会话上。
   applyDeepLinkQuery()

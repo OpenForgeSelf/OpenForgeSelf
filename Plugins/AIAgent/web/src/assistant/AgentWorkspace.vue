@@ -328,7 +328,7 @@ function workflowStatusText(): string {
               class="aa-project-select"
               placeholder="选择项目"
               :disabled="projectLocked"
-              :no-data-text="projectOptions.length ? '无可选项目' : '暂无项目，请先在项目中登记目录'"
+              :no-data-text="detail?.projectsLoadFailed ? '项目清单加载失败，请重试' : '暂无项目，请先在项目中登记目录'"
               filterable
               size="small"
               @change="onSelectProject"

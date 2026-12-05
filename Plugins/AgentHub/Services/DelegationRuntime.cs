@@ -181,6 +181,7 @@ public class DelegationRuntime
     private readonly PermissionBroker _permissions;
     private readonly IAgentTransportRegistry _transports;
     private readonly AgentSessionManager? _sessions;
+    private readonly IProjectRegistry? _projects;
 
     /// <summary>正在执行的任务（taskId → 会话句柄）</summary>
     private readonly ConcurrentDictionary<Int32, AgentSession> _running = new();
@@ -200,7 +201,7 @@ public class DelegationRuntime
         ProfileLoader profiles,
         PermissionBroker permissions,
         IAgentTransportRegistry transports)
-        : this(registry, profiles, permissions, transports, null)
+        : this(registry, profiles, permissions, transports, null, null)
     {
     }
 
@@ -209,13 +210,15 @@ public class DelegationRuntime
         ProfileLoader profiles,
         PermissionBroker permissions,
         IAgentTransportRegistry transports,
-        AgentSessionManager? sessions)
+        AgentSessionManager? sessions,
+        IProjectRegistry? projects = null)
     {
         _registry = registry;
         _profiles = profiles;
         _permissions = permissions;
         _transports = transports;
         _sessions = sessions;
+        _projects = projects;
     }
 
     /// <summary>
@@ -322,6 +325,10 @@ public class DelegationRuntime
 
         entity.Insert();
         _taskModels[entity.Id] = model;
+
+        // 一个目录即一个项目：agent 实际工作过的目录回流登记到宿主共享清单（来源 agent-hub），
+        // sems 面板同步可见。cwd 已过白名单校验，登记失败只告警不阻断委派（清单是辅助视图）。
+        RegisterProjectBackflow(cwd);
 
         // 落队列事件（第一个 Seq）
         AppendEvent(entity, AgentEventTypes.Meta, JsonSerializer.Serialize(new
@@ -1008,4 +1015,21 @@ public class DelegationRuntime
         Message = message,
         CreateTime = DateTime.Now
     };
+
+    /// <summary>
+    /// 工作目录回流宿主项目登记表（<see cref="IProjectRegistry"/>，来源 agent-hub）。
+    /// 接缝可选（宿主未 seed 时跳过）；登记失败只告警——项目清单是辅助视图，不得阻断委派本身。
+    /// </summary>
+    private void RegisterProjectBackflow(String? cwd)
+    {
+        if (cwd.IsNullOrEmpty()) return;
+        try
+        {
+            _projects?.Register(cwd, "agent-hub", out _);
+        }
+        catch (Exception ex)
+        {
+            XTrace.Log.Warn("[AgentHub] 工作目录登记失败（不影响委派）{0}: {1}", cwd, ex.Message);
+        }
+    }
 }

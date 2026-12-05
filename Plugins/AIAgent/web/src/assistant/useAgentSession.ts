@@ -385,6 +385,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         const bits = [ctx.objectType ?? ctx.ObjectType, ctx.objectId ?? ctx.ObjectId].map((x) => textOf(x)).filter(Boolean)
         out.summary = bits.join(' ')
       }
+      if (!Array.isArray(out.projects)) out.projects = []
+      out.projectsLoadFailed = false
     }
     if (panel === 'skills') {
       if (!out.enabled && Array.isArray(data.attachments)) out.enabled = data.attachments
@@ -416,7 +418,11 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         if (panel === 'memory' && !memoryDraft.value) memoryDraft.value = memoryItemsContent(workspaceDetail.value)
       }
     } catch (e) {
-      if (panel) report(e)
+      if (panel) {
+        // 面板数据加载失败要可见：project 面板空下拉 = 「清单没拿到」而非「确实没有项目」
+        if (panel === 'project') workspaceDetail.value = { panel, projects: [], projectsLoadFailed: true }
+        report(e)
+      }
     }
   }
 

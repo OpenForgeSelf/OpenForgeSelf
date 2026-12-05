@@ -684,3 +684,32 @@ export async function fetchPluginVersion(pluginId: string): Promise<string> {
   const mine = (list ?? []).find((p) => p?.id === pluginId)
   return mine?.version ?? ''
 }
+
+// ────────────────────────────── 宿主共享项目清单 ──────────────────────────────
+
+/** 宿主共享项目（sems / AIAgent / agent-hub 同一清单，IProjectRegistry → Project 表）。 */
+export interface SharedProjectDto {
+  id?: number
+  root?: string
+  name?: string
+  type?: string
+}
+
+/**
+ * 拉宿主共享项目清单（GET /api/projects）。
+ *
+ * 注意响应不是标准 ApiResponse 信封（Sems ProjectsController 直接返回
+ * { success, total, projects }），request 的信封剥壳对它不生效，这里自行取 projects。
+ * 失败（未装 sems / 鉴权缺失）返回空数组，不阻断委派表单。
+ */
+export async function listSharedProjects(): Promise<SharedProjectDto[]> {
+  try {
+    const raw = await request<{ success?: boolean; total?: number; projects?: SharedProjectDto[] } | SharedProjectDto[]>(
+      '/api/projects',
+    )
+    if (Array.isArray(raw)) return raw
+    return raw?.projects ?? []
+  } catch {
+    return []
+  }
+}

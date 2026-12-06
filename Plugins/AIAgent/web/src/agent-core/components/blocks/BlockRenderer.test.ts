@@ -284,13 +284,13 @@ describe('BlockRenderer 富内容块（FR-301~317）', () => {
       id: 'ap2',
       risk: 'low',
       status: 'approved',
-      resolvedBy: '笑笑',
+      resolvedBy: '任务协调人',
       resolvedAt: 1760000000000,
     })
     expect(w.find('.aiw-appr__btns').exists()).toBe(false)
     // bar 里只放终态文案；裁决人与时间在详情行（.aiw-appr__resolved）
     expect(w.find('.aiw-appr__done').text()).toContain('已批准')
-    expect(w.find('.aiw-appr__resolved').text()).toContain('笑笑')
+    expect(w.find('.aiw-appr__resolved').text()).toContain('任务协调人')
   })
 
   /* ---------- FR-410~411 步骤分组：汇总 + 递归 ---------- */

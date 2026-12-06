@@ -16,7 +16,7 @@ public sealed class OarWorkerClient : IAsyncDisposable, IDisposable
     private readonly OarWorkerClientOptions _options;
     private readonly object _writeLock = new();
     private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonElement>> _pending = new(StringComparer.Ordinal);
-    private readonly CancellationTokenSource _lifetime = new();
+    private CancellationTokenSource _lifetime = new();
 
     private Process? _process;
     private StreamWriter? _stdin;
@@ -61,7 +61,6 @@ public sealed class OarWorkerClient : IAsyncDisposable, IDisposable
                 await DisposeAsync().ConfigureAwait(false);
                 return false;
             }
-
             IsAvailable = true;
             _unavailableReason = null;
             return true;
@@ -70,7 +69,8 @@ public sealed class OarWorkerClient : IAsyncDisposable, IDisposable
         {
             MarkUnavailable(ex.Message);
             XTrace.Log.Warn("OarWorkerClient 启动失败: {0}", ex.Message);
-            try { await DisposeCoreAsync(disposing: true).ConfigureAwait(false); } catch { /* ignore */ }
+            // 只清进程资源、不置 _disposed：在线安装 Worker 后同一单例须能重试启动
+            await ReleaseProcessResourcesAsync().ConfigureAwait(false);
             return false;
         }
     }
@@ -306,9 +306,13 @@ public sealed class OarWorkerClient : IAsyncDisposable, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
-        IsAvailable = false;
+        await ReleaseProcessResourcesAsync().ConfigureAwait(false);
+    }
 
-        if (!disposing) return;
+    /// <summary>停掉当前 Worker 进程并清空挂起请求；保留实例可再次 <see cref="EnsureStartedAsync"/>。</summary>
+    private async Task ReleaseProcessResourcesAsync()
+    {
+        IsAvailable = false;
 
         try { _lifetime.Cancel(); } catch { /* ignore */ }
 
@@ -379,6 +383,10 @@ public sealed class OarWorkerClient : IAsyncDisposable, IDisposable
     private Task StartProcessAsync(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+
+        // 重试启动：上一次失败/退出后 CTS 已被释放，这里重建（释放路径见 ReleaseProcessResourcesAsync）
+        try { _lifetime.Dispose(); } catch { /* ignore */ }
+        _lifetime = new CancellationTokenSource();
 
         var psi = new ProcessStartInfo
         {

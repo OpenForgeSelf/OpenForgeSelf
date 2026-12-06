@@ -115,10 +115,11 @@ public class AgentHubPlugin : IPlugin
     }
 
     /// <summary>
-    /// 解析 RuntimeWorker 启动选项：优先环境变量，其次相对插件目录的 dist/index.js。
+    /// 解析 RuntimeWorker 启动选项：优先环境变量，其次插件数据目录与相对插件目录的 dist/index.js
+    /// （dist 由打包时构建、随包发布，见 RuntimeWorker/package.json build 脚本与 package-plugin.ps1）。
     /// 找不到入口时仍注册 OarTransport——调用时 Available=false，CLI 不受影响。
     /// </summary>
-    private static OarWorkerClientOptions ResolveOarWorkerOptions(IServiceProvider _)
+    private static OarWorkerClientOptions ResolveOarWorkerOptions(IServiceProvider sp)
     {
         var opts = new OarWorkerClientOptions();
         var node = Environment.GetEnvironmentVariable("FORGESELF_OAR_NODE");
@@ -127,34 +128,48 @@ public class AgentHubPlugin : IPlugin
         var entry = Environment.GetEnvironmentVariable("FORGESELF_OAR_WORKER_ENTRY");
         if (entry.IsNullOrEmpty())
         {
-            // 开发/源码布局：Plugins/AgentHub/RuntimeWorker/dist/index.js（相对当前程序基目录向上探测）
-            var candidates = new[]
+            // 1) 插件数据目录（历史上在线安装落点；老数据兼容）
+            var dataDir = TryGetPluginDataDir(sp);
+            if (dataDir != null)
             {
-                Path.Combine(AppContext.BaseDirectory, "RuntimeWorker", "dist", "index.js"),
-                Path.Combine(AppContext.BaseDirectory, "Plugins", "AgentHub", "RuntimeWorker", "dist", "index.js"),
-            };
-            // 再向上找仓库根
-            var dir = new DirectoryInfo(AppContext.BaseDirectory);
-            while (dir != null)
-            {
-                var p = Path.Combine(dir.FullName, "Plugins", "AgentHub", "RuntimeWorker", "dist", "index.js");
-                if (File.Exists(p))
-                {
-                    entry = p;
-                    break;
-                }
-
-                dir = dir.Parent;
+                var p = Path.Combine(dataDir, "RuntimeWorker", "dist", "index.js");
+                if (File.Exists(p)) entry = p;
             }
 
+            // 2) 随包产物：相对当前程序基目录向上探测 Plugins/AgentHub/RuntimeWorker/dist/index.js
             if (entry.IsNullOrEmpty())
-                entry = candidates.FirstOrDefault(File.Exists);
+            {
+                var dir = new DirectoryInfo(AppContext.BaseDirectory);
+                while (dir != null)
+                {
+                    var p = Path.Combine(dir.FullName, "Plugins", "AgentHub", "RuntimeWorker", "dist", "index.js");
+                    if (File.Exists(p))
+                    {
+                        entry = p;
+                        break;
+                    }
+
+                    dir = dir.Parent;
+                }
+            }
         }
 
         opts.WorkerEntryPath = entry ?? String.Empty;
         if (!opts.WorkerEntryPath.IsNullOrEmpty())
             opts.WorkingDirectory = Path.GetDirectoryName(opts.WorkerEntryPath);
         return opts;
+    }
+
+    /// <summary>取插件数据目录：从 settings store 的 config.json 路径反推（注册时同源构造，避免重复推导规则）。</summary>
+    private static String? TryGetPluginDataDir(IServiceProvider sp)
+    {
+        try
+        {
+            var configPath = sp.GetService<AgentHubSettingsStore>()?.ConfigPath;
+            var dir = configPath.IsNullOrEmpty() ? null : Path.GetDirectoryName(configPath);
+            return dir.IsNullOrEmpty() ? null : dir;
+        }
+        catch { return null; }
     }
 
     /// <summary>注册 AI 工具扩展（供 AIAgent 调用）</summary>

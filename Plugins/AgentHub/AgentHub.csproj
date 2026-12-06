@@ -6,6 +6,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>AgentHub</AssemblyName>
     <RootNamespace>ForgeSelf.Api.Plugins.AgentHub</RootNamespace>
+    <!-- web/node_modules（pnpm 符号链接目录名带 @ 后缀）会炸掉默认 **/*.resx glob（MSB3552），
+         且前端/Worker 资源都不该进编译扫描；worktree 无 node_modules 时同样成立。 -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);web\**;RuntimeWorker\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
@@ -42,5 +45,33 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
+
+  <!-- RuntimeWorker 源码随包分发（随打包一起构建后发布）：ts 源 + manifest 进输出目录，
+       node_modules 由打包脚本在源码目录装好、拷贝产物时带上。 -->
+  <ItemGroup>
+    <Content Include="RuntimeWorker\package.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="RuntimeWorker\tsconfig.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="RuntimeWorker\src\**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="RuntimeWorker\dist\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- RuntimeWorker 随包构建（2026-12-05 用户立）：src 或 tsconfig 比任一 dist 产物新就重建，
+       tsc 失败即构建失败（不出包、不留「源码在、产物没跟进包」的脱节）。
+       Inputs 用 Item 展开（Target Inputs 属性里写 ** 通配符会被当字面路径）；
+       仅少数 CLI 发布机没有 pnpm：已有 dist 时不构建也不报错（UpdateWhenSkipped=true）。 -->
+  <ItemGroup>
+    <RuntimeWorkerTs Include="RuntimeWorker\src\**\*.ts" />
+  </ItemGroup>
+  <Target Name="BuildRuntimeWorker"
+          BeforeTargets="PrepareForBuild"
+          Inputs="@(RuntimeWorkerTs);RuntimeWorker\package.json;RuntimeWorker\tsconfig.json"
+          Outputs="RuntimeWorker\dist\index.js">
+    <Message Importance="high" Text="[AgentHub] RuntimeWorker TS 源码有变更（或产物缺失），执行 pnpm run build" />
+    <Exec Command="pnpm run build" WorkingDirectory="$(MSBuildThisFileDirectory)RuntimeWorker" IgnoreExitCode="true">
+      <Output TaskParameter="ExitCode" PropertyName="RuntimeWorkerBuildExit" />
+    </Exec>
+    <Error Condition="'$(RuntimeWorkerBuildExit)' != '0'"
+           Text="RuntimeWorker 构建失败（pnpm run build exit=$(RuntimeWorkerBuildExit)）。打包链要求 dist 与源码同步，禁止带旧产物出包。" />
+  </Target>
 
 </Project>

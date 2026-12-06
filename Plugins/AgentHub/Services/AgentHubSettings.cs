@@ -25,6 +25,9 @@ public class AgentHubSettingsStore
     private readonly Object _lock = new();
     private AgentHubSettings _current;
 
+    /// <summary>config.json 绝对路径（供数据目录推导等消费）。</summary>
+    public String ConfigPath => _path;
+
     /// <param name="path">config.json 绝对路径（由插件 Apply 从数据目录构造）</param>
     public AgentHubSettingsStore(String path)
     {

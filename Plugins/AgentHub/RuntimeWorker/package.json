@@ -9,8 +9,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
-    "dev": "node --import tsx src/index.ts",
-    "smoke": "node --import tsx src/smoke.ts",
+    "smoke": "node dist/smoke.js",
     "test": "node --import tsx --test src/stdio.test.ts"
   },
   "dependencies": {
@@ -20,5 +19,8 @@
     "@types/node": "^24.0.0",
     "tsx": "^4.20.0",
     "typescript": "^5.8.0"
+  },
+  "pnpm": {
+    "ignoredBuiltDependencies": ["@google/genai", "protobufjs"]
   }
 }

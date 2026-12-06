@@ -1479,9 +1479,11 @@ onBeforeUnmount(() => {
         <div v-if="loadingRuntimes && !productRuntimes.length" class="ok-empty">
           正在读取本机 Agent…
         </div>
-        <div v-else-if="!productRuntimes.length" class="ok-empty">
-          没有读到 Agent 列表。确认插件已启动后点「一键探测」。
-        </div>
+        <template v-else-if="!productRuntimes.length">
+          <div class="ok-empty">
+            没有读到 Agent 列表。OAR 运行时底座随插件打包分发；确认插件已启动后点「一键探测」。
+          </div>
+        </template>
 
         <ul v-else class="ok-runtime-grid">
           <li

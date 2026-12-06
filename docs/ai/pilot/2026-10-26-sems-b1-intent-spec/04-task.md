@@ -1,6 +1,6 @@
 ﻿---
 task_id: 2026-10-26-sems-b1-intent-spec
-feature: none（Sems 无 docs/02-features 档案；需求依据为 Plugins/Sems/docs/requirements.md）
+feature: none                  # Sems 无 docs/02-features 档案；需求依据为 Plugins/Sems/docs/requirements.md
 risk: { level: L2, triggers: ["可能新增插件实体库（数据库结构变更，须闸门1授权）", "新增写操作端点与工具（管理面鉴权）"], raised_by_agent: true }
 gate1: user
 gate2: user

@@ -12,7 +12,7 @@
 
 ## ⬜ 待办
 
-- [ ] **生产网关令牌为空**（`C:\Users\12504\.forgeself\Plugins\mcp-center\config.json` 的 `token` 为 `""`）：
+- [ ] **生产网关令牌为空**（用户主目录 `.forgeself/Plugins/mcp-center/config.json` 的 `token` 为 `""`）：
       对外端口 18890 无令牌保护。**建议用户在 MCP 中心界面设置令牌**（P1，安全项）。
       考虑：首次启动若 token 为空，日志/界面醒目提示未设令牌。
 - [ ] 外部工具不进宿主注册表：Agent 不能直接消费外部 MCP 工具（须经 `universal_tool` 转发）。

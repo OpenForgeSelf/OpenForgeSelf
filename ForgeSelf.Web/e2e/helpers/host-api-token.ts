@@ -21,7 +21,8 @@ export function resolveHostApiToken(): string {
   const configPath =
     process.env.FORGE_SETTING_CONFIG ??
     process.env.E2E_FORGESETTING_CONFIG ??
-    'C:/Users/12504/.forgeself/Config/ForgeSetting.config' // 51888 本机开发实例数据根
+    // 51888 本机开发实例数据根（用户主目录下 .forgeself/Config/ForgeSetting.config）
+    `${process.env.USERPROFILE ?? process.env.HOME}/.forgeself/Config/ForgeSetting.config`
 
   const cfg = readFileSync(configPath, 'utf8')
   const match = cfg.match(/<ApiToken>([^<]+)<\/ApiToken>/)

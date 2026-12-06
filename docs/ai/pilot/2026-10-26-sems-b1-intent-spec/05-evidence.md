@@ -57,7 +57,7 @@ Result: FAIL（来源等级：Verified）。总数 80，通过 79，失败 1。
 
 Result: PASS（来源等级：Verified）
 
-    .temp/results-sems2/12504_DGCWIAX10_2026-10-26_14_00_22_net10.0.trx 第 494 行：
+    .temp/results-sems2/<机器名>_<用户名>_2026-10-26_14_00_22_net10.0.trx 第 494 行：
     total=80 executed=80 passed=80 failed=0；搜索 outcome="Failed" 无匹配
     SpecServiceTests 共 11 条结果，全部 Passed
 

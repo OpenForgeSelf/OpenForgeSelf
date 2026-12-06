@@ -47,8 +47,17 @@ function Get-PluginPackageDeliveryDir([string] $rootPath) {
 }
 
 function Test-PluginPackageRelExcluded([string] $relative) {
+    # AgentHub 的 RuntimeWorker 源码与生产依赖（2026-12-05 用户立：随包构建分发，不在线安装）
+    # 随包分发，不按通用 src 规则剥除；node_modules 仅 RuntimeWorker 下的放行
+    if ($relative -like 'RuntimeWorker/src/*' -or $relative -like 'RuntimeWorker\src\*') { return $false }
+    if ($relative -like 'RuntimeWorker/dist/*' -or $relative -like 'RuntimeWorker\dist\*') { return $false }
+    if ($relative -eq 'RuntimeWorker/package.json' -or $relative -eq 'RuntimeWorker\package.json') { return $false }
+    if ($relative -eq 'RuntimeWorker/tsconfig.json' -or $relative -eq 'RuntimeWorker\tsconfig.json') { return $false }
+    if ($relative -like 'RuntimeWorker/node_modules/*' -or $relative -like 'RuntimeWorker\node_modules\*') { return $false }
     foreach ($part in ($relative -split '[\\/]')) {
         if ($part -in @('src', '.git', 'tests', '.forge', '.github')) { return $true }
+        # RuntimeWorker 之外的 node_modules 一律剥除（通用防泄规则）
+        if ($part -eq 'node_modules') { return $true }
     }
     if ($relative -like '*.forgeself-plugin') { return $true }
     return $false
@@ -142,6 +151,26 @@ $staging = Join-Path ([System.IO.Path]::GetTempPath()) ("plugin-package-stage-" 
 New-Item -ItemType Directory -Force -Path $publishTemp | Out-Null
 New-Item -ItemType Directory -Force -Path $staging | Out-Null
 
+# 1.0) AgentHub RuntimeWorker 随包构建 + 生产依赖（2026-12-05 用户立：不在线安装，随打包一起）。
+#      pnpm install 失败必须中止——绝不出「源码在、依赖没带上」的半成品包。
+#      strict-dep-builds=false：pnpm 12 对已声明 --ignore-scripts 的安装仍会因
+#      「Ignored build scripts」误报 ERR_PNPM_IGNORED_BUILDS（2026-12-06 实测），显式关掉。
+$runtimeWorkerDir = Join-Path (Split-Path -Parent $csproj) 'RuntimeWorker'
+if (Test-Path (Join-Path $runtimeWorkerDir 'package.json')) {
+    Write-Host "[package-plugin] RuntimeWorker: pnpm install --prod (hoisted, ignore-scripts)"
+    & pnpm --dir $runtimeWorkerDir install --prod --frozen-lockfile --config.node-linker=hoisted --ignore-scripts --config.strict-dep-builds=false
+    if ($LASTEXITCODE -ne 0) { throw "RuntimeWorker pnpm install failed (exit=$LASTEXITCODE) - fail closed, no package produced" }
+    # dist 由 csproj BuildRuntimeWorker target 在 publish 期间按需构建；此处硬校验兜底
+    if (-not (Test-Path (Join-Path $runtimeWorkerDir 'dist\index.js'))) {
+        throw "RuntimeWorker/dist/index.js missing after publish - source/build desync, fail closed"
+    }
+    $oarEntry = Join-Path $runtimeWorkerDir 'node_modules\@botiverse\oar\package.json'
+    if (-not (Test-Path $oarEntry)) {
+        throw "RuntimeWorker/node_modules missing @botiverse/oar - install incomplete, fail closed"
+    }
+    Write-Host "[package-plugin] RuntimeWorker: dist + prod node_modules verified"
+}
+
 Write-Host "[package-plugin] dotnet publish $Plugin ($Configuration) -> $publishTemp"
 & dotnet publish $csproj -c $Configuration -o $publishTemp --nologo -v minimal
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed (exit=$LASTEXITCODE)" }
@@ -171,6 +200,18 @@ else {
     Write-Host "[package-plugin] No web/dist dir: plugin ships backend only (skip)."
 }
 
+# 2.1) RuntimeWorker 生产 node_modules：publish 不带 node_modules（csproj 未列），从源码目录补拷。
+#      hoisted 扁平树（无符号链接）可直接复制；zip 解压后即用，安装侧零 npm 步骤。
+#      用 robocopy 而非 Copy-Item：万级硬链接小文件的递归拷贝 Copy-Item 偶发
+#      「Could not find file」中断（2026-12-05 实测，22/32 文件即断）；robocopy 自带重试。
+if (Test-Path (Join-Path $runtimeWorkerDir 'node_modules')) {
+    $nmDest = Join-Path $staging (Join-Path 'RuntimeWorker' 'node_modules')
+    & robocopy (Join-Path $runtimeWorkerDir 'node_modules') $nmDest '/E' '/NFL' '/NDL' '/NJH' '/NP' '/R:3' '/W:1' | Out-Null
+    # robocopy 退出码 0-7 均为成功（1=有文件拷贝）；>=8 才是失败
+    if ($LASTEXITCODE -ge 8) { throw "RuntimeWorker node_modules robocopy failed (exit=$LASTEXITCODE)" }
+    Write-Host "[package-plugin] RuntimeWorker node_modules staged (robocopy exit=$LASTEXITCODE)"
+}
+
 Get-ChildItem -LiteralPath $publishTemp -File | Where-Object { -not (Test-HostSharedPackageFile $_.Name) -and -not (Test-PluginPackageRelExcluded $_.Name) } | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $staging -Force
 }
@@ -196,12 +237,32 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $opened = [System.IO.Compression.ZipFile]::OpenRead($pkgPath)
 try {
     $names = @($opened.Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
+    # RuntimeWorker/node_modules 内是第三方依赖自带的 .github/tests/src 等目录，属依赖本体，不按仓库 hygiene 判
+    $nmPrefix = 'RuntimeWorker/node_modules/'
     $bad = @($names | Where-Object {
-        $_ -match '(^|/)(src|\.git|tests|\.forge|\.github)(/|$)' -or
-        $_ -like '*.forgeself-plugin' -or
-        (Test-HostSharedPackageFile ([System.IO.Path]::GetFileName($_)))
+        $_ -notlike "$nmPrefix*" -and (
+            $_ -match '(^|/)(\.git|tests|\.forge|\.github)(/|$)' -or
+            $_ -like '*.forgeself-plugin' -or
+            (Test-HostSharedPackageFile ([System.IO.Path]::GetFileName($_)))
+        )
+    })
+    # RuntimeWorker/src 与 dist（随包构建分发的源码+产物）允许；其余顶层/嵌套 src 目录仍禁止入包
+    $bad += @($names | Where-Object {
+        $_ -match '(^|/)src(/|$)' -and
+        $_ -notmatch '(^|/)RuntimeWorker/src(/|$)' -and
+        $_ -notlike "$nmPrefix*"
     })
     if ($bad.Count -gt 0) { throw "Package hygiene failed: $($bad -join ', ')" }
+    # AgentHub 随包构建硬校验：RuntimeWorker 必须带 dist/index.js 与 oar 依赖，缺任一 = 源码/产物脱节
+    if ($names | Where-Object { $_ -eq 'RuntimeWorker/src/index.ts' }) {
+        if (-not ($names | Where-Object { $_ -eq 'RuntimeWorker/dist/index.js' })) {
+            throw "Package contains RuntimeWorker source but NOT dist/index.js - build desync, fail closed"
+        }
+        if (-not ($names | Where-Object { $_ -like 'RuntimeWorker/node_modules/@botiverse/oar/*' -or $_ -like 'RuntimeWorker/node_modules/@botiverse/oar/**' })) {
+            throw "Package contains RuntimeWorker source but NOT @botiverse/oar node_modules - fail closed"
+        }
+        Write-Host "[package-plugin] RuntimeWorker bundle verified: dist/index.js + @botiverse/oar present"
+    }
     Write-Host "[package-plugin] Zip entries:"
     $names | ForEach-Object { Write-Host "  $_" }
 }

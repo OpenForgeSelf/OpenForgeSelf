@@ -1,6 +1,6 @@
 ---
 name: plugin-publish-verify
-description: 宿主/插件「发布 + 验证」闭环（2026-10-11 用户拍板：**主路径 = 本地目录更新源** + 页面自动更新；打 tag 自动发布降为可选）。用于「发插件」「发布新版本」「验证更新生效」「只发插件不重启宿主」「跑发布流程」。发布动作交给本地 `release-local.ps1 -UpdateDir` 打包（或用户明确要求时的 tag→CI→GitHub Release）；**禁止 agent 停/启/杀用户运行中的宿主进程**；开发期验证走起源码本地前后端 + 每插件 1 个冒烟 e2e；确需在运行实例侧载插件（版本化更新，不重启宿主）须先获用户同意。
+description: 宿主/插件「发布 + 验证」闭环（2026-10-11 用户拍板：**主路径 = 本地目录更新源** + 页面自动更新；打 tag 自动发布降为可选）。用于「发插件」「发布新版本」「验证更新生效」「只发插件不重启宿主」「跑发布流程」。发布动作交给本地 `release-local.ps1 -UpdateDir` 打包（或用户明确要求时的 tag→CI→GitHub Release）；插件包优先走 package.json 入口 `pnpm run package:plugin`（2026-12-05 用户立）；**禁止 agent 停/启/杀用户运行中的宿主进程**；开发期验证走起源码本地前后端 + 每插件 1 个冒烟 e2e；确需在运行实例侧载插件（版本化更新，不重启宿主）须先获用户同意。
 ---
 
 # 发布与验证（2026-10-11 用户拍板：主路径 = 本地目录更新源 + 页面自动更新）
@@ -241,6 +241,22 @@ StrictMode 下引用即抛「无法处理参数 '$LASTEXITCODE'，因为未设�
 - **与宿主更新源是两回事**：宿主更新源 = `release-local.ps1 -UpdateDir`（默认 `../updates/`，设置页配置的自动更新扫描目录）；
   `OpenForgeSelfPluginUpdates/` 是**插件 zip 的统一取件/交付目录**，用户自己从中取包更新插件，agent 不代投到实例。
 - 各插件/各会话禁止再自创打包输出目录；新打包脚本一律对齐该目录（重复动作脚本化优先，见 AGENTS §0-4）。
+
+**打包入口优先级（2026-12-05 用户立）：优先用 package.json 入口 `pnpm run package:plugin`，不直调 ps1。**
+
+```bash
+pnpm run package:plugin <插件目录名PascalCase | 插件Id-kebab> [透传 flags]
+# 例：pnpm run package:plugin AIAgent -Force
+#     pnpm run package:plugin smart-terminal -Force
+```
+
+- 入口 = 根 `package.json` 的 `package:plugin` → `scripts/package-plugin.cjs`（薄包装）→ `scripts/package-plugin.ps1`。
+- **为什么优先它**：cjs 包装支持传 **kebab 运行时 id**（`smart-terminal`），ps1 直调只认 **PascalCase 目录名**（`SmartTerminal`）——
+  直调传错形态会在错误目录上失败；包装层还把 pwsh 启动参数（`-NoProfile -ExecutionPolicy Bypass`）固定好，避免手敲漏参。
+- 其余 flags（`-Force / -DryRun / -Configuration <Debug|Release> / -OutDir <dir> / -Source <dir>`）**原样透传**给 ps1，行为等同直调。
+- 仅当包装层本身不可用（如 cjs 被改坏、非 Node 环境）才回退直调 ps1，且仍须 pwsh（禁 powershell 5.1）。
+- **打宿主整包同理优先 pnpm 入口**：`pnpm run release`（= `release-local.cjs` 包装，缺省补 csproj 版本时间码 + `-Sign` + 落 `../updates`），
+  仅需覆盖特殊参数时才直调 `release-local.ps1`。
 
 ## 运行实例更新（agent 代点，需用户显式授权）
 

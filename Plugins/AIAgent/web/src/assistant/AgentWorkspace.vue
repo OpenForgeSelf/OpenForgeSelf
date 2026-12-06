@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ElButton, ElOption, ElSelect } from 'element-plus'
-import { statusLabel, parseProjectOptions, projectBoundRoot } from './session.logic'
+import { statusLabel, parseProjectOptions, projectBoundRoot, isProjectBound } from './session.logic'
 import type { AgentSessionStatus, AgentWorkspaceItemStatus, AgentWorkspacePanelId } from './types'
 
 const props = defineProps<{
@@ -54,14 +54,15 @@ const projectBoundRootValue = computed(() => projectBoundRoot(props.detail))
 /** 下拉当前值：已绑定时为绑定根，否则为空（可选）。 */
 const projectSelected = ref<string>('')
 
-/** 是否已绑定项目（锁定下拉不可再改）。 */
-const projectLocked = computed(() => !!projectBoundRootValue.value)
+/** 是否已绑定项目（锁定下拉不可再改）：cwd 必须命中登记清单；终端自动 cwd（如用户主目录）不算绑定。 */
+const projectLocked = computed(() => isProjectBound(props.detail))
 
-// 面板数据变化（重新加载/绑定成功）时同步下拉当前值
+// 面板数据变化（重新加载/绑定成功）时同步下拉当前值：仅真绑定（cwd 命中清单）才回填，
+// 终端自动 cwd 不算选中项（否则未锁定的下拉会显示用户主目录）。
 watch(
-  () => [props.panel, projectBoundRootValue.value],
+  () => [props.panel, projectBoundRootValue.value, projectLocked.value],
   () => {
-    projectSelected.value = projectBoundRootValue.value || ''
+    projectSelected.value = projectLocked.value ? projectBoundRootValue.value : ''
   },
   { immediate: true },
 )
@@ -322,7 +323,7 @@ function workflowStatusText(): string {
         <template v-else-if="panel === 'project'">
           <div class="aa-art-sec">
             <!-- 项目信息：改为下拉，展示项目清单；新会话可选，已选锁定不可再改 -->
-            <p v-if="!text(detail?.name) && !text(detail?.cwd)" class="aa-muted-line">选择一个项目作为本会话的工作目录。</p>
+            <p v-if="!projectLocked" class="aa-muted-line">选择一个项目作为本会话的工作目录。</p>
             <ElSelect
               v-model="projectSelected"
               class="aa-project-select"
@@ -344,7 +345,7 @@ function workflowStatusText(): string {
               </ElOption>
             </ElSelect>
             <p v-if="projectLocked" class="aa-muted-line">已选择项目，本会话不可再改。</p>
-            <template v-if="text(detail?.name) || text(detail?.cwd)">
+            <template v-if="projectLocked">
               <p>{{ text(detail?.name) || '已绑定项目' }}</p>
               <p v-if="text(detail?.cwd)">{{ text(detail?.cwd) }}</p>
               <p v-if="text(detail?.summary)">{{ text(detail?.summary) }}</p>

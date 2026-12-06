@@ -1,4 +1,5 @@
 import { agentRequest, agentAuthHeaders, agentUrl } from './http'
+import { apiGet } from '../http'
 import type {
   AgentAttachment,
   AgentCatalogAgent,
@@ -109,6 +110,15 @@ export function setSessionProject(id: string, root: string): Promise<Record<stri
     method: 'POST',
     json: { root },
   })
+}
+
+/**
+ * 宿主共享项目清单（GET /api/projects，与 sems 面板/AiAgentView 同一真相）。
+ * 会话级 workspace?panel=project 依赖会话 id；新会话未创建（无 id）时项目下拉
+ * 只能从这里取数。响应是裸 { success, total, projects }，不走信封解包。
+ */
+export function listHostProjects(): Promise<Record<string, unknown> | undefined> {
+  return apiGet<Record<string, unknown>>('/api/projects')
 }
 
 export function writeMemory(id: string, body: { content: string; title?: string }): Promise<void> {

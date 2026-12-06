@@ -1,7 +1,7 @@
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import * as api from './api'
 import { agentAuthHeaders } from './http'
-import { applyEvent, defaultCatalog, emptyThreadState, extractCodeFences, isSettledStatus, pickDefaultAgentId, primaryKind, stripContextNote, toolApprovalCards, withContextNote, type ThreadState } from './session.logic'
+import { applyEvent, defaultCatalog, emptyThreadState, extractCodeFences, isSettledStatus, noSessionProjectDetail, parseHostProjectsResponse, pickDefaultAgentId, primaryKind, stripContextNote, toolApprovalCards, withContextNote, type ThreadState } from './session.logic'
 import { subscribeSessionEvents } from './sse'
 import type {
   AgentAssistantLayout,
@@ -404,6 +404,18 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
 
   async function loadWorkspace(panel?: Exclude<AgentWorkspacePanelId, 'catalog'>) {
     if (!activeId.value) {
+      // 无会话不等于无数据：项目下拉走宿主共享清单（GET /api/projects），与 sems 面板同一真相。
+      // 此前这里直接置空返回，网络面板一个请求都没有、下拉永远空白（2026-12-06 实测）。
+      if (panel === 'project') {
+        try {
+          const raw = await api.listHostProjects()
+          workspaceDetail.value = noSessionProjectDetail(parseHostProjectsResponse(raw), false)
+        } catch (e) {
+          workspaceDetail.value = noSessionProjectDetail([], true)
+          report(e)
+        }
+        return
+      }
       workspaceDetail.value = null
       return
     }
@@ -439,7 +451,15 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
 
   /** 右侧面板选择项目：写入会话绑定（后端），成功后刷新 project 面板详情。 */
   async function selectProject(root: string) {
-    if (!activeId.value || !root) return
+    if (!root) return
+    // 新会话未创建时先建会话再绑定（与 send() 先建会话同一先例）；建会话失败则绑定无从写入。
+    if (!activeId.value) {
+      await newSession({ keepInput: true })
+      if (!activeId.value) return
+      // newSession 会把面板切回 catalog；用户是在项目面板里选的项目，恢复回 project 视图。
+      workspacePanel.value = 'project'
+      if (opts.layout() === 'panel') panelLayer.value = 'workspace'
+    }
     try {
       const res = await api.setSessionProject(activeId.value, root)
       if (res && (res as Record<string, unknown>).error) {

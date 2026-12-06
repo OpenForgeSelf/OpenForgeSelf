@@ -509,3 +509,56 @@ export function projectBoundRoot(detail: Record<string, unknown> | null): string
   if (!ctx) return ''
   return String(ctx.cwd ?? ctx.Cwd ?? '')
 }
+
+/** 路径归一（下拉匹配用）：去尾分隔符 + 小写（与宿主 HostProjectRegistry 同语义）。 */
+export function normalizeProjectRoot(root: string): string {
+  return root.trim().replace(/[\\/]+$/, '').toLowerCase()
+}
+
+/**
+ * 是否「已绑定登记项目」：cwd 命中 projects 清单才算（大小写不敏感、容忍尾分隔符差异）。
+ * 终端嵌入会话的 context.cwd 是终端工作目录（不在清单内时），视为未绑定，
+ * 下拉保持可选；用户从下拉选过项目 → cwd 与某条登记 Root 一致 → 锁定。
+ */
+export function isProjectBound(detail: Record<string, unknown> | null): boolean {
+  const cwd = projectBoundRoot(detail)
+  if (!cwd) return false
+  const target = normalizeProjectRoot(cwd)
+  return parseProjectOptions(detail).some((p) => normalizeProjectRoot(p.root) === target)
+}
+
+/**
+ * 解析宿主共享项目清单响应（GET /api/projects）。
+ * 响应是裸对象 { success, total, projects }（Sems ProjectsController，非标准信封），
+ * 但个别场景可能拿到数组或信封 data，统一归一成 ProjectPanelOption[]。
+ */
+export function parseHostProjectsResponse(raw: unknown): ProjectPanelOption[] {
+  const list = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && Array.isArray((raw as { projects?: unknown }).projects)
+      ? (raw as { projects: unknown[] }).projects
+      : []
+  return list
+    .map((p) => {
+      const rec = (p ?? {}) as Record<string, unknown>
+      return {
+        root: String(rec.root ?? rec.Root ?? ''),
+        name: String(rec.name ?? rec.Name ?? ''),
+        id: typeof rec.id === 'number' ? rec.id : undefined,
+        type: String(rec.type ?? rec.Type ?? ''),
+        description: String(rec.description ?? rec.Description ?? ''),
+      }
+    })
+    .filter((p) => !!p.root)
+}
+
+/**
+ * 无会话时的项目面板 detail：宿主共享清单直接作下拉选项（会话级端点此时不可达，
+ * 不发请求也拿不到清单——2026-12-06 实测网络面板零请求、下拉空白）。
+ */
+export function noSessionProjectDetail(
+  projects: ProjectPanelOption[],
+  loadFailed: boolean
+): Record<string, unknown> {
+  return { panel: 'project', projects, projectsLoadFailed: loadFailed }
+}

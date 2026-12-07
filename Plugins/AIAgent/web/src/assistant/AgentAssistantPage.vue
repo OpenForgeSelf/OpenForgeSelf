@@ -27,6 +27,7 @@ function writeBackSession(id: string | null) {
     :tool-scope="PAGE_TOOL_SCOPE"
     :initial-session="focus.sessionId"
     :initial-plan-id="focus.planId"
+    :default-agent-name="focus.agent || undefined"
     @session-changed="writeBackSession"
   />
 </template>

@@ -51,6 +51,24 @@ export const agentApi = {
       body: JSON.stringify({ taskDescription, requiredCapabilities })
     })
     return unwrap<AgentDefinition>(response)
+  },
+
+  createAgent: async (agent: Record<string, unknown>): Promise<AgentDefinition> => {
+    const response = await fetch(`${API_BASE_URL}/agents`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(agent)
+    })
+    return unwrap<AgentDefinition>(response)
+  },
+
+  updateAgent: async (agentId: string, agent: Record<string, unknown> | AgentDefinition): Promise<AgentDefinition> => {
+    const response = await fetch(`${API_BASE_URL}/agents/${encodeURIComponent(agentId)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(agent)
+    })
+    return unwrap<AgentDefinition>(response)
   }
 }
 

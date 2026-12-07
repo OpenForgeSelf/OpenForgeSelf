@@ -3,11 +3,11 @@ import { PAGE_TOOL_SCOPE, agentFocusFromQuery, agentRouteQuery, applyEvent, empt
 
 describe('agentFocusFromQuery', () => {
   it('主参数 id 打开对话，planId 打开计划 Run', () => {
-    expect(agentFocusFromQuery({ id: 'sess-1', planId: '8' })).toEqual({ sessionId: 'sess-1', planId: '8' })
+    expect(agentFocusFromQuery({ id: 'sess-1', planId: '8' })).toEqual({ sessionId: 'sess-1', planId: '8', agent: '' })
   })
 
   it('旧名 session 和 runId 仍能打开', () => {
-    expect(agentFocusFromQuery({ session: 'sess-1', runId: '8' })).toEqual({ sessionId: 'sess-1', planId: '8' })
+    expect(agentFocusFromQuery({ session: 'sess-1', runId: '8' })).toEqual({ sessionId: 'sess-1', planId: '8', agent: '' })
   })
 })
 
@@ -328,6 +328,10 @@ describe('pickDefaultAgentId（嵌入方默认角色）', () => {
     expect(pickDefaultAgentId(agents)).toBe('a1')
     expect(pickDefaultAgentId([], '通用助手')).toBe('')
   })
+
+  it('传入 id 也能命中对应角色（/agents「对话」用 agent=id 跳转）', () => {
+    expect(pickDefaultAgentId(agents, 'a2')).toBe('a2')
+  })
 })
 
 describe('withContextNote（宿主上下文随消息下发）', () => {
@@ -367,5 +371,17 @@ describe('PAGE_TOOL_SCOPE 默认白名单', () => {
     }
     expect(allow).not.toContain('run_terminal_command')
     expect(allowTools).not.toContain('run_terminal_command')
+  })
+})
+
+describe('agentFocusFromQuery（/agents 跳到对应 Agent）', () => {
+  it('读取 agent 或 agentId，并保留会话/计划深链', () => {
+    expect(agentFocusFromQuery({ agent: 'agent.writer', id: 's1' })).toEqual({
+      sessionId: 's1',
+      planId: '',
+      agent: 'agent.writer',
+    })
+    expect(agentFocusFromQuery({ agentId: '通用助手' }).agent).toBe('通用助手')
+    expect(agentFocusFromQuery({}).agent).toBe('')
   })
 })

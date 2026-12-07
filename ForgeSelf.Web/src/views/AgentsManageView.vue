@@ -1,12 +1,91 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import PageHead from '@/components/PageHead.vue'
 import ForgeCard from '@/components/ForgeCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import { useOpenPage } from '@/composables/useOpenPage'
+import { agentApi } from '@/services/agentApi'
 import { useAgentStore } from '@/stores/agent'
 import type { AgentDefinition } from '@/types/agent'
 
 const store = useAgentStore()
+const { openPage } = useOpenPage()
+
+const dialogVisible = ref(false)
+const editing = ref<AgentDefinition | null>(null)
+const saving = ref(false)
+const saveError = ref('')
+const form = reactive({
+  name: '',
+  description: '',
+  systemPrompt: '',
+})
+
+const canSave = computed(() => form.name.trim().length > 0 && !saving.value)
+const dialogTitle = computed(() =>
+  editing.value ? `配置 Agent：${editing.value.name}` : '创建 Agent',
+)
+
+function resetForm() {
+  form.name = ''
+  form.description = ''
+  form.systemPrompt = ''
+  saveError.value = ''
+}
+
+function openCreate() {
+  editing.value = null
+  resetForm()
+  dialogVisible.value = true
+}
+
+function openEdit(agent: AgentDefinition) {
+  editing.value = agent
+  form.name = agent.name ?? ''
+  form.description = agent.description ?? ''
+  form.systemPrompt = agent.systemPrompt ?? ''
+  saveError.value = ''
+  dialogVisible.value = true
+}
+
+function openChat(agent: AgentDefinition) {
+  const key = String(agent.id || agent.name || '').trim()
+  if (!key) return
+  openPage({ path: '/ai-agent', query: { agent: key } }, agent.name || 'AI Agent')
+}
+
+async function onSave() {
+  // 空名称只禁用保存：这里再拦一层，不弹「不能为空」，也不发请求。
+  if (!form.name.trim()) return
+  saving.value = true
+  saveError.value = ''
+  try {
+    if (editing.value?.id) {
+      await agentApi.updateAgent(editing.value.id, {
+        ...editing.value,
+        name: form.name.trim(),
+        description: form.description.trim(),
+        systemPrompt: form.systemPrompt,
+      })
+    } else {
+      await agentApi.createAgent({
+        name: form.name.trim(),
+        description: form.description.trim(),
+        systemPrompt: form.systemPrompt,
+        type: 99,
+        isEnabled: true,
+        capabilities: [],
+        tools: [],
+      })
+    }
+    dialogVisible.value = false
+    await store.loadAgents()
+  } catch (e) {
+    saveError.value = e instanceof Error ? e.message : '保存失败'
+  } finally {
+    saving.value = false
+  }
+}
 
 onMounted(() => {
   store.loadAgents()
@@ -53,7 +132,7 @@ function agentTypeName(type: number | string): string {
         <span v-if="!store.loading" class="agent-count-badge">
           {{ store.agents.length }} 个 Agent
         </span>
-        <el-button type="primary" class="btn-create">
+        <el-button type="primary" class="btn-create" @click="openCreate">
           <svg
             width="16"
             height="16"
@@ -190,13 +269,38 @@ function agentTypeName(type: number | string): string {
               <span>工具调用: <span class="agent-stats-value">0</span></span>
             </div>
             <div class="agent-buttons">
-              <el-button size="small" class="btn-config">配置</el-button>
-              <el-button size="small" class="btn-chat">对话</el-button>
+              <el-button size="small" class="btn-config" @click.stop="openEdit(agent)">配置</el-button>
+              <el-button size="small" class="btn-chat" @click.stop="openChat(agent)">对话</el-button>
             </div>
           </div>
         </div>
       </ForgeCard>
     </div>
+
+    <!-- 创建 / 配置：挂到 body，避免宿主 overflow 裁切；每层一枚金色保存 -->
+    <el-dialog
+      v-model="dialogVisible"
+      :title="dialogTitle"
+      width="520px"
+      append-to-body
+      align-center
+      class="agent-manage-dialog"
+      destroy-on-close
+    >
+      <div class="agent-form">
+        <label class="agent-form__label" for="agent-manage-name">名称</label>
+        <el-input id="agent-manage-name" v-model="form.name" maxlength="80" clearable placeholder="Agent 名称" />
+        <label class="agent-form__label" for="agent-manage-desc">描述</label>
+        <el-input id="agent-manage-desc" v-model="form.description" type="textarea" :rows="2" placeholder="可选" />
+        <label class="agent-form__label" for="agent-manage-prompt">系统提示词</label>
+        <el-input id="agent-manage-prompt" v-model="form.systemPrompt" type="textarea" :rows="6" placeholder="可选" />
+        <p v-if="saveError" class="agent-form__error" role="alert">{{ saveError }}</p>
+      </div>
+      <template #footer>
+        <el-button class="btn-cancel" @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" class="btn-save" :disabled="!canSave" :loading="saving" @click="onSave">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -500,5 +604,27 @@ function agentTypeName(type: number | string): string {
   background: var(--gold-tint);
   border-color: color-mix(in srgb, var(--el-color-primary) 50%, transparent);
   transform: translateY(-1px);
+}
+</style>
+
+<style>
+/* append-to-body 后弹层不在组件树内，用全局选择器保证完整可见 */
+.el-dialog.agent-manage-dialog {
+  overflow: visible;
+}
+.agent-manage-dialog .agent-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.agent-manage-dialog .agent-form__label {
+  font-size: 0.8125rem;
+  color: var(--el-text-color-regular);
+  margin-top: 4px;
+}
+.agent-manage-dialog .agent-form__error {
+  margin: 4px 0 0;
+  color: var(--cinnabar-400);
+  font-size: 0.75rem;
 }
 </style>

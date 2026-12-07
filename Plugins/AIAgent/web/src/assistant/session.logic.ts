@@ -25,7 +25,7 @@ export const PAGE_TOOL_SCOPE: AgentToolScope = {
  * 名单里没有该名称时退回清单首项（与 AiAgentView 的恢复口径一致）。
  */
 export function pickDefaultAgentId(agents: AgentCatalogAgent[], name?: string): string {
-  const wanted = name ? agents.find((a) => a.name === name) : undefined
+  const wanted = name ? agents.find((a) => a.name === name || a.id === name) : undefined
   return (wanted ?? agents[0])?.id ?? ''
 }
 
@@ -459,11 +459,12 @@ function queryValue(query: Record<string, unknown>, key: string): string {
   return raw == null ? '' : String(raw).trim()
 }
 
-/** 智能体页深链。主参数 id 打开对话，planId 打开计划 Run。旧名 session、runId 仍接受。 */
-export function agentFocusFromQuery(query: Record<string, unknown>): { sessionId: string; planId: string } {
+/** 智能体页深链。主参数 id 打开对话，planId 打开计划 Run，agent 指定角色（id 或名称）。旧名 session、runId、agentId 仍接受。 */
+export function agentFocusFromQuery(query: Record<string, unknown>): { sessionId: string; planId: string; agent: string } {
   return {
     sessionId: queryValue(query, 'id') || queryValue(query, 'session'),
     planId: queryValue(query, 'planId') || queryValue(query, 'runId'),
+    agent: queryValue(query, 'agent') || queryValue(query, 'agentId'),
   }
 }
 

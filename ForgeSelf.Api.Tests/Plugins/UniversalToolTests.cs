@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Threading;
 using ForgeSelf.Abstractions;
 using ForgeSelf.Core;
@@ -245,5 +246,36 @@ public class UniversalToolTests
 
         Assert.False(string.IsNullOrWhiteSpace(result));
         Assert.Contains("IToolRegistry", result);   // 报错点名缺失的依赖
+    }
+
+    [Fact]
+    public async Task Execute_ScopedSession_DeniesDisallowedTarget()
+    {
+        var reg = MakeRegistry(known: true);
+        var tool = CreateTool(MakeContext(reg).Object);
+        using var scope = SessionToolAccessScope.Push(new[] { "universal_tool", "list_tools", "search_tools", "read_file" });
+
+        var result = await tool.ExecuteAsync("""{"tool":"run_terminal_command","parameters":{"command":"ls"}}""");
+
+        using var doc = JsonDocument.Parse(result);
+        Assert.False(doc.RootElement.GetProperty("success").GetBoolean());
+        Assert.Contains("不能扩大权限", doc.RootElement.GetProperty("error").GetString());
+        VerifyNeverDispatched(reg);
+    }
+
+    [Fact]
+    public async Task Execute_ScopedSession_ForwardsAllowedTarget()
+    {
+        var reg = MakeRegistry(known: true);
+        const string forwarded = """{"success":true,"data":"ok"}""";
+        reg.Setup(r => r.ExecuteAsync(It.Is<ToolExecution>(e => e.ToolName == "read_file"), It.IsAny<CancellationToken>()))
+           .ReturnsAsync(new ToolExecutionResult { Success = true, Result = forwarded });
+        var tool = CreateTool(MakeContext(reg).Object);
+        using var scope = SessionToolAccessScope.Push(new[] { "universal_tool", "read_file" });
+
+        var result = await tool.ExecuteAsync("""{"tool":"read_file","parameters":{"path":"a.txt"}}""");
+
+        Assert.Equal(forwarded, result);
+        VerifyDispatchedOnceWithParams(reg, "read_file", """{"path":"a.txt"}""");
     }
 }

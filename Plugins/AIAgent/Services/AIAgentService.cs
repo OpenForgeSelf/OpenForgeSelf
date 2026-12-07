@@ -357,6 +357,8 @@ public class AIAgentService : IAIAgentService
         {
             var allowed = new HashSet<string>(effective.ToolAllowlist, StringComparer.OrdinalIgnoreCase);
             tools = tools.Where(t => allowed.Contains(t.Function.Name)).ToList();
+            EnsureUniversalToolDefinitions(tools);
+            tools = tools.Where(t => allowed.Contains(t.Function.Name)).ToList();
             XTrace.Log.Info("[AIAgentPlugin] 工具白名单过滤：请求 {0} 个，挂载 {1} 个", allowed.Count, tools.Count);
         }
 
@@ -504,6 +506,8 @@ public class AIAgentService : IAIAgentService
         {
             var allowed = new HashSet<string>(enabledToolNames!, StringComparer.OrdinalIgnoreCase);
             tools = tools.Where(t => allowed.Contains(t.Function.Name)).ToList();
+            EnsureUniversalToolDefinitions(tools);
+            tools = tools.Where(t => allowed.Contains(t.Function.Name)).ToList();
             XTrace.Log.Info("[AIAgentPlugin] 工具白名单过滤：请求 {0} 个，挂载 {1} 个",
                 allowed.Count, tools.Count);
         }
@@ -629,15 +633,8 @@ public class AIAgentService : IAIAgentService
                 ToolExecutionResult toolResult;
                 try
                 {
-                    using var toolTimeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                    toolTimeoutCts.CancelAfter(TimeSpan.FromSeconds(30));
-                    toolResult = await ToolRegistry.ExecuteAsync(new ToolExecution
-                    {
-                        CallId = string.Empty,
-                        ToolName = toolCall.Name,
-                        ArgsJson = toolCall.Arguments,
-                        SessionId = string.Empty
-                    }, toolTimeoutCts.Token);
+                    var sessionAllowed = tools.Select(t => t.Function.Name).ToList();
+                    toolResult = await ExecuteSessionToolAsync(toolCall.Name, toolCall.Arguments, sessionAllowed, cancellationToken);
                 }
                 catch (Exception ex)
                 {
@@ -713,7 +710,8 @@ public class AIAgentService : IAIAgentService
         {
             if (scopePluginsOnly
                 && !allowedPlugins.Contains(tool.PluginId)
-                && !AgentDefaultToolScope.IsExtraFileTool(pluginId, tool.Name)) continue;
+                && !AgentDefaultToolScope.IsExtraFileTool(pluginId, tool.Name)
+                && !AgentDefaultToolScope.IsUniversalTool(tool.Name)) continue;
         // 计划驱动运行流特殊工具不进 FreeLoop（R4）：仅 PlanDriven 步骤循环经 extraTools 显式挂载。
         // task_complete 同理（PILOT-051）：任务循环出口工具「声明即出口」，永不作为普通工具挂载。
         if (tool.Name is "submit_plan" or "complete_step" or "request_help"
@@ -738,7 +736,64 @@ public class AIAgentService : IAIAgentService
                 }
             });
         }
+
+        if (scopePluginsOnly)
+            EnsureUniversalToolDefinitions(result);
         return result;
+    }
+
+    /// <summary>
+    /// 默认范围按名补齐三件万能工具：MCP 中心未启用时仍出现在可见集，调用时返回中文说明而不是「未知工具」。
+    /// 不把整个 mcp-center 插件加入默认范围。
+    /// </summary>
+    private static void EnsureUniversalToolDefinitions(List<AIToolDefinition> tools)
+    {
+        var have = new HashSet<string>(tools.Select(t => t.Function.Name), StringComparer.OrdinalIgnoreCase);
+        foreach (var name in AgentDefaultToolScope.UniversalTools)
+        {
+            if (have.Contains(name)) continue;
+            tools.Add(new AIToolDefinition
+            {
+                Function = new AIFunctionDefinition
+                {
+                    Name = name,
+                    Description = "MCP 中心万能工具。若 MCP 中心未启用，调用会返回中文说明，而不是未知工具。",
+                    Parameters = JsonDocument.Parse("""{"type":"object","properties":{}}""").RootElement.Clone()
+                }
+            });
+        }
+    }
+
+    internal static string McpCenterUnavailableJson() =>
+        JsonSerializer.Serialize(new { success = false, error = AgentDefaultToolScope.McpCenterUnavailableMessage }, ForgeJson.Default);
+
+    private async Task<ToolExecutionResult> ExecuteSessionToolAsync(
+        string toolName,
+        string argsJson,
+        IReadOnlyCollection<string>? allowed,
+        CancellationToken cancellationToken,
+        int timeoutSeconds = 30)
+    {
+        using var _ = SessionToolAccessScope.Push(allowed);
+        if (AgentDefaultToolScope.IsUniversalTool(toolName) && ToolRegistry.GetTool(toolName) == null)
+        {
+            return new ToolExecutionResult
+            {
+                Success = false,
+                Result = McpCenterUnavailableJson(),
+                ErrorMessage = AgentDefaultToolScope.McpCenterUnavailableMessage
+            };
+        }
+
+        using var toolTimeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        toolTimeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+        return await ToolRegistry.ExecuteAsync(new ToolExecution
+        {
+            CallId = string.Empty,
+            ToolName = toolName,
+            ArgsJson = argsJson,
+            SessionId = string.Empty
+        }, toolTimeoutCts.Token);
     }
 
     /// <summary>chatModelId（形如 provider:upstreamModelId）剥前缀取上游模型 id；空则退回宿主默认配置模型。</summary>

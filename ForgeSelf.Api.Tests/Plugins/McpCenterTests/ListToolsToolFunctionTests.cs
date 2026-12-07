@@ -243,4 +243,20 @@ public class ListToolsToolFunctionTests
         using var doc = JsonDocument.Parse(text);
         Assert.Equal(1, doc.RootElement.GetProperty("total").GetInt32());
     }
+
+    [Fact]
+    public async Task Execute_ScopedSession_ListsOnlyAllowedTools()
+    {
+        var fn = Build(
+            new FakeTool("read_file", "读取文件", """{"type":"object"}"""),
+            new FakeTool("run_terminal_command", "执行命令", """{"type":"object"}"""));
+
+        using var scope = SessionToolAccessScope.Push(new[] { "universal_tool", "list_tools", "read_file" });
+        var text = await fn.ExecuteAsync("{}");
+        using var doc = JsonDocument.Parse(text);
+        var names = doc.RootElement.GetProperty("tools").EnumerateArray()
+            .Select(e => e.GetProperty("name").GetString()).ToList();
+        Assert.Contains("read_file", names);
+        Assert.DoesNotContain("run_terminal_command", names);
+    }
 }

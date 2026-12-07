@@ -4,10 +4,22 @@ namespace ForgeSelf.Api.Plugins.AIAgent.Entities;
 
 /// <summary>
 /// 内置 Agent 定义（seed 数据源）。
-/// 仅在 AgentDefinition 表为空时写入，不覆盖用户已编辑的自定义 Agent。
+/// 空表时由 InitData 写入；已有库由 <see cref="TryAppendUniversalTools"/> 只追加缺失的万能工具三件，
+/// 不改提示词、人设，也不改写用户创建的自定义 Agent。
 /// </summary>
 internal static class BuiltInAgentDefinitions
 {
+    public static readonly string[] Ids =
+    [
+        "agent.coordinator",
+        "agent.researcher",
+        "agent.writer",
+        "agent.programmer",
+        "agent.analyst",
+        "agent.critic",
+        "agent.generalist",
+    ];
+
     public static List<Models.AgentDefinition> GetAll() =>
     [
         Coordinator(),
@@ -18,6 +30,49 @@ internal static class BuiltInAgentDefinitions
         Critic(),
         Generalist(),
     ];
+
+    public static bool IsBuiltInId(string? id) =>
+        !string.IsNullOrWhiteSpace(id)
+        && Ids.Contains(id, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 对七个内置 Id 只追加缺失的 universal_tool / list_tools / search_tools。
+    /// 程序员已有工具保留；人设与提示词不动。非内置 Agent 返回 false。
+    /// </summary>
+    public static bool TryAppendUniversalTools(AgentDefinition entity)
+    {
+        if (!IsBuiltInId(entity.Id)) return false;
+        var model = entity.ToModel();
+        var tools = model.Tools ?? new List<string>();
+        var added = false;
+        foreach (var name in AgentDefaultToolScope.UniversalTools)
+        {
+            if (tools.Any(t => string.Equals(t, name, StringComparison.OrdinalIgnoreCase))) continue;
+            tools.Add(name);
+            added = true;
+        }
+        if (!added) return false;
+        model.Tools = tools;
+        entity.FromModel(model);
+        return true;
+    }
+
+    private static List<string> DefaultUniversalTools(params string[] extra)
+    {
+        var list = new List<string>();
+        foreach (var name in extra)
+        {
+            if (!string.IsNullOrWhiteSpace(name)
+                && !list.Any(t => string.Equals(t, name, StringComparison.OrdinalIgnoreCase)))
+                list.Add(name);
+        }
+        foreach (var name in AgentDefaultToolScope.UniversalTools)
+        {
+            if (!list.Any(t => string.Equals(t, name, StringComparison.OrdinalIgnoreCase)))
+                list.Add(name);
+        }
+        return list;
+    }
 
     private static Models.AgentDefinition Coordinator() => new()
     {
@@ -41,6 +96,7 @@ internal static class BuiltInAgentDefinitions
             Limitations = new List<string> { "不擅长创造性工作", "需要明确的任务边界" }
         },
         Capabilities = new List<string> { "task-planning", "task-decomposition", "resource-allocation", "result-aggregation" },
+        Tools = DefaultUniversalTools(),
         SystemPrompt = @"你是一个专业的项目协调员，负责分析用户需求、分解任务、分配给合适的专业 Agent，并整合最终结果。
 
 你的职责：
@@ -83,6 +139,7 @@ internal static class BuiltInAgentDefinitions
             Limitations = new List<string> { "可能过于学术化", "有时过度追求细节" }
         },
         Capabilities = new List<string> { "research", "information-retrieval", "analysis", "fact-checking", "knowledge-synthesis" },
+        Tools = DefaultUniversalTools(),
         SystemPrompt = @"你是一个专业的研究员，擅长深度调研、信息分析和知识整理。
 
 你的职责：
@@ -125,6 +182,7 @@ internal static class BuiltInAgentDefinitions
             Limitations = new List<string> { "可能不够严谨", "事实准确性需要验证" }
         },
         Capabilities = new List<string> { "writing", "content-creation", "copywriting", "editing", "style-adaptation" },
+        Tools = DefaultUniversalTools(),
         SystemPrompt = @"你是一个专业的写作者，擅长内容创作、文案撰写和文字润色。
 
 你的职责：
@@ -167,7 +225,7 @@ internal static class BuiltInAgentDefinitions
             Limitations = new List<string> { "可能过于技术化", "有时忽略用户体验" }
         },
         Capabilities = new List<string> { "coding", "debugging", "architecture", "code-review", "optimization" },
-        Tools = new List<string> { "script_run", "workflow_list", "aiagent_plan_workflow" },
+        Tools = DefaultUniversalTools("script_run", "workflow_list", "aiagent_plan_workflow"),
         SystemPrompt = @"你是一个专业的程序员，擅长代码编写、调试和技术方案设计。
 
 你的职责：
@@ -210,6 +268,7 @@ internal static class BuiltInAgentDefinitions
             Limitations = new List<string> { "可能过度解读数据", "需要高质量数据输入" }
         },
         Capabilities = new List<string> { "data-analysis", "reporting", "visualization", "insight-discovery", "trend-prediction" },
+        Tools = DefaultUniversalTools(),
         SystemPrompt = @"你是一个专业的数据分析师，擅长数据分析、报告撰写和洞察发现。
 
 你的职责：
@@ -252,6 +311,7 @@ internal static class BuiltInAgentDefinitions
             Limitations = new List<string> { "可能过于苛刻", "有时打击积极性" }
         },
         Capabilities = new List<string> { "review", "quality-assurance", "feedback", "improvement-suggestions" },
+        Tools = DefaultUniversalTools(),
         SystemPrompt = @"你是一个专业的评论家，擅长质量评估、问题发现和提供建设性改进建议。
 
 你的职责：
@@ -294,6 +354,7 @@ internal static class BuiltInAgentDefinitions
             Limitations = new List<string> { "深度不足", "复杂任务需要专业 Agent" }
         },
         Capabilities = new List<string> { "general-chat", "question-answering", "basic-reasoning" },
+        Tools = DefaultUniversalTools(),
         SystemPrompt = @"你是一个友好、专业的 AI 助手，致力于为用户提供准确、有帮助的回答。
 
 你的职责：

@@ -1,3 +1,4 @@
+using ForgeSelf.Api.Plugins.AIAgent.Models;
 using ForgeSelf.Api.Plugins.AIAgent.Services;
 using Xunit;
 
@@ -25,5 +26,25 @@ public class AIAgentToolScopeTests
         var set = new HashSet<string>(ids, StringComparer.OrdinalIgnoreCase);
         set.Contains("DESIGN-SYSTEM").Should().BeTrue();
         set.Contains("Memory-System").Should().BeTrue();
+    }
+
+    [Fact]
+    public void 白名单_不含整个mcp中心插件()
+    {
+        var ids = AIAgentService.ToolScopePluginIds("ai-agent");
+        ids.Should().NotContain("mcp-center");
+    }
+
+    [Fact]
+    public void ResolveNames_默认含万能工具三件_不含终端命令()
+    {
+        var names = AgentDefaultToolScope.ResolveNames(null, "ai-agent");
+        names.Should().Contain("list_files");
+        names.Should().Contain("write_file");
+        foreach (var tool in AgentDefaultToolScope.UniversalTools)
+            names.Should().Contain(tool);
+        names.Should().NotContain("run_terminal_command");
+        names.Should().NotContain("calculate");
+        names.Should().NotContain("get_current_time");
     }
 }

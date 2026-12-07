@@ -17,6 +17,7 @@ public sealed class RegistryToolFunction : AIFunction
     private readonly JsonElement _schema;
     private readonly MafLoopBridge _bridge;
     private readonly string _callIdPrefix;
+    private readonly IReadOnlySet<string>? _allowedTools;
 
     public RegistryToolFunction(
         string name,
@@ -25,7 +26,8 @@ public sealed class RegistryToolFunction : AIFunction
         IToolRegistry toolExecutor,
         string sessionId,
         MafLoopBridge bridge,
-        string callIdPrefix)
+        string callIdPrefix,
+        IReadOnlySet<string>? allowedTools = null)
     {
         Name = name;
         Description = description ?? string.Empty;
@@ -34,6 +36,7 @@ public sealed class RegistryToolFunction : AIFunction
         _sessionId = sessionId;
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
         _callIdPrefix = callIdPrefix;
+        _allowedTools = allowedTools;
     }
 
     /// <inheritdoc />
@@ -52,6 +55,16 @@ public sealed class RegistryToolFunction : AIFunction
         var callId = $"{_callIdPrefix}-{Guid.NewGuid().ToString("N")[..8]}";
 
         await _bridge.RecordToolStartAsync(callId, Name, argsJson, cancellationToken).ConfigureAwait(false);
+
+        using var accessScope = SessionToolAccessScope.Push(_allowedTools);
+        if (ForgeSelf.Api.Plugins.AIAgent.Models.AgentDefaultToolScope.IsUniversalTool(Name)
+            && _toolExecutor.GetTool(Name) == null)
+        {
+            var unavailable = ForgeSelf.Api.Plugins.AIAgent.Services.AIAgentService.McpCenterUnavailableJson();
+            await _bridge.RecordToolEndAsync(callId, Name, unavailable, ToolOutcome.Error, 0, cancellationToken)
+                .ConfigureAwait(false);
+            return unavailable;
+        }
 
         var execution = new ToolExecution
         {

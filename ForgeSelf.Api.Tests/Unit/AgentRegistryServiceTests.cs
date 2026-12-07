@@ -297,4 +297,100 @@ public class AgentRegistryServiceTests
     }
 
     #endregion
+
+    #region 默认万能工具
+
+    [Fact]
+    public void BuiltInAgents_AllHaveUniversalToolPack()
+    {
+        var pack = AgentDefaultToolScope.UniversalTools;
+        foreach (var id in new[]
+                 {
+                     "agent.coordinator", "agent.researcher", "agent.writer",
+                     "agent.programmer", "agent.analyst", "agent.critic", "agent.generalist"
+                 })
+        {
+            var agent = _registry.GetAgent(id);
+            agent.Should().NotBeNull(id);
+            foreach (var tool in pack)
+                agent!.Tools.Should().Contain(t => string.Equals(t, tool, StringComparison.OrdinalIgnoreCase), id);
+        }
+
+        var programmer = _registry.GetAgent("agent.programmer")!;
+        programmer.Tools.Should().Contain("script_run");
+        programmer.Tools.Should().Contain("workflow_list");
+        programmer.Tools.Should().Contain("aiagent_plan_workflow");
+    }
+
+    [Fact]
+    public void TryAppendUniversalTools_AppendsMissingPackAndKeepsPrompt()
+    {
+        var entity = new AgentDefinitionEntity();
+        entity.FromModel(new AgentDefinition
+        {
+            Id = "agent.programmer",
+            Name = "程序员",
+            Type = AgentType.Programmer,
+            SystemPrompt = "keep-prompt",
+            Personality = new AgentPersonality { Name = "程序员" },
+            Tools = new List<string> { "script_run", "workflow_list", "aiagent_plan_workflow" }
+        });
+
+        var changed = ForgeSelf.Api.Plugins.AIAgent.Entities.BuiltInAgentDefinitions.TryAppendUniversalTools(entity);
+
+        changed.Should().BeTrue();
+        var loaded = entity.ToModel();
+        loaded.SystemPrompt.Should().Be("keep-prompt");
+        loaded.Personality.Name.Should().Be("程序员");
+        loaded.Tools.Should().Contain("script_run");
+        loaded.Tools.Should().Contain("workflow_list");
+        loaded.Tools.Should().Contain("aiagent_plan_workflow");
+        foreach (var tool in AgentDefaultToolScope.UniversalTools)
+            loaded.Tools.Should().Contain(t => string.Equals(t, tool, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void TryAppendUniversalTools_DoesNotRewriteCustomAgent()
+    {
+        var entity = new AgentDefinitionEntity();
+        entity.FromModel(new AgentDefinition
+        {
+            Id = "agent.custom-upgrade-demo",
+            Name = "自定义不补种",
+            Type = AgentType.Generalist,
+            Tools = new List<string> { "todo_list" },
+            SystemPrompt = "keep-me"
+        });
+
+        var changed = ForgeSelf.Api.Plugins.AIAgent.Entities.BuiltInAgentDefinitions.TryAppendUniversalTools(entity);
+
+        changed.Should().BeFalse();
+        var loaded = entity.ToModel();
+        loaded.Tools.Should().Equal("todo_list");
+        loaded.SystemPrompt.Should().Be("keep-me");
+    }
+
+    [Fact]
+    public void ApplyCreateToolDefaults_EmptyTools_DefaultsToUniversalPack()
+    {
+        var agent = new AgentDefinition { Name = "新建默认工具", Type = AgentType.Generalist };
+        AgentRegistryService.ApplyCreateToolDefaults(agent);
+        agent.Tools.Should().BeEquivalentTo(AgentDefaultToolScope.UniversalTools);
+    }
+
+    [Fact]
+    public void ApplyCreateToolDefaults_ExplicitTools_AreNotForced()
+    {
+        var agent = new AgentDefinition
+        {
+            Name = "新建显式工具",
+            Type = AgentType.Generalist,
+            Tools = new List<string> { "todo_list" }
+        };
+        AgentRegistryService.ApplyCreateToolDefaults(agent);
+        agent.Tools.Should().Equal("todo_list");
+    }
+
+    #endregion
+
 }

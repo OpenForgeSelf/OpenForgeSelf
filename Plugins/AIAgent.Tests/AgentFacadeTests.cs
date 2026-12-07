@@ -363,6 +363,10 @@ public class AgentFacadeTests
         var names = svc.VisibleTools(session.Id, null);
         Assert.Contains("list_files", names);
         Assert.Contains("write_file", names);
+        Assert.Contains("universal_tool", names);
+        Assert.Contains("list_tools", names);
+        Assert.Contains("search_tools", names);
+        Assert.DoesNotContain("run_terminal_command", names);
         var tools = svc.GetSession(session.Id)!.Workspace.Single(w => w.Id == "tools");
         Assert.NotEqual("未限定", tools.Status);
         Assert.Contains("可见", tools.Status);
@@ -371,6 +375,10 @@ public class AgentFacadeTests
         var toolNames = toolsJson.GetProperty("tools").EnumerateArray().Select(t => t.GetProperty("name").GetString()).ToList();
         Assert.Contains("list_files", toolNames);
         Assert.Contains("write_file", toolNames);
+        Assert.Contains("universal_tool", toolNames);
+        Assert.Contains("list_tools", toolNames);
+        Assert.Contains("search_tools", toolNames);
+        Assert.DoesNotContain("run_terminal_command", toolNames);
         Assert.Contains(toolsJson.GetProperty("mcp").EnumerateArray(), m => m.GetProperty("status").GetString() == "未连接");
     }
 

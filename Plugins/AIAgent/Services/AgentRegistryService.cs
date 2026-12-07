@@ -39,6 +39,9 @@ public class AgentRegistryService : IAgentRegistryService
             var entities = AgentDefinitionEntity.FindAll();
             foreach (var entity in entities)
             {
+                // F06：已有库只给七个内置 Id 追加缺失的万能工具三件，不改写自定义 Agent。
+                if (Entities.BuiltInAgentDefinitions.TryAppendUniversalTools(entity))
+                    entity.Update();
                 var model = entity.ToModel();
                 _agents[model.Id] = model;
             }
@@ -139,6 +142,8 @@ public class AgentRegistryService : IAgentRegistryService
         if (string.IsNullOrWhiteSpace(agent.Id))
             agent.Id = GenerateAgentId(agent.Name, null);
 
+        ApplyCreateToolDefaults(agent);
+
         // 检查 ID 冲突（冲突时尝试追加序号，仍冲突则报错）
         var existing = AgentDefinitionEntity.FindById(agent.Id);
         if (existing != null)
@@ -192,6 +197,16 @@ public class AgentRegistryService : IAgentRegistryService
     #endregion
 
     /// <summary>基于名称生成 Agent Id（ASCII 化 slug；suffix 非空时追加 -N）。</summary>
+
+    /// <summary>
+    /// 新建时工具名单为空则默认挂万能工具三件；已有非空名单原样保留（取消勾选走更新，不在创建时强制补回）。
+    /// </summary>
+    internal static void ApplyCreateToolDefaults(AgentDefinition agent)
+    {
+        if (agent.Tools is not { Count: > 0 })
+            agent.Tools = AgentDefaultToolScope.UniversalTools.ToList();
+    }
+
     private static string GenerateAgentId(string name, int? suffix)
     {
         // 只保留 ASCII 字母数字，转小写，分隔符用中划线

@@ -114,6 +114,7 @@ public class SearchToolsToolFunction : IToolFunctionExtension
                 XTrace.Log.Warn("[McpCenter] search_tools 合并外部 MCP 工具失败（仅搜宿主工具）: {0}", ex.Message);
             }
 
+            candidates = SessionToolAccessScope.Filter(candidates, t => t.Name).ToList();
             var matches = ToolSearchScorer.Search(candidates, keyword, limit);
             var total = matches.Count;
 

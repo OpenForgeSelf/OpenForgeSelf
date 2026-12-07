@@ -86,6 +86,7 @@ public sealed class ListToolsToolFunction : IToolFunctionExtension
         var kw = keyword.Trim();
         var tools = (registry?.GetAllTools() ?? Enumerable.Empty<IToolFunctionExtension>())
             .Where(t => !string.Equals(t.Name, ToolName, StringComparison.OrdinalIgnoreCase))
+            .Where(t => SessionToolAccessScope.IsAllowed(t.Name))
             .Where(t => string.IsNullOrEmpty(kw)
                 || (t.Name?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false)
                 || (t.Description?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false))
@@ -117,6 +118,7 @@ public sealed class ListToolsToolFunction : IToolFunctionExtension
             if (gateway != null)
             {
                 foreach (var ext in gateway.ListConnectedTools()
+                             .Where(x => SessionToolAccessScope.IsAllowed(x.FullName))
                              .Where(x => string.IsNullOrEmpty(kw)
                                  || x.FullName.Contains(kw, StringComparison.OrdinalIgnoreCase)
                                  || x.Description.Contains(kw, StringComparison.OrdinalIgnoreCase))

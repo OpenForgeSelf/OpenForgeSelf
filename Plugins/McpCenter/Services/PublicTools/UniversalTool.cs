@@ -84,6 +84,17 @@ public class UniversalTool : IToolFunctionExtension
                 return JsonSerializer.Serialize(new { success = false, error = "universal_tool cannot invoke itself" }, ForgeJson.Default);
             }
 
+            // 2b. 网关不扩权：只读/标准/完全访问三档都可挂本工具，但只能转发当前会话允许的目标。
+            if (!SessionToolAccessScope.IsAllowed(toolName))
+            {
+                XTrace.Log.Warn("[McpCenter] universal_tool 拒绝越权转发：{0}", toolName);
+                return JsonSerializer.Serialize(new
+                {
+                    success = false,
+                    error = $"当前权限档位或会话工具范围不允许调用「{toolName}」。万能工具不能扩大权限。"
+                }, ForgeJson.Default);
+            }
+
             // 3. v1.9.0 外部 MCP 工具直调：mcp.<服务器id>.<工具名> 经本插件提供的跨插件契约转发
             //    （外部工具不注册进宿主 IToolRegistry——决策 D10，故必在注册表分发之前分流）
             if (toolName.StartsWith(McpExternalToolNames.Prefix, StringComparison.Ordinal))

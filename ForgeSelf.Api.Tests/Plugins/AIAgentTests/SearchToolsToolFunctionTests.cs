@@ -463,4 +463,21 @@ public class SearchToolsToolFunctionTests
         Assert.Equal("read_file", root.GetProperty("tools")[0].GetProperty("name").GetString());
         Assert.Equal("registry", root.GetProperty("tools")[0].GetProperty("source").GetString());
     }
+
+    [Fact]
+    public async Task Execute_ScopedSession_OmitsDisallowedTools()
+    {
+        var reg = MakeRegistry(
+            FakeTool("read_file", "read a file"),
+            FakeTool("run_terminal_command", "run a file command"));
+        var tool = CreateTool(MakeContext(reg));
+        using var scope = SessionToolAccessScope.Push(new[] { "universal_tool", "search_tools", "read_file" });
+
+        var json = await tool.ExecuteAsync("""{"keyword":"file"}""");
+        var root = Parse(json);
+        Assert.True(root.GetProperty("success").GetBoolean());
+        var names = root.GetProperty("tools").EnumerateArray().Select(e => e.GetProperty("name").GetString()).ToList();
+        Assert.Contains("read_file", names);
+        Assert.DoesNotContain("run_terminal_command", names);
+    }
 }

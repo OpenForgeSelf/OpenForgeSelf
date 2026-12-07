@@ -207,11 +207,26 @@ public sealed class MafTaskLoopAgent : IAgent, IAsyncDisposable
             // 纯拒绝续跑保持包装，配合 ToolApprovalResponseContent(Approved=false) 生成失败结果、零执行。
             var unwrapForApprovedResume = pendingContinuations.Any(c => c.Approved);
 
+            var allowedTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var definition in _runtime.ToolDefinitions ?? new List<UnifiedToolDefinition>())
+            {
+                if (!string.IsNullOrWhiteSpace(definition.Name))
+                    allowedTools.Add(definition.Name);
+            }
+            if (_options.ToolAllowlist is { Count: > 0 })
+            {
+                foreach (var name in _options.ToolAllowlist)
+                {
+                    if (!string.IsNullOrWhiteSpace(name))
+                        allowedTools.Add(name);
+                }
+            }
+
             foreach (var definition in _runtime.ToolDefinitions ?? new List<UnifiedToolDefinition>())
             {
                 AIFunction registryFn = new RegistryToolFunction(
                     definition.Name, definition.Description, ToJsonElement(definition.Parameters),
-                    _runtime.ToolExecutor, SessionId, bridge, turnId);
+                    _runtime.ToolExecutor, SessionId, bridge, turnId, allowedTools);
                 // P0：高风险工具包 ApprovalRequiredAIFunction（后端硬名单，不信前端）。
                 // B4 防双问：该工具已配置权限策略规则时让位给 ToolRegistry pre-execute 单点决策。
                 var wrapForApproval = !unwrapForApprovedResume

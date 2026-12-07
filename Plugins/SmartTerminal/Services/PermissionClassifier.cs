@@ -66,6 +66,73 @@ public sealed class PermissionClassifier : IPermissionClassifier
             };
         }
 
+        var parts = SplitStatements(text);
+        if (parts.Count <= 1)
+            return ClassifyOne(parts.Count == 1 ? parts[0] : text, mode);
+
+        PermissionClassifyResult? worst = null;
+        foreach (var part in parts)
+        {
+            var one = ClassifyOne(part, mode);
+            worst = worst == null ? one : Stricter(worst, one);
+        }
+        return worst!;
+    }
+
+    /// <summary>
+    /// 按 <c>;</c> / <c>&amp;&amp;</c> / <c>||</c> / 换行拆语句。引号内的分号留在同一段，避免路由层把命令截断。
+    /// 单竖线管道不拆，仍整段过同一套高危规则。
+    /// </summary>
+    internal static List<string> SplitStatements(string command)
+    {
+        var parts = new List<string>();
+        var sb = new System.Text.StringBuilder();
+        char? quote = null;
+        for (var i = 0; i < command.Length; i++)
+        {
+            var ch = command[i];
+            if (quote != null)
+            {
+                sb.Append(ch);
+                var escaped = quote == '"' && i > 0 && command[i - 1] == '`';
+                if (ch == quote && !escaped) quote = null;
+                continue;
+            }
+
+            if (ch is '"' or '\'')
+            {
+                quote = ch;
+                sb.Append(ch);
+                continue;
+            }
+
+            var two = false;
+            var sep = ch is ';' or '\n' or '\r';
+            if (!sep && i + 1 < command.Length
+                && ((ch == '&' && command[i + 1] == '&') || (ch == '|' && command[i + 1] == '|')))
+            {
+                sep = true;
+                two = true;
+            }
+            if (!sep)
+            {
+                sb.Append(ch);
+                continue;
+            }
+
+            var part = sb.ToString().Trim();
+            if (part.Length > 0) parts.Add(part);
+            sb.Clear();
+            if (two) i++;
+        }
+
+        var tail = sb.ToString().Trim();
+        if (tail.Length > 0) parts.Add(tail);
+        return parts.Count == 0 ? [command] : parts;
+    }
+
+    private PermissionClassifyResult ClassifyOne(string text, PermissionMode mode)
+    {
         RuleSet rules;
         lock (_lock) rules = _rules;
 
@@ -107,13 +174,35 @@ public sealed class PermissionClassifier : IPermissionClassifier
         }
 
         // 4) Read / unknown → 未知按 Write（fail-safe 偏 AskWrite）
-        if (HitAny(tokens, rules.ReadAllow) || IsLikelyRead(tokens))
+        if (HitAny(tokens, rules.ReadAllow) || IsLikelyRead(tokens) || IsVariableInspection(text))
         {
             return Decide(CommandRiskClass.Read, mode, $"readAllow:{first}", "判定为只读/探测类");
         }
 
         return Decide(CommandRiskClass.Write, mode, "unknown:fail-safe-write", "未识别命令按写/副作用处理（fail-safe）");
     }
+
+    private static PermissionClassifyResult Stricter(PermissionClassifyResult left, PermissionClassifyResult right)
+    {
+        var leftRank = DecisionRank(left.Decision) * 10 + RiskRank(left.Risk);
+        var rightRank = DecisionRank(right.Decision) * 10 + RiskRank(right.Risk);
+        return rightRank > leftRank ? right : left;
+    }
+
+    private static int DecisionRank(ApprovalDecision decision) => decision switch
+    {
+        ApprovalDecision.Deny => 3,
+        ApprovalDecision.Ask => 2,
+        _ => 1
+    };
+
+    private static int RiskRank(CommandRiskClass risk) => risk switch
+    {
+        CommandRiskClass.Deny => 4,
+        CommandRiskClass.HighRisk => 3,
+        CommandRiskClass.Write => 2,
+        _ => 1
+    };
 
     private static PermissionClassifyResult Decide(CommandRiskClass risk, PermissionMode mode, string rule, string reason)
     {
@@ -182,7 +271,18 @@ public sealed class PermissionClassifier : IPermissionClassifier
     {
         if (tokens.Count == 0) return false;
         var exe = tokens[0];
-        return exe is "cd" or "ls" or "dir" or "pwd" or "type" or "cat" or "echo" or "whoami" or "hostname";
+        return exe is "cd" or "ls" or "dir" or "pwd" or "type" or "cat" or "echo" or "whoami" or "hostname"
+            or "get-location" or "write-output" or "write-host" or "get-childitem" or "get-date"
+            or "get-command" or "get-item" or "get-process" or "test-path" or "resolve-path";
+    }
+
+    /// <summary>形如 <c>$PSVersionTable.PSVersion</c> 的变量查看。赋值、重定向、管道不算只读。</summary>
+    private static bool IsVariableInspection(string text)
+    {
+        var t = text.Trim();
+        if (t.Length < 2 || t[0] != '$') return false;
+        if (t.Contains('=') || t.Contains('>') || t.Contains('<') || t.Contains('|')) return false;
+        return Regex.IsMatch(t, @"^\$[A-Za-z_][\w]*(\.[A-Za-z_][\w]*)*$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     }
 
     private static bool IsHardDenyPattern(string text) =>

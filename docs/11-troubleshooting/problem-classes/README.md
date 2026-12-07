@@ -56,6 +56,7 @@
 | 运行实况列表 / 来源详情信封 / 深链是否打到当前页面 | PC-052 |
 | 任务结果截断 / 历史事件包装 / 流式分片 / 可读回复丢失 | PC-055 |
 | 会话元数据（模型）显示「未记录」/ 运行时 `session.status` 折叠对象 / 存活期回写 | PC-056 |
+| 智能终端 `st_list_sessions` 为空 / `会话不存在` / PTY id 与命令闸不同步 | PC-057 |
 
 ## 台账总表
 
@@ -117,6 +118,7 @@
 | PC-054 | 测试改写进程级全局单例（Config Provider.FileName）不还原不隔离，跨用例泄漏成顺序耦合假 flaky | guarded-partial | G1 active（SharedGlobalStateCollectionGuardTests：UnifyAllConfigFiles 测试调用方必挂集合；基础设施 ModuleInitializer 豁免） | 0 | [PC-054](PC-054-test-global-singleton-state-leak.md) |
 | PC-055 | 任务结果投影丢弃可恢复的真实回复 | guarded | G1 active（真实旧事件形状回归） | 0 | [PC-055](PC-055-readable-reply-evidence-projection.md) |
 | PC-056 | 运行时报告的会话元数据未落库（折叠对象未解析） | guarded | G1×2 active（真实 Worker 回归 + 写库语义守卫） | 0 | [PC-056](PC-056-runtime-metadata-not-persisted-folded-shape.md) |
+| PC-057 | 同一终端会话 id 在列表、执行、读输出三接口间不同步 | guarded | G1 active（PTY 真终端三工具一致性） | 0 | [PC-057](PC-057-terminal-session-registry-split.md) |
 
 ## 悬空检查（每次新增/更新 PC 后核对；Registry 测试自动兜底）
 

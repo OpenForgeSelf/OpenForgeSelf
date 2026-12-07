@@ -14,6 +14,7 @@
 - FR-9 右侧助手复用宿主智能体：rail「AI 助手」嵌入 ai-agent 的 `AgentAssistant`（宿主 `forgeAgentAssistant` 桥 + `/api/agent`），
   自然语言 → `st_run_command` 真执行 → 回显进终端面板；智能体下拉按嵌入参数隐藏（默认「通用助手」），模型仍为下拉；
   写/高风险命令仍人在界面审批，Agent 无自批工具（不提供绕过权限闸的「直接执行」接口）。
+  2026-12-07：界面默认打开的 PTY 真终端（id 形如 `p` + 10 位十六进制）与命令闸会话走同一套 `st_list_sessions` / `st_run_command` / `st_get_output`。三接口对同一个 id 同时认识或同时 `not_found`。只读命令（含 `Get-Location; $PSVersionTable.PSVersion` 与带引号、分号的 `Write-Output`）直接执行；写命令仍 `awaiting_approval`，Agent 不得自批。
 
 ## 用户动线
 菜单「智能终端」（/smart-terminal）进入 → + 建标签 → 输入命令（写命令走审批）→ 审计抽屉查记录；URL 深链直达指定 profile 会话；F5 恢复现场。

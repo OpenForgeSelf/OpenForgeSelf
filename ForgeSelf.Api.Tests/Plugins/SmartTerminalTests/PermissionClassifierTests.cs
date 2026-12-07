@@ -83,6 +83,28 @@ public class PermissionClassifierTests
         deny.Risk.Should().Be(CommandRiskClass.Deny);
         deny.Decision.Should().Be(ApprovalDecision.Deny);
     }
+
+    [Fact]
+    public void 分号连接的只读语句仍放行_引号内分号不拆开_写语句保持询问()
+    {
+        var c = Create();
+        var read = c.Classify("Get-Location; $PSVersionTable.PSVersion", PermissionMode.AskWrite);
+        read.Risk.Should().Be(CommandRiskClass.Read);
+        read.Decision.Should().Be(ApprovalDecision.Allow);
+
+        var quoted = c.Classify("Write-Output \"terminal-test\"; Write-Output \"quote;kept\"", PermissionMode.AskWrite);
+        quoted.Decision.Should().Be(ApprovalDecision.Allow);
+
+        var inside = c.Classify("Write-Output \"a;b\"", PermissionMode.AskWrite);
+        inside.Decision.Should().Be(ApprovalDecision.Allow);
+
+        var write = c.Classify("Get-Location; Set-Content a b", PermissionMode.AskWrite);
+        write.Risk.Should().Be(CommandRiskClass.Write);
+        write.Decision.Should().Be(ApprovalDecision.Ask);
+
+        var risky = c.Classify("echo hi; Remove-Item x", PermissionMode.AskWrite);
+        risky.Decision.Should().NotBe(ApprovalDecision.Allow);
+    }
 }
 
 public class SecretRedactorTests

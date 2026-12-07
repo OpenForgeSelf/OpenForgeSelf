@@ -27,6 +27,7 @@ public sealed class PtySession : IDisposable
     private readonly byte[] _ring = new byte[RingCapacity];
     private int _ringStart;
     private int _ringLen;
+    private long _appended;
     private readonly object _ringLock = new();
     private readonly object _sinkLock = new();
     private readonly byte[] _readBuffer = new byte[16 * 1024];
@@ -107,6 +108,39 @@ public sealed class PtySession : IDisposable
 
     /// <summary>写用户输入（文本，UTF-8 编码后入管道）。</summary>
     public void WriteInput(string text) => WriteInput(Encoding.UTF8.GetBytes(text), Encoding.UTF8.GetByteCount(text));
+
+    /// <summary>已写入环形缓冲的累计字节数。下一次 <see cref="SnapshotSince"/> 用它丢掉更早的屏幕。</summary>
+    public long OutputMark { get { lock (_ringLock) return _appended; } }
+
+    /// <summary>环形回放的当前文本（UTF-8；若像 UTF-16LE 则按 Unicode 解）。不摘掉活动 sink。</summary>
+    public string SnapshotText() => Decode(CopyRing(0));
+
+    /// <summary>只取 <paramref name="mark"/>（某次 <see cref="OutputMark"/>）之后新增的文本。</summary>
+    public string SnapshotSince(long mark) => Decode(CopyRing(mark));
+
+    private byte[] CopyRing(long mark)
+    {
+        lock (_ringLock)
+        {
+            var available = mark <= 0 ? _ringLen : _appended - mark;
+            if (available <= 0) return Array.Empty<byte>();
+            if (available > _ringLen) available = _ringLen;
+            var start = (_ringStart + _ringLen - (int)available) % RingCapacity;
+            if (start < 0) start += RingCapacity;
+            var bytes = new byte[available];
+            for (var i = 0; i < available; i++)
+                bytes[i] = _ring[(start + i) % RingCapacity];
+            return bytes;
+        }
+    }
+
+    private static string Decode(byte[] bytes)
+    {
+        if (bytes.Length == 0) return string.Empty;
+        if (bytes.Length >= 4 && bytes[1] == 0 && bytes[3] == 0)
+            return Encoding.Unicode.GetString(bytes);
+        return Encoding.UTF8.GetString(bytes);
+    }
 
     /// <summary>同步窗口尺寸；xterm 前端 fit 后调用。非法值夹紧到 1~500 / 1~200。</summary>
     public void Resize(int cols, int rows)
@@ -233,6 +267,7 @@ public sealed class PtySession : IDisposable
                 _ring[pos] = data[i];
                 if (_ringLen < RingCapacity) _ringLen++;
                 else _ringStart = (_ringStart + 1) % RingCapacity; // 满则丢最旧
+                _appended++;
             }
         }
     }

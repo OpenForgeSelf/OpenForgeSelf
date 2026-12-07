@@ -150,10 +150,18 @@ public sealed partial class TerminalSessionService
     }
 
     public IReadOnlyList<SessionDto> ListOpenSessions()
-        => _sessions.Values.Where(s => !s.Closed).OrderByDescending(s => s.UpdatedAt).Select(s => ToSessionDto(s)).ToList();
+    {
+        var v2 = _sessions.Values.Where(s => !s.Closed).Select(s => ToSessionDto(s));
+        IEnumerable<SessionDto> pty = _pty == null
+            ? Array.Empty<SessionDto>()
+            : _pty.ListSessions().Where(s => s.IsAlive).Select(ToPtyDto);
+        return v2.Concat(pty).OrderByDescending(s => s.UpdatedAt).ToList();
+    }
 
     public SessionDto GetOpenSession(string id)
-        => ToSessionDto(RequireOpen(id), includeBlocks: false);
+        => TryLivePty(id, out var pty)
+            ? ToPtyDto(pty)
+            : ToSessionDto(RequireOpen(id), includeBlocks: false);
 
     public SessionDto Disconnect(string id)
     {
@@ -229,6 +237,8 @@ public sealed partial class TerminalSessionService
 
     public SubmitCommandResponse SubmitCommand(string sessionId, SubmitCommandRequest request, string source)
     {
+        if (TryLivePty(sessionId, out var pty))
+            return SubmitPtyCommand(pty, request, source);
         var s = RequireOpen(sessionId);
         if (s.Status != "connected" || s.LiveShell is not { IsAlive: true })
             throw SmartTerminalException.Conflict("session_disconnected", "会话未连接");
@@ -313,13 +323,23 @@ public sealed partial class TerminalSessionService
 
     public BlockListDto ListBlocks(string sessionId, int afterSeq)
     {
+        if (TryLivePty(sessionId, out var pty))
+            return ListPtyBlocks(pty, afterSeq);
         var s = RequireOpen(sessionId);
         var items = s.Blocks.Where(b => b.Seq > afterSeq).OrderBy(b => b.Seq).Select(ToBlockDto).ToList();
         return new BlockListDto { Prompt = s.Prompt, Cwd = s.Cwd, Status = SessionStatus(s), Items = items };
     }
 
     public IReadOnlyList<BlockDto> ListCommandHistory(string sessionId)
-        => RequireOpen(sessionId).Blocks.Where(b => b.Kind == "command").OrderBy(b => b.Seq).Select(ToBlockDto).ToList();
+    {
+        if (TryLivePty(sessionId, out var pty))
+        {
+            var mirror = MirrorOf(pty);
+            lock (mirror.Gate)
+                return mirror.Blocks.Where(b => b.Kind == "command").OrderBy(b => b.Seq).Select(ToBlockDto).ToList();
+        }
+        return RequireOpen(sessionId).Blocks.Where(b => b.Kind == "command").OrderBy(b => b.Seq).Select(ToBlockDto).ToList();
+    }
 
     public IReadOnlyList<ApprovalDto> ListApprovalsV2(string? sessionId, string? status)
     {
@@ -352,6 +372,9 @@ public sealed partial class TerminalSessionService
                      || decision.Equals("deny", StringComparison.OrdinalIgnoreCase);
         if (!approve && !reject)
             throw SmartTerminalException.Invalid("decision 必须是 approve 或 reject");
+
+        if (pending.Pty != null)
+            return FinishPtyApproval(pending, approve, source);
 
         var s = pending.Session;
         var block = pending.Block;

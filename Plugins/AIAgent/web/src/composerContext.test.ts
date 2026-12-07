@@ -19,7 +19,7 @@ import {
 const ALL = [
   'read_file', 'todo_list', 'memory_search', 'get_current_time',
   'write_file', 'todo_create', 'memory_add',
-  'run_terminal_command', 'universal_tool', 'sys_kill_process',
+  'run_terminal_command', 'universal_tool', 'list_tools', 'search_tools', 'sys_kill_process',
   'calculate', 'dev_base64_encode',
 ]
 
@@ -31,6 +31,9 @@ describe('权限三档语义', () => {
     expect(toolAllowedInMode('calculate', 'readonly')).toBe(true)
     expect(toolAllowedInMode('get_current_time', 'readonly')).toBe(true)
     expect(toolAllowedInMode('dev_base64_encode', 'readonly')).toBe(true)
+    expect(toolAllowedInMode('universal_tool', 'readonly')).toBe(true)
+    expect(toolAllowedInMode('list_tools', 'readonly')).toBe(true)
+    expect(toolAllowedInMode('search_tools', 'readonly')).toBe(true)
     // 写能力必须被挡住 —— 这几条是本档位的核心承诺
     expect(toolAllowedInMode('write_file', 'readonly')).toBe(false)
     expect(toolAllowedInMode('todo_create', 'readonly')).toBe(false)
@@ -43,7 +46,9 @@ describe('权限三档语义', () => {
     expect(toolAllowedInMode('write_file', 'standard')).toBe(true)
     expect(toolAllowedInMode('todo_create', 'standard')).toBe(true)
     expect(toolAllowedInMode('run_terminal_command', 'standard')).toBe(false)
-    expect(toolAllowedInMode('universal_tool', 'standard')).toBe(false)
+    expect(toolAllowedInMode('universal_tool', 'standard')).toBe(true)
+    expect(toolAllowedInMode('list_tools', 'standard')).toBe(true)
+    expect(toolAllowedInMode('search_tools', 'standard')).toBe(true)
     expect(toolAllowedInMode('sys_kill_process', 'standard')).toBe(false)
   })
 
@@ -89,6 +94,11 @@ describe('deriveToolAllowlist：档位是上限、勾选是收窄', () => {
     expect(st).toContain('write_file')
     expect(st).not.toContain('run_terminal_command')
     expect(st.length).toBeGreaterThan(ro.length)
+    // 万能工具三件在未勾选时三档默认可见（只读/标准都要挂上，不能整项锁在完全访问）
+    for (const pack of ['universal_tool', 'list_tools', 'search_tools']) {
+      expect(ro).toContain(pack)
+      expect(st).toContain(pack)
+    }
   })
 
   it('已勾选时取交集：勾了命令执行但在只读档下仍被剔除', () => {

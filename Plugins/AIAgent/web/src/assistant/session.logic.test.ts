@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentFocusFromQuery, agentRouteQuery, applyEvent, emptyThreadState, extractCodeFences, pickDefaultAgentId, primaryKind, splitProse, statusLabel, stripContextNote, toolApprovalCards, toolExpandText, withContextNote } from './session.logic'
+import { PAGE_TOOL_SCOPE, agentFocusFromQuery, agentRouteQuery, applyEvent, emptyThreadState, extractCodeFences, pickDefaultAgentId, primaryKind, splitProse, statusLabel, stripContextNote, toolApprovalCards, toolExpandText, withContextNote } from './session.logic'
 
 describe('agentFocusFromQuery', () => {
   it('主参数 id 打开对话，planId 打开计划 Run', () => {
@@ -353,5 +353,19 @@ describe('stripContextNote（历史回显摘掉宿主上下文附注）', () => 
   it('没有附注的正文原样返回', () => {
     expect(stripContextNote('普通消息')).toBe('普通消息')
     expect(stripContextNote('')).toBe('')
+  })
+})
+
+
+describe('PAGE_TOOL_SCOPE 默认白名单', () => {
+  it('默认包含文件两件套和万能工具三件，不含 run_terminal_command', () => {
+    const allow = PAGE_TOOL_SCOPE.allow ?? []
+    const allowTools = PAGE_TOOL_SCOPE.allowTools ?? []
+    for (const name of ['list_files', 'write_file', 'universal_tool', 'list_tools', 'search_tools']) {
+      expect(allow).toContain(name)
+      expect(allowTools).toContain(name)
+    }
+    expect(allow).not.toContain('run_terminal_command')
+    expect(allowTools).not.toContain('run_terminal_command')
   })
 })

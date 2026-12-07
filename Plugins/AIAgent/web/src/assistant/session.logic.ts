@@ -10,11 +10,14 @@ import type {
   AgentWorkspaceItemStatus,
   AgentWorkspacePanelId,
 } from './types'
+import { DEFAULT_UNIVERSAL_TOOLS } from '../defaultUniversalTools'
 
-/** /ai-agent 整页与面板演示默认挂上的工具白名单。嵌入方传入 toolScope 时由对方决定。 */
+/** /ai-agent 整页与面板演示默认挂上的工具白名单。嵌入方传入更窄的 toolScope 时由对方决定（只能收缩）。 */
+const PAGE_DEFAULT_TOOLS = ['list_files', 'write_file', ...DEFAULT_UNIVERSAL_TOOLS]
+
 export const PAGE_TOOL_SCOPE: AgentToolScope = {
-  allow: ['list_files', 'write_file'],
-  allowTools: ['list_files', 'write_file'],
+  allow: [...PAGE_DEFAULT_TOOLS],
+  allowTools: [...PAGE_DEFAULT_TOOLS],
 }
 
 /**

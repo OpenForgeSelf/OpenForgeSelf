@@ -136,7 +136,7 @@
             no-match-text="未找到匹配工具"
           >
             <ElOption
-              v-for="t in toolOptions"
+              v-for="t in toolSelectOptions"
               :key="t.name"
               :value="t.name ?? ''"
               :label="t.name ?? ''"
@@ -147,7 +147,7 @@
             </ElOption>
           </ElSelect>
           <p class="aed__hint aed__hint--block">
-            共 {{ toolOptions.length }} 个可用工具 · 留空 = 启用默认作用域（AI Agent + 记忆 + 设计）
+            共 {{ toolSelectOptions.length }} 个可用工具 · 新建留空 = 启用默认作用域（含 universal_tool / list_tools / search_tools）。已有工具会保留，保存时不会把升级补上的三件写丢。
           </p>
         </div>
         <div class="aed__row">
@@ -211,6 +211,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { ElButton, ElDialog, ElMessageBox, ElOption, ElSelect } from 'element-plus'
 import type { AgentDefinition, AgentPersonality, AgentTool, WorkflowItem } from '../types'
+import { mergeToolSelectOptions } from '../defaultUniversalTools'
 import { apiGet, createAgent, deleteAgent, fetchWorkflows, updateAgent } from '../http'
 import TagInput from './TagInput.vue'
 
@@ -279,6 +280,9 @@ const workflowsLoaded = ref(false)
  */
 const toolOptions = ref<AgentTool[]>([])
 const toolsLoaded = ref(false)
+
+/** 下拉选项 = 注册表候选 ∪ 当前已保存工具，避免候选未列出时把升级补上的三件写丢。 */
+const toolSelectOptions = computed(() => mergeToolSelectOptions(toolOptions.value, form.tools))
 
 /** 已选中工作流的展示摘要（对应 workflowIds）。 */
 const associatedWorkflows = computed(() =>

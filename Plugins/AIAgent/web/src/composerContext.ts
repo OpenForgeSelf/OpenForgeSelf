@@ -7,6 +7,8 @@
  * 纯逻辑（无 DOM、无网络），组装结果喂给 agent-core 组件的 config 注入。
  */
 
+import { isDefaultUniversalTool } from './defaultUniversalTools'
+
 /* ================= 权限三档 ================= */
 
 /** 权限档位。readonly=只读 / standard=标准 / full=完全访问。 */
@@ -43,8 +45,8 @@ export function accessModeMeta(mode: AccessMode | string | undefined): AccessMod
  *   根治需 Abstractions 给 AIToolDefinition 补风险元数据（另立项）。
  */
 const FULL_ONLY_TOOLS = new Set([
-  // 执行任意代码 / 命令
-  'run_terminal_command', 'script_exec_code', 'universal_tool',
+  // 执行任意代码 / 命令（不含 universal_tool：它是网关，三档都可挂，转发权由后端按档校验）
+  'run_terminal_command', 'script_exec_code',
   'script_run', 'script_analyze_error', 'script_suggest_fix', 'script_generate',
   'hub_delegate_task', 'workflow_execute', 'sems_run_command',
   // 控制系统状态
@@ -88,6 +90,8 @@ const READONLY_PREFIXES = ['read_', 'list_', 'search_', 'get_', 'view_', 'previe
 function isReadOnlyTool(name: string): boolean {
   const n = String(name ?? '').toLowerCase()
   if (FULL_ONLY_TOOLS.has(n)) return false
+  // 万能工具三件在只读档也可挂载；list_/search_ 本就走前缀，这里把网关本身也放行。
+  if (isDefaultUniversalTool(n)) return true
   if (READONLY_EXTRA_TOOLS.has(n)) return true
   return READONLY_PREFIXES.some((p) => n.startsWith(p))
 }

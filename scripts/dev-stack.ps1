@@ -22,17 +22,21 @@
   宿主以 FORGESelf_INSTANCE_ID 隔离，绕开全局 Mutex，不影响用户正在运行的宿主实例。
 
 .EXAMPLE
-  pwsh scripts/dev-stack.ps1                    # 起后端 7301 + 前端 7399（被占则顺延）
+  pwsh scripts/dev-stack.ps1                    # 起后端 7301 + 前端 7399（被占则顺延），就绪后打开浏览器并注入 token
   pwsh scripts/dev-stack.ps1 -SkipBuild         # 跳过 dotnet build（产物已是最新时）
   pwsh scripts/dev-stack.ps1 -Stop              # 停止并清理状态文件与生成配置
+  pwsh scripts/dev-stack.ps1 -NoOpen            # 仅起栈，不打开浏览器（CI / 自动化）
+  pwsh scripts/dev-stack.ps1 -OpenPath /agents  # 打开时直进 Agent 管理页
 #>
 param(
   [int]$BackendPort = 7301,
   [int]$FrontendPort = 7399,
   [string]$PluginsDir,          # 缺省 <repo>/Plugins（dev 模式加载源码插件）
   [string]$DataRoot,            # 缺省 <repo>/.temp/dev-stack/data（隔离数据根）
+  [string]$OpenPath = '/',      # 打开浏览器时的前端路径（token 走 #token=，与托盘拉起主界面一致）
   [switch]$SkipBuild,
-  [switch]$Stop
+  [switch]$Stop,
+  [switch]$NoOpen               # 不打开浏览器（环境变量 FORGESELF_DEVSTACK_NO_OPEN=1 同等生效）
 )
 
 $ErrorActionPreference = 'Stop'
@@ -96,6 +100,46 @@ function Wait-Http {
         Start-Sleep -Seconds 1
     }
     return 0
+}
+
+function Get-DevStackOpenUrl {
+    param(
+        [Parameter(Mandatory)][string]$FrontendUrl,
+        [Parameter(Mandatory)][string]$Token,
+        [string]$Path = '/'
+    )
+    $normalized = $Path.Trim()
+    if ($normalized -eq '' -or $normalized -eq '/') {
+        $base = $FrontendUrl.TrimEnd('/')
+        return "$base/#token=$([uri]::EscapeDataString($Token))"
+    }
+    if (-not $normalized.StartsWith('/')) { $normalized = "/$normalized" }
+    return "$($FrontendUrl.TrimEnd('/'))$normalized#token=$([uri]::EscapeDataString($Token))"
+}
+
+function Open-DevStackBrowser {
+    param(
+        [Parameter(Mandatory)][string]$Url
+    )
+    try {
+        if ($IsWindows -or $env:OS -match 'Windows') {
+            Start-Process $Url | Out-Null
+            return
+        }
+        if ($IsMacOS) {
+            Start-Process -FilePath 'open' -ArgumentList @($Url) | Out-Null
+            return
+        }
+        if (Get-Command -Name 'xdg-open' -ErrorAction SilentlyContinue) {
+            & xdg-open $Url
+            return
+        }
+        Write-Host "[dev-stack] 当前环境无可用「打开浏览器」命令，请手动访问:" -ForegroundColor Yellow
+        Write-Host "  $Url"
+    } catch {
+        Write-Host "[dev-stack] 打开浏览器失败: $($_.Exception.Message)" -ForegroundColor Yellow
+        Write-Host "  请手动访问: $Url"
+    }
 }
 
 function Stop-DevStack {
@@ -229,12 +273,18 @@ if ($feCode -eq 0) {
     Write-Host "[dev-stack] 前端未就绪，日志: $frontendLog" -ForegroundColor Red
 } else { Write-Host "[dev-stack] 前端就绪 ($feCode)" -ForegroundColor Green }
 
-# 7) 取令牌（写入状态文件，供走查/e2e 复用）
+# 7) 取令牌（写入状态文件，供走查/e2e 复用；宿主首启写配置可能略晚于 health）
 $token = ''
 $cfgPath = Join-Path $DataRoot 'config/ForgeSetting.config'
-if (Test-Path $cfgPath) {
-    try { $token = ((& node (Join-Path $PSScriptRoot 'get-forge-token.cjs') --config $cfgPath | Out-String).Trim()) } catch { }
+$tokenScript = Join-Path $PSScriptRoot 'get-forge-token.cjs'
+for ($i = 0; $i -lt 15 -and -not $token; $i++) {
+    if (Test-Path $cfgPath) {
+        try { $token = ((& node $tokenScript --config $cfgPath | Out-String).Trim()) } catch { }
+    }
+    if (-not $token) { Start-Sleep -Seconds 1 }
 }
+
+$openUrl = if ($token) { Get-DevStackOpenUrl -FrontendUrl "http://localhost:$fePort" -Token $token -Path $OpenPath } else { '' }
 
 $state = [ordered]@{
     backendUrl   = "http://localhost:$bePort"
@@ -246,6 +296,7 @@ $state = [ordered]@{
     dataRoot     = $DataRoot
     pluginsDir   = $PluginsDir
     token        = $token
+    openUrl      = $openUrl
     backendLog   = $backendLog
     frontendLog  = $frontendLog
     startedAt    = (Get-Date).ToString('o')
@@ -260,8 +311,17 @@ Write-Host "  数据根 $DataRoot"
 Write-Host "  插件源 $PluginsDir"
 Write-Host "  状态  $statePath"
 if ($token) { Write-Host "  令牌  $token" }
+if ($openUrl) { Write-Host "  打开  $openUrl" }
 Write-Host "  停止  pwsh scripts/dev-stack.ps1 -Stop"
 Write-Host "========================================" -ForegroundColor Cyan
+
+$skipOpen = $NoOpen -or ($env:FORGESELF_DEVSTACK_NO_OPEN -eq '1')
+if (-not $skipOpen -and $openUrl -and $feCode -ne 0) {
+    Write-Host "[dev-stack] 正在打开浏览器（#token= 与托盘主界面一致，首屏即可拉插件清单）" -ForegroundColor Cyan
+    Open-DevStackBrowser -Url $openUrl
+} elseif (-not $skipOpen -and -not $openUrl) {
+    Write-Host "[dev-stack] 未读到 ApiToken，已跳过自动打开；待 config 就绪后重跑或手动 #token=" -ForegroundColor Yellow
+}
 
 if ($beCode -eq 0 -or $feCode -eq 0) { exit 1 }
 # 显式 exit 0：后端/前端是长驻子进程，某些调用方（后台任务封装）会把子进程句柄的退出码

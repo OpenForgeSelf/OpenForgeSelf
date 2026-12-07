@@ -6,6 +6,57 @@ using NewLife.Log;
 
 namespace ForgeSelf.Api.Plugins.SmartTerminal.Services;
 
+/// <summary>
+/// st_* 入参读取。属性名大小写不敏感；命令字符串整段取回，不按分号或引号截断。
+/// afterSeq 优先，afterIndex 只是缺省别名。
+/// </summary>
+public static class StToolArgs
+{
+    public static (string? SessionId, string? Command) ReadRun(string? parameters)
+    {
+        using var doc = Parse(parameters);
+        return (Str(doc.RootElement, "sessionId"), Str(doc.RootElement, "command"));
+    }
+
+    public static (string? SessionId, int After) ReadOutput(string? parameters)
+    {
+        using var doc = Parse(parameters);
+        var after = 0;
+        if (!TryInt(doc.RootElement, "afterSeq", out after))
+            TryInt(doc.RootElement, "afterIndex", out after);
+        return (Str(doc.RootElement, "sessionId"), after);
+    }
+
+    private static JsonDocument Parse(string? parameters)
+        => JsonDocument.Parse(string.IsNullOrWhiteSpace(parameters) ? "{}" : parameters);
+
+    private static string? Str(JsonElement root, string name)
+    {
+        if (root.ValueKind != JsonValueKind.Object) return null;
+        foreach (var prop in root.EnumerateObject())
+        {
+            if (string.Equals(prop.Name, name, StringComparison.OrdinalIgnoreCase)
+                && prop.Value.ValueKind == JsonValueKind.String)
+                return prop.Value.GetString();
+        }
+        return null;
+    }
+
+    private static bool TryInt(JsonElement root, string name, out int value)
+    {
+        value = 0;
+        if (root.ValueKind != JsonValueKind.Object) return false;
+        foreach (var prop in root.EnumerateObject())
+        {
+            if (!string.Equals(prop.Name, name, StringComparison.OrdinalIgnoreCase)) continue;
+            if (prop.Value.TryGetInt32(out value)) return true;
+            if (prop.Value.ValueKind == JsonValueKind.String && int.TryParse(prop.Value.GetString(), out value))
+                return true;
+        }
+        return false;
+    }
+}
+
 internal static class ToolJson
 {
     public static readonly JsonSerializerOptions Options = new()
@@ -119,9 +170,7 @@ public sealed class StRunCommandToolFunction : IToolFunctionExtension
     {
         try
         {
-            using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(parameters) ? "{}" : parameters);
-            var sessionId = doc.RootElement.TryGetProperty("sessionId", out var s) ? s.GetString() : null;
-            var command = doc.RootElement.TryGetProperty("command", out var c) ? c.GetString() : null;
+            var (sessionId, command) = StToolArgs.ReadRun(parameters);
             if (string.IsNullOrWhiteSpace(sessionId) || string.IsNullOrWhiteSpace(command))
                 return Task.FromResult(ToolJson.Fail("sessionId 与 command 必填"));
             using var scope = _sp.CreateHostScope();
@@ -160,11 +209,7 @@ public sealed class StGetOutputToolFunction : IToolFunctionExtension
     {
         try
         {
-            using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(parameters) ? "{}" : parameters);
-            var sessionId = doc.RootElement.TryGetProperty("sessionId", out var s) ? s.GetString() : null;
-            var after = 0;
-            if (doc.RootElement.TryGetProperty("afterSeq", out var seq) && seq.TryGetInt32(out var seqN)) after = seqN;
-            else if (doc.RootElement.TryGetProperty("afterIndex", out var a) && a.TryGetInt32(out var n)) after = n;
+            var (sessionId, after) = StToolArgs.ReadOutput(parameters);
             if (string.IsNullOrWhiteSpace(sessionId)) return Task.FromResult(ToolJson.Fail("sessionId 必填"));
             using var scope = _sp.CreateHostScope();
             var svc = scope.ServiceProvider.GetRequiredService<ISmartTerminalV2>();
@@ -184,7 +229,7 @@ public sealed class StListSessionsToolFunction : IToolFunctionExtension
     public string Id => "smart-terminal.list_sessions";
     public string Name => "st_list_sessions";
     public string PluginId { get; }
-    public string Description => "列出当前内存中的智能终端会话。";
+    public string Description => "列出当前打开的智能终端会话，含命令闸会话与 PTY 真终端。同一 id 在本工具、st_run_command、st_get_output 三处同时可见或同时不存在。";
     public string ParametersJsonSchema => """{"type":"object","properties":{}}""";
     public Task<string> ExecuteAsync(string parameters)
     {

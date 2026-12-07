@@ -36,7 +36,9 @@ public sealed partial class TerminalSessionService : ITerminalSessionService, IS
     private readonly IAuditLogStore _audit;
     private readonly IStCatalog _catalog;
     private readonly IStHostGateway? _host;
+    private readonly PtySessionService? _pty;
     private readonly ConcurrentDictionary<string, SessionState> _sessions = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, PtyMirror> _ptyMirrors = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, PendingState> _pending = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _modeLock = new();
     private PermissionMode _globalMode = PermissionMode.AskWrite;
@@ -46,13 +48,15 @@ public sealed partial class TerminalSessionService : ITerminalSessionService, IS
         IPermissionClassifier classifier,
         IAuditLogStore audit,
         IStCatalog? catalog = null,
-        IStHostGateway? host = null)
+        IStHostGateway? host = null,
+        PtySessionService? pty = null)
     {
         _shells = shells;
         _classifier = classifier;
         _audit = audit;
         _catalog = catalog ?? new StMemoryCatalog();
         _host = host;
+        _pty = pty;
     }
 
     public IReadOnlyList<ShellProfileDto> ListShells() => _shells.ListProfiles();
@@ -1053,6 +1057,18 @@ public sealed partial class TerminalSessionService : ITerminalSessionService, IS
         public BlockState Block { get; init; } = new();
         public string RawCommand { get; init; } = string.Empty;
         public DateTimeOffset ExpiresAt { get; init; }
+        /// <summary>非空表示这条审批属于 PTY 真终端，批准后写入该会话而不是 V2 壳。</summary>
+        public PtySession? Pty { get; init; }
+    }
+
+    private sealed class PtyMirror
+    {
+        public List<BlockState> Blocks { get; } = new();
+        public int NextSeq { get; set; } = 1;
+        public string? Cwd { get; set; }
+        public bool Busy { get; set; }
+        public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+        public object Gate { get; } = new();
     }
 
     private sealed class CommandState

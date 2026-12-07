@@ -66,5 +66,6 @@
 | 2026-11-28-installgithooks-guard-decode-mismatch | 2026-11-28 | InstallGitHooksGuardTests 以宿主码页（GBK）解码脚本 UTF-8 输出致中文断言红，RunInstall 改走 ProcessOutputText 真源裁决 | [PC-011](../problem-classes/PC-011-process-output-fixed-codepage-decode.md) | Verified | [case](2026-11-28-installgithooks-guard-decode-mismatch.md) |
 | 2026-11-28-forgeconfig-global-filename-leak | 2026-11-28 | QA 对抗探针泄漏进程级 FileName 命中 ForgeConfigTests（假 flaky 实为类顺序耦合），集合 + save/restore 双件套修复 | [PC-054](../problem-classes/PC-054-test-global-singleton-state-leak.md) | Verified | [case](2026-11-28-forgeconfig-global-filename-leak.md) |
 | 2026-11-27-aiagent-session-not-persisted | 2026-11-27 | AI Agent 会话/消息/事件只存内存，宿主重启后全部丢失，带 id 深链打不开会话（PC-052 二次复发：数据存续维度） | [PC-052](../problem-classes/PC-052-runtime-board-list-not-the-list-shown.md) | Verified | [case](2026-11-27-aiagent-session-not-persisted.md) |
+| 2026-12-07-smart-terminal-pty-session-split | 2026-12-07 | 智能终端 PTY 会话列表为空，读输出报会话不存在 | [PC-057](../problem-classes/PC-057-terminal-session-registry-split.md) | Verified | [case](2026-12-07-smart-terminal-pty-session-split.md) |
 
 **登记规则**：新 case 文件名 = `YYYY-MM-DD-<slug>.md`（id 与文件名逐字一致）；必须同时出现在本表 + 对应 PC §5 案例列表；PC-004（候选）定性后补档。未建 PC 的孤立缺陷事件不得只写 case——先归类（Registry 测试拒绝悬空 case）。

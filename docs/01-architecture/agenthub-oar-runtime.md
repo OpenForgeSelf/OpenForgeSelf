@@ -179,11 +179,11 @@ public interface IAgentRuntime
 | 运行时 | **Node.js ≥ 24**（`package.json` `engines.node`；OAR 0.109 要求） |
 | 包管理 | 在 `Plugins/AgentHub/RuntimeWorker` 内用 **pnpm**（与仓根一致） |
 | 锁版本 | `@botiverse/oar@0.109.0` 精确锁定；升级须另开 pilot + ADR 备注 |
-| 构建 | `pnpm install` → `pnpm run build`；产物 `dist/`（gitignore，发布随插件包或开发机现编） |
+| 构建 | `pnpm install` → `pnpm run build`；产物 `dist/`（gitignore）。**随包构建分发（2026-12-05 用户立）：打包链 `package-plugin.ps1` 自动 `pnpm install --prod` + csproj `BuildRuntimeWorker` target 按源码增量构建，dist 与源码脱节即 fail closed，不在线安装、不手工现编** |
 | 探针 | `pnpm run smoke`（12 步 scripted，零第三方 Agent 二进制） |
 | 启动 | 宿主经 `OarWorkerClient` 拉起 `node <WorkerEntry>`；**禁止**启动时自动 `install` 第三方 Agent |
 | CI / Cloud | 默认镜像若仅 Node 22，须另备 Node ≥24 工具链再跑 Worker smoke/build；**不要**为此把仓根 Node 引擎整体抬到 24（宿主前端仍按仓根约定） |
 | Linux 测宿主 | 过滤/单测若碰 WindowsDesktop 宿主 `runtimeconfig`，沿用既有 strip 夹具；与 Node 版本无关 |
 | 降级 | Worker 不可用或未配置 `WorkerEntryPath` 时，`Transport=Cli` AccessPoint 仍须可 Submit（P4 消费者试点覆盖） |
 
-插件 zip / 宿主 release 链路仍走 `packaging-upgrade-backup.md`；RuntimeWorker 作为 AgentHub 插件内嵌目录随插件版本走，不单独成宿主 versions 层。
+插件 zip / 宿主 release 链路仍走 `packaging-upgrade-backup.md`；RuntimeWorker 作为 AgentHub 插件内嵌目录随插件版本走，不单独成宿主 versions 层。**随包分发内容（2026-12-05 起）**：`src/` + `dist/` + `package.json`/`tsconfig.json` + 生产 `node_modules/`（hoisted 扁平树，`--ignore-scripts` 安装）全部进 zip；安装侧零 npm/pnpm 步骤，解压即用。

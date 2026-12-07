@@ -46,14 +46,47 @@
     </None>
   </ItemGroup>
 
-  <!-- RuntimeWorker 源码随包分发（随打包一起构建后发布）：ts 源 + manifest 进输出目录，
-       node_modules 由打包脚本在源码目录装好、拷贝产物时带上。 -->
-  <ItemGroup>
-    <Content Include="RuntimeWorker\package.json" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="RuntimeWorker\tsconfig.json" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="RuntimeWorker\src\**" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="RuntimeWorker\dist\**" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
+  <!-- RuntimeWorker 源码随包分发（随打包一起构建后发布）：ts 源 + manifest + 生产依赖进输出目录。
+       node_modules 必须随构建输出走：宿主发布链 StageAllPlugins 从 bin 整树 staged，若只在
+       package-plugin.ps1 打包链装依赖，宿主发布包里的插件会缺 oar 依赖（2026-12-06 :51888
+       实测事故，Worker 启动即退出且报 Cannot find package）。此处要求源码目录已有生产依赖
+       （打包脚本或开发者先 pnpm install 生产依赖），缺依赖时构建告警而非失败（允许纯 DLL 开发迭代）。-->
+
+  <!-- RuntimeWorker 随构建产物分发：源码 + dist + 生产 node_modules 全部直拷本工程 bin
+       （供宿主 StageAllPlugins 从插件 bin 整树 staged）。
+       不用 Content/None 类型：它们会经 GetCopyToOutputDirectoryItems 流转到引用工程输出根
+       （Api bin 根多一份脏 RuntimeWorker 进发布 zip，2026-12-07 实测）；Target 直拷零流转。
+       缺 node_modules 只告警不失败（允许纯 DLL 开发迭代）。 -->
+  <Target Name="StageRuntimeWorkerAssets"
+          AfterTargets="Build"
+          Inputs="RuntimeWorker\package.json;RuntimeWorker\tsconfig.json;RuntimeWorker\src\**\*.ts;RuntimeWorker\dist\**\*.js"
+          Outputs="@(RuntimeWorkerAssetsStamp->'$(OutDir)RuntimeWorker\.staged')">
+    <ItemGroup>
+      <_RuntimeWorkerFiles Include="RuntimeWorker\package.json;RuntimeWorker\tsconfig.json" />
+      <_RuntimeWorkerFiles Include="RuntimeWorker\src\**\*.*" />
+      <_RuntimeWorkerFiles Include="RuntimeWorker\dist\**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_RuntimeWorkerFiles)"
+          DestinationFiles="@(_RuntimeWorkerFiles->'$(OutDir)RuntimeWorker\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <MakeDir Directories="$(OutDir)RuntimeWorker" />
+    <Touch Files="$(OutDir)RuntimeWorker\.staged" AlwaysCreate="true" ForceTouch="true" />
+  </Target>
+  <Target Name="StageRuntimeWorkerDeps"
+          AfterTargets="Build"
+          Condition="Exists('RuntimeWorker\node_modules\@botiverse\oar\package.json')">
+    <ItemGroup>
+      <_RuntimeWorkerDepFiles Include="RuntimeWorker\node_modules\**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_RuntimeWorkerDepFiles)"
+          DestinationFiles="@(_RuntimeWorkerDepFiles->'$(OutDir)RuntimeWorker\node_modules\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="WarnRuntimeWorkerDepsMissing"
+          AfterTargets="Build"
+          Condition="!Exists('RuntimeWorker\node_modules\@botiverse\oar\package.json')">
+    <Warning Text="RuntimeWorker/node_modules 缺 @botiverse/oar：本机开发可跳过，但宿主发布包的 Worker 将无法启动。出包前先在 RuntimeWorker 内 pnpm install --prod。" />
+  </Target>
 
   <!-- RuntimeWorker 随包构建（2026-12-05 用户立）：src 或 tsconfig 比任一 dist 产物新就重建，
        tsc 失败即构建失败（不出包、不留「源码在、产物没跟进包」的脱节）。
@@ -61,6 +94,7 @@
        仅少数 CLI 发布机没有 pnpm：已有 dist 时不构建也不报错（UpdateWhenSkipped=true）。 -->
   <ItemGroup>
     <RuntimeWorkerTs Include="RuntimeWorker\src\**\*.ts" />
+    <RuntimeWorkerAssetsStamp Include="RuntimeWorker\.stamp" />
   </ItemGroup>
   <Target Name="BuildRuntimeWorker"
           BeforeTargets="PrepareForBuild"

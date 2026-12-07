@@ -25,7 +25,7 @@ pnpm start       # 读 stdin JSONL，写 stdout JSONL；日志走 stderr
 | 本机开发 | 确认 `node -v` ≥ 24；本目录 `pnpm install && pnpm run smoke` |
 | Cloud / CI 默认 Node 22 | **另备** Node ≥24 工具链后再跑本目录 smoke/build；不要为此把仓根前端 Node 引擎整体抬到 24 |
 | 宿主拉起 | `OarWorkerClient` + `OarWorkerClientOptions.WorkerEntryPath` 指向本 Worker 入口；空路径 = Worker 不可用，**Cli Transport 须仍可降级 Submit** |
-| 发布 | 随 AgentHub 插件版本走（`dist/` 现编或随包）；宿主 zip 结构真源见 `docs/04-standards/packaging-upgrade-backup.md`；契约摘要见架构真源 §13 |
+| 发布 | **随包构建分发（2026-12-05 起）**：打包链自动 `pnpm install --prod` + csproj `BuildRuntimeWorker` target 增量构建，`src/`+`dist/`+生产 `node_modules/` 全部进插件 zip，安装侧零 npm 步骤；宿主 zip 结构真源见 `docs/04-standards/packaging-upgrade-backup.md`；契约摘要见架构真源 §13 |
 | 禁止 | 绝对路径写入文档/代码；启动时自动 install 第三方 Agent；停/杀用户运行中的宿主 |
 
 ## 协议（节选）

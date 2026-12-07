@@ -63,12 +63,15 @@ public sealed class OarWorkerClient : IAsyncDisposable, IDisposable
             }
             IsAvailable = true;
             _unavailableReason = null;
+            XTrace.Log.Info("[AgentHub] OAR Worker 启动成功: entry={0}; node={1}; protocol={2}; oar={3}",
+                _options.WorkerEntryPath, LastHello.Node, LastHello.ProtocolVersion, LastHello.Oar);
             return true;
         }
         catch (Exception ex)
         {
             MarkUnavailable(ex.Message);
-            XTrace.Log.Warn("OarWorkerClient 启动失败: {0}", ex.Message);
+            XTrace.Log.Warn("OarWorkerClient 启动失败: {0}（Node={1}; Entry={2}）",
+                ex.Message, _options.NodeExecutable, _options.WorkerEntryPath);
             // 只清进程资源、不置 _disposed：在线安装 Worker 后同一单例须能重试启动
             await ReleaseProcessResourcesAsync().ConfigureAwait(false);
             return false;
@@ -466,18 +469,30 @@ public sealed class OarWorkerClient : IAsyncDisposable, IDisposable
         if (proc == null) return;
         try
         {
+            var firstLines = new List<string>();
             while (!ct.IsCancellationRequested && !proc.HasExited)
             {
                 var line = await proc.StandardError.ReadLineAsync(ct).ConfigureAwait(false);
                 if (line == null) break;
-                if (!string.IsNullOrWhiteSpace(line))
+                if (string.IsNullOrWhiteSpace(line)) continue;
+                // Worker 尚未 hello 成功期间的 stderr 一律 Warning：此时进程多半启动失败
+                //（缺依赖/语法错等），这些行是唯一根因线索（2026-12-06 事故：缺 @botiverse/oar
+                // 时 Node 报 ERR_MODULE_NOT_FOUND，旧逻辑只认 [agenthub-runtime] error 前缀
+                // 导致 Debug 级丢弃，日志只见「stdout 已关闭」不见真因）
+                if (!IsAvailable || line.Contains("[agenthub-runtime] error", StringComparison.Ordinal))
                 {
-                    if (line.Contains("[agenthub-runtime] error", StringComparison.Ordinal))
-                        XTrace.Log.Warn("[OAR Worker] {0}", line);
-                    else
-                        XTrace.Log.Debug("[OAR Worker] {0}", line);
+                    XTrace.Log.Warn("[OAR Worker] {0}", line);
+                    if (firstLines.Count < 20) firstLines.Add(line);
+                }
+                else
+                {
+                    XTrace.Log.Debug("[OAR Worker] {0}", line);
                 }
             }
+            // 进程退出且从未 hello 成功 → 启动失败，汇总 stderr 头部帮助定位
+            if (!IsAvailable && firstLines.Count > 0)
+                XTrace.Log.Warn("[OAR Worker] 启动失败 stderr 汇总（前 {0} 行）：{1}",
+                    firstLines.Count, string.Join(" | ", firstLines));
         }
         catch (OperationCanceledException) { /* shutdown */ }
         catch { /* ignore */ }

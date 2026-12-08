@@ -34,7 +34,8 @@ FAIL=0
 # 设计规范守卫（DESIGN.md 门禁三步第 1 步，2026-10-11 用户输入3 立）：
 # 提交触及前端源码（宿主 ForgeSelf.Web/src 或插件 web/src）时，必跑
 # check-style-tokens.mjs（禁新增裸色值）+ check-design-compliance.mjs（禁新增
-# token 族违规/胶囊按钮/玻璃过头/蓝紫渐变），违反即拒绝提交——不许靠自觉。
+# token 族违规/胶囊按钮/玻璃过头/蓝紫渐变）+ check-image-mode-float.mjs
+# （图片模式浮层不得沿用会被抽成透明的页面底色），违反即拒绝提交——不许靠自觉。
 STYLED=$(git diff --cached --name-only --diff-filter=ACMR \
   | grep -E '^(ForgeSelf\.Web/src|Plugins/[^/]+/web/src)/' || true)
 if [ -n "$STYLED" ]; then
@@ -66,7 +67,7 @@ if [ -n "$STYLED" ]; then
       echo "[pre-commit] 棘轮基线按 $MAIN_REF 同步校验（分支基线未改动；校验后恢复）"
     fi
   fi
-  (cd ForgeSelf.Web && node ../scripts/check-style-tokens.mjs && node ../scripts/check-design-compliance.mjs)
+  (cd ForgeSelf.Web && node ../scripts/check-style-tokens.mjs && node ../scripts/check-design-compliance.mjs && node ../scripts/check-image-mode-float.mjs)
   GATE_RC=$?
   if [ -n "$RESTORE_BASELINES" ]; then
     git checkout -- $RESTORE_BASELINES 2>/dev/null || true

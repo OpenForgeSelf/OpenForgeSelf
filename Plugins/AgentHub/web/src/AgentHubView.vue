@@ -2511,6 +2511,25 @@ html.dark .ok-btn--danger:hover {
   overflow: hidden;
   box-shadow: var(--el-box-shadow, 0 12px 32px color-mix(in srgb, var(--el-text-color-primary) 12%, transparent));
 }
+/* 图片模式把 --el-bg-color 置成透明，弹窗若沿用页面底，背后的卡片字会叠进表单。
+   浮层改用玻璃强面。单层只有 0.55/0.62，字仍透得见，故同一 token 叠三层
+   （等效不透明度约 0.91–0.95）。blur 用设计档，不加大。
+   控件的边框/填充在这一模式下也被抽空，在弹窗内就地补回，不影响页面上的卡片。 */
+.app-layout.has-bg-image .ok-modal__box {
+  background-color: var(--glass-strong-bg);
+  background-image:
+    linear-gradient(var(--glass-strong-bg), var(--glass-strong-bg)),
+    linear-gradient(var(--glass-strong-bg), var(--glass-strong-bg));
+  backdrop-filter: blur(var(--glass-blur-strong)) saturate(var(--glass-saturate-strong));
+  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(var(--glass-saturate-strong));
+  border: var(--glass-border);
+  box-shadow: var(--el-box-shadow-dark);
+  --el-border-color: color-mix(in srgb, var(--el-text-color-primary) 22%, transparent);
+  --el-border-color-light: color-mix(in srgb, var(--el-text-color-primary) 14%, transparent);
+  --el-border-color-lighter: color-mix(in srgb, var(--el-text-color-primary) 12%, transparent);
+  --el-fill-color-blank: color-mix(in srgb, var(--el-text-color-primary) 8%, transparent);
+  --el-fill-color-light: color-mix(in srgb, var(--el-text-color-primary) 6%, transparent);
+}
 .ok-modal__box > .ok-modal__title,
 .ok-modal__box > .ok-modal__actions {
   flex-shrink: 0;
@@ -2526,6 +2545,15 @@ html.dark .ok-btn--danger:hover {
   width: min(760px, calc(100vw - 40px));
   max-height: min(80vh, 760px);
   overflow: hidden;
+}
+/* 登记表单自带卡片描边。图片模式下这圈主色边会悬在玻璃面上，变成第二层框。 */
+.app-layout.has-bg-image .ok-modal__box--form > .ok-formbox {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
 }
 .ok-modal__box--models {
   display: flex;

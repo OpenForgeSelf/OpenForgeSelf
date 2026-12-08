@@ -69,6 +69,7 @@
 |---|---|---|
 | `verify-pilot-artifacts.ps1` | PILOT 工件链门禁：核验 `docs/ai/pilot/<task-id>/` 下 00-07 八件工件齐全且关键节存在（防止「文件在但内容空转」）；CI 的 artifact-gate 也跑同一脚本 | `pwsh scripts/verify-pilot-artifacts.ps1 [-TaskId <task-id>] [-RepoRoot <repo>]` |
 | `check-git-content.ps1` | git 内容审计：扫描「不希望提交」的内容——黑名单路径（.env/.pem/*.db/specs 等）+ 高置信敏感内容（sk-xxx/AKIA/ghp_/私钥/JWT 等）+ 低置信 key=value；`-CheckHistory` 扫全部历史提交 | `pwsh scripts/check-git-content.ps1 [-CheckHistory] [-ReportFile <path>] [-SkipLowConfidence]` |
+| `check-image-mode-float.mjs` | 图片模式浮层门禁：页面树里的对话框/抽屉/遮罩不得把底色交给会被改成全透明的 `--el-bg-color` / `--el-bg-color-page` / `--el-fill-color-blank`。新增即红；存量见 `image-mode-float-baseline.json`。`--verbose` 同时列出约 12% 的 overlay 提示 | `node scripts/check-image-mode-float.mjs [--verbose]` |
 
 ---
 

@@ -18,7 +18,7 @@
     "lint:fix": "eslint . --ext .vue,.ts,.tsx --fix",
     "type-check": "vue-tsc -b",
     "check": "vue-tsc -b && eslint . --ext .vue,.ts,.tsx && node scripts/check-component-conventions.mjs && node ../scripts/check-shared-deps.mjs",
-    "design:check": "node ../scripts/check-style-tokens.mjs && node ../scripts/check-design-compliance.mjs",
+    "design:check": "node ../scripts/check-style-tokens.mjs && node ../scripts/check-design-compliance.mjs && node ../scripts/check-image-mode-float.mjs",
     "ct:server": "vite --config ct/vite.config.ts",
     "test:ct": "playwright test --config playwright-ct.config.ts",
     "test:ct:update": "playwright test --config playwright-ct.config.ts --update-snapshots",

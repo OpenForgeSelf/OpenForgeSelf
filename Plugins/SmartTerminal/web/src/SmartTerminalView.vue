@@ -1310,7 +1310,8 @@ function startPoll(s: ViewSession) {
   pollTimers.set(s.id, timer)
 }
 
-function onPromptKey(ev: KeyboardEvent, s: ViewSession) {
+function onPromptKey(ev: Event | KeyboardEvent, s: ViewSession) {
+  if (!(ev instanceof KeyboardEvent)) return
   if (ev.key === 'Enter') {
     ev.preventDefault()
     void submitCommand(s.draft, 'prompt')

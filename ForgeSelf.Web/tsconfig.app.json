@@ -34,7 +34,9 @@
       "vue": ["./node_modules/vue"],
       /* SmartTerminal PTY 面板 import 的 @xterm 同理走宿主这一份（2026-12-03，宿主 package.json 直依赖） */
       "@xterm/xterm": ["./node_modules/@xterm/xterm"],
-      "@xterm/addon-fit": ["./node_modules/@xterm/addon-fit"]
+      "@xterm/addon-fit": ["./node_modules/@xterm/addon-fit"],
+      /* EP 统一合并后插件源码（confirm/toast/视图）显式 import element-plus，同理解析到宿主这一份 */
+      "element-plus": ["./node_modules/element-plus"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.vue"]

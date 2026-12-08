@@ -1,23 +1,5 @@
 [
   {
-    "file": "Plugins/Home/web/src/HomeView.vue",
-    "selector": ".todo-modal-mask",
-    "reason": "遮罩用了图片模式会抽空的 --el-bg-color-page",
-    "expires": "2027-03-07"
-  },
-  {
-    "file": "Plugins/ImGateway/web/src/ImGatewayView.vue",
-    "selector": ".ig-modal",
-    "reason": "扫码弹层遮罩用了会被抽空的 --el-bg-color-page",
-    "expires": "2027-03-07"
-  },
-  {
-    "file": "Plugins/ImGateway/web/src/ImGatewayView.vue",
-    "selector": ".ig-modal__box",
-    "reason": "扫码弹层本体用了会被抽空的 --el-bg-color",
-    "expires": "2027-03-07"
-  },
-  {
     "file": "Plugins/Sems/web/src/CommandList.vue",
     "selector": ".cmddlg__mask",
     "reason": "命令弹层遮罩用了会被抽空的 --el-bg-color-page",

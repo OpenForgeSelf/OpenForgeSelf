@@ -125,7 +125,6 @@ const connFormError = ref('')
 const testResult = ref<TestConnectionResult | null>(null)
 const testing = ref(false)
 const saving = ref(false)
-const deleteTargetId = ref<string | null>(null)
 let destructiveResolver: ((ok: boolean) => void) | null = null
 let pollTimer: ReturnType<typeof setInterval> | null = null
 
@@ -901,7 +900,8 @@ function applyReplyToSet(
   })
   return { action: 'show_result', result: r }
 }
-function onEditorKey(e: KeyboardEvent) {
+function onEditorKey(e: Event | KeyboardEvent) {
+  if (!(e instanceof KeyboardEvent)) return
   if ((e.key === 'Enter' && (e.ctrlKey || e.metaKey)) || e.key === 'F5') {
     e.preventDefault()
     void runFromEditor()
@@ -1422,7 +1422,8 @@ function commitRename(key: string) {
   renamingKey.value = null
   patchTab(key, { title: manualTitle(renameDraft.value) })
 }
-function onRenameKey(e: KeyboardEvent, key: string) {
+function onRenameKey(e: Event | KeyboardEvent, key: string) {
+  if (!(e instanceof KeyboardEvent)) return
   if (e.key === 'Enter') {
     e.preventDefault()
     commitRename(key)
@@ -1896,7 +1897,7 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
             </template>
           </div>
 
-          <div v-if="result?.columns?.length" class="pager" data-testid="pager">
+          <div v-if="result?.columns?.length && activeTab" class="pager" data-testid="pager">
             <el-button class="btn" data-testid="page-prev" :disabled="!canPrev(page)" @click="goResultPage(activeTab.activeResultIndex, page - 1)">‹</el-button>
             <span data-testid="page-label">{{ page }} / {{ totalPages ?? '?' }}</span>
             <el-button class="btn" data-testid="page-next" :disabled="!canNext(page, pageSize, result.total, rows.length)" @click="goResultPage(activeTab.activeResultIndex, page + 1)">›</el-button>
@@ -1905,7 +1906,7 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
                 :model-value="pageSize"
                 data-testid="page-size"
                 class="dba-page-size"
-                @change="(v: number) => changeResultPageSize(activeTab.activeResultIndex, v)"
+                @change="(v: number) => activeTab && changeResultPageSize(activeTab.activeResultIndex, v)"
               >
                 <el-option v-for="s in PAGE_SIZES" :key="s" :value="s" :label="String(s)" />
               </el-select>

@@ -8,6 +8,7 @@
  */
 
 import { computed, ref } from 'vue'
+import { ElSwitch } from 'element-plus'
 import type { TaskEventDto } from './http'
 import { hasReadablePayload, readablePayload, taskEventPayload } from './runtimePresent'
 
@@ -72,10 +73,10 @@ function timeText(ts?: string): string {
       <span class="ok-stream__title">
         事件流（{{ visibleEvents.length }}<template v-if="hiddenCount > 0"> / {{ events.length }}</template>）
       </span>
-      <label v-if="hiddenCount >= 0" class="ok-stream__toggle">
-        <input id="agent-hub-show-meta" name="showMeta" type="checkbox" v-model="showMeta" />
+      <div v-if="hiddenCount >= 0" class="ok-stream__toggle">
+        <ElSwitch id="agent-hub-show-meta" v-model="showMeta" size="small" />
         <span>显示元信息{{ hiddenCount > 0 && !showMeta ? `（已折叠 ${hiddenCount} 条）` : '' }}</span>
-      </label>
+      </div>
     </div>
 
     <div v-if="loading" class="ok-stream__empty">正在读取事件…</div>

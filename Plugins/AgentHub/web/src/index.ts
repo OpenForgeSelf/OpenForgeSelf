@@ -10,6 +10,15 @@
 import { createApp, h } from 'vue'
 import AgentHubView from './AgentHubView.vue'
 import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/input/style/css'
+import 'element-plus/es/components/input-number/style/css'
+import 'element-plus/es/components/select/style/css'
+import 'element-plus/es/components/option/style/css'
+import 'element-plus/es/components/popper/style/css'
+import 'element-plus/es/components/checkbox/style/css'
+import 'element-plus/es/components/switch/style/css'
+import 'element-plus/es/components/dialog/style/css'
+import 'element-plus/es/components/overlay/style/css'
 
 export { AgentHubView }
 export default AgentHubView

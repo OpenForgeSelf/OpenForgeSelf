@@ -8,7 +8,14 @@
 
 import { computed, reactive, watch } from 'vue'
 import type { AgentDto, AgentSaveRequest } from './http'
-import { ElButton } from 'element-plus'
+import {
+  ElButton,
+  ElInput,
+  ElInputNumber,
+  ElOption,
+  ElSelect,
+  ElSwitch,
+} from 'element-plus'
 
 const props = defineProps<{
   agents: AgentDto[]
@@ -159,33 +166,40 @@ function onSubmit() {
     <div class="ok-grid2">
       <div>
         <label class="ok-flabel" for="ok-agent-name">显示名 *</label>
-        <input id="ok-agent-name" name="name" class="ok-input" v-model="form.name" placeholder="例如：本机 Codex" />
+        <ElInput id="ok-agent-name" v-model="form.name" class="ok-ep-field" placeholder="例如：本机 Codex" />
       </div>
       <div>
         <label class="ok-flabel" for="ok-agent-vendor">厂商标识 *（决定用哪个 profile 预填交互口）</label>
-        <input id="ok-agent-vendor" name="vendor" class="ok-input" v-model="form.vendor" list="ok-vendor-presets" placeholder="opencode / codex / qodercli / claude" />
-        <datalist id="ok-vendor-presets">
-          <option v-for="v in VENDOR_PRESETS" :key="v.value" :value="v.value">{{ v.label }}</option>
-        </datalist>
+        <ElSelect
+          id="ok-agent-vendor"
+          v-model="form.vendor"
+          class="ok-ep-field"
+          filterable
+          allow-create
+          default-first-option
+          placeholder="opencode / codex / qodercli / claude"
+        >
+          <ElOption v-for="v in VENDOR_PRESETS" :key="v.value" :label="v.label" :value="v.value" />
+        </ElSelect>
       </div>
       <div>
         <label class="ok-flabel" for="ok-agent-kind">类型</label>
-        <select id="ok-agent-kind" name="kind" class="ok-input" v-model="form.kind">
-          <option value="Coding">Coding（写代码）</option>
-          <option value="Generic">Generic（通用）</option>
-        </select>
+        <ElSelect id="ok-agent-kind" v-model="form.kind" class="ok-ep-field">
+          <ElOption label="Coding（写代码）" value="Coding" />
+          <ElOption label="Generic（通用）" value="Generic" />
+        </ElSelect>
       </div>
       <div>
         <label class="ok-flabel" for="ok-agent-tags">擅长标签（逗号分隔）</label>
-        <input id="ok-agent-tags" name="tags" class="ok-input" v-model="form.tagsText" placeholder="refactor, test, docs" />
+        <ElInput id="ok-agent-tags" v-model="form.tagsText" class="ok-ep-field" placeholder="refactor, test, docs" />
       </div>
       <div>
         <label class="ok-flabel" for="ok-agent-cwd">默认工作目录</label>
-        <input id="ok-agent-cwd" name="defaultCwd" class="ok-input" v-model="form.defaultCwd" placeholder="选择 Agent 运行时的默认工作目录" />
+        <ElInput id="ok-agent-cwd" v-model="form.defaultCwd" class="ok-ep-field" placeholder="Agent 运行时的默认工作目录" />
       </div>
       <div>
         <label class="ok-flabel" for="ok-agent-priority">选路优先级（大者优先）</label>
-        <input id="ok-agent-priority" name="priority" class="ok-input" type="number" v-model.number="form.priority" />
+        <ElInputNumber id="ok-agent-priority" v-model="form.priority" class="ok-ep-field ok-ep-number" :min="0" :step="1" controls-position="right" />
       </div>
     </div>
 
@@ -193,44 +207,41 @@ function onSubmit() {
     <div class="ok-grid3">
       <div>
         <label class="ok-flabel" for="ok-agent-permission">默认权限模式</label>
-        <select id="ok-agent-permission" name="permissionMode" class="ok-input" v-model="form.permissionMode">
-          <option value="read-only">read-only</option>
-          <option value="workspace-write">workspace-write</option>
-          <option value="accept-edits">accept-edits</option>
-        </select>
+        <ElSelect id="ok-agent-permission" v-model="form.permissionMode" class="ok-ep-field">
+          <ElOption label="read-only" value="read-only" />
+          <ElOption label="workspace-write" value="workspace-write" />
+          <ElOption label="accept-edits" value="accept-edits" />
+        </ElSelect>
       </div>
       <div>
         <label class="ok-flabel" for="ok-agent-timeout">执行超时（秒）</label>
-        <input id="ok-agent-timeout" name="timeoutSeconds" class="ok-input" type="number" v-model.number="form.timeoutSeconds" />
+        <ElInputNumber id="ok-agent-timeout" v-model="form.timeoutSeconds" class="ok-ep-field ok-ep-number" :min="1" :step="60" controls-position="right" />
       </div>
       <div>
         <label class="ok-flabel" for="ok-agent-approval-timeout">审批超时（秒，超时按拒绝）</label>
-        <input id="ok-agent-approval-timeout" name="approvalTimeoutSeconds" class="ok-input" type="number" v-model.number="form.approvalTimeoutSeconds" />
+        <ElInputNumber id="ok-agent-approval-timeout" v-model="form.approvalTimeoutSeconds" class="ok-ep-field ok-ep-number" :min="1" :step="30" controls-position="right" />
       </div>
       <div>
         <label class="ok-flabel" for="ok-agent-concurrency">并发上限</label>
-        <input id="ok-agent-concurrency" name="maxConcurrency" class="ok-input" type="number" v-model.number="form.maxConcurrency" />
+        <ElInputNumber id="ok-agent-concurrency" v-model="form.maxConcurrency" class="ok-ep-field ok-ep-number" :min="1" :step="1" controls-position="right" />
       </div>
       <div>
         <label class="ok-flabel" for="ok-agent-allowed-cwds">允许的工作目录（每行一个，空=仅默认目录）</label>
-        <textarea id="ok-agent-allowed-cwds" name="allowedCwds" class="ok-input ok-textarea ok-textarea--sm" v-model="form.allowedCwdsText" rows="3"></textarea>
+        <ElInput id="ok-agent-allowed-cwds" v-model="form.allowedCwdsText" class="ok-ep-field" type="textarea" :rows="3" />
       </div>
       <div>
         <label class="ok-flabel" for="ok-agent-writable-cwds">允许写操作的目录（每行一个，空=全禁写）</label>
-        <textarea id="ok-agent-writable-cwds" name="writableCwds" class="ok-input ok-textarea ok-textarea--sm" v-model="form.writableCwdsText" rows="3"></textarea>
+        <ElInput id="ok-agent-writable-cwds" v-model="form.writableCwdsText" class="ok-ep-field" type="textarea" :rows="3" />
       </div>
     </div>
 
     <div class="ok-grid2">
       <div>
         <label class="ok-flabel" for="ok-agent-notes">备注</label>
-        <input id="ok-agent-notes" name="notes" class="ok-input" v-model="form.notes" placeholder="可选" />
+        <ElInput id="ok-agent-notes" v-model="form.notes" class="ok-ep-field" placeholder="可选" />
       </div>
       <div class="ok-checkline">
-        <label class="ok-scope">
-          <input id="ok-agent-enabled" name="enabled" type="checkbox" v-model="form.enabled" />
-          <span>启用（启用后才可被委派选中）</span>
-        </label>
+        <ElSwitch id="ok-agent-enabled" v-model="form.enabled" active-text="启用（启用后才可被委派选中）" />
       </div>
     </div>
 
@@ -325,14 +336,18 @@ function onSubmit() {
     grid-template-columns: 1fr;
   }
 }
-.ok-textarea--sm {
-  padding: 6px 8px;
-  min-height: 60px;
-  line-height: 1.5;
-}
 .ok-checkline {
   display: flex;
   align-items: flex-end;
   padding-bottom: 8px;
+}
+.ok-ep-field {
+  width: 100%;
+}
+.ok-ep-number {
+  width: 100%;
+}
+.ok-ep-number.el-input-number {
+  width: 100%;
 }
 </style>

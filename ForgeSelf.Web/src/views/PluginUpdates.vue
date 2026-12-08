@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
 import { usePluginStore } from '@/stores/plugin'
 import { useOpenPage } from '@/composables/useOpenPage'
 import PageHead from '@/components/PageHead.vue'
@@ -11,27 +12,36 @@ const { openPage } = useOpenPage()
 const updatingPluginIds = ref<Set<string>>(new Set())
 
 async function handleUpdate(pluginId: string): Promise<void> {
+  const name = pluginStore.updates.find(u => u.pluginId === pluginId)?.pluginName || pluginId
   updatingPluginIds.value.add(pluginId)
   try {
     await pluginStore.updatePlugin(pluginId)
+    ElMessage.success({ message: `「${name}」已切换到暂存的更高版本`, offset: 60 })
   } catch (e) {
-    console.error('更新插件失败:', e)
+    ElMessage.error({ message: `「${name}」更新失败：${e instanceof Error ? e.message : String(e)}`, offset: 60 })
   } finally {
     updatingPluginIds.value.delete(pluginId)
   }
 }
 
 async function handleUpdateAll(): Promise<void> {
-  const ids = pluginStore.updates.map(u => u.pluginId)
-  for (const id of ids) {
-    updatingPluginIds.value.add(id)
+  const pending = pluginStore.updates.map(u => ({ id: u.pluginId, name: u.pluginName || u.pluginId }))
+  const failed: string[] = []
+  for (const item of pending) {
+    updatingPluginIds.value.add(item.id)
     try {
-      await pluginStore.updatePlugin(id)
+      await pluginStore.updatePlugin(item.id)
     } catch (e) {
-      console.error(`更新插件 ${id} 失败:`, e)
+      failed.push(`${item.name}：${e instanceof Error ? e.message : String(e)}`)
     } finally {
-      updatingPluginIds.value.delete(id)
+      updatingPluginIds.value.delete(item.id)
     }
+  }
+  const done = pending.length - failed.length
+  if (failed.length === 0) {
+    ElMessage.success({ message: `已更新 ${done} 个插件`, offset: 60 })
+  } else {
+    ElMessage.error({ message: `成功 ${done} 个，失败 ${failed.length} 个。${failed.join('；')}`, offset: 60 })
   }
 }
 
@@ -39,8 +49,11 @@ function handleViewDetail(pluginId: string): void {
   openPage(`/plugins/${pluginId}`, '插件管理')
 }
 
-function handleRefresh(): void {
-  pluginStore.checkForUpdates()
+async function handleRefresh(): Promise<void> {
+  await pluginStore.checkForUpdates()
+  if (pluginStore.error) {
+    ElMessage.error({ message: pluginStore.error, offset: 60 })
+  }
 }
 
 onMounted(() => {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppLogo from '@/components/AppLogo.vue'
 import { ref, computed, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 import type { PluginDetail } from '@/types/plugin'
 import { PluginState, PluginPermission } from '@/types/plugin'
 import { usePluginStore } from '@/stores/plugin'
@@ -73,8 +74,10 @@ const formattedLastUsed = computed(() => {
 })
 
 async function loadDetail(): Promise<void> {
-  if (props.pluginId) {
-    await pluginStore.loadPluginDetail(props.pluginId)
+  if (!props.pluginId) return
+  await pluginStore.loadPluginDetail(props.pluginId)
+  if (pluginStore.error && !pluginStore.currentPlugin) {
+    ElMessage.error({ message: pluginStore.error, offset: 60 })
   }
 }
 
@@ -85,6 +88,8 @@ function handleClose(): void {
 async function handleToggle(): Promise<void> {
   if (!plugin.value || isToggling.value) return
 
+  const enable = !plugin.value.isEnabled
+  const name = plugin.value.name
   isToggling.value = true
   try {
     if (plugin.value.isEnabled) {
@@ -95,8 +100,9 @@ async function handleToggle(): Promise<void> {
     if (plugin.value) {
       emit('toggle', plugin.value)
     }
+    ElMessage.success({ message: enable ? `已启用「${name}」` : `已禁用「${name}」`, offset: 60 })
   } catch (e) {
-    console.error('切换插件状态失败:', e)
+    ElMessage.error({ message: e instanceof Error ? e.message : '切换插件状态失败', offset: 60 })
   } finally {
     isToggling.value = false
   }

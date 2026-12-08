@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import { usePluginStore } from '@/stores/plugin'
 import PageHead from '@/components/PageHead.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -36,6 +37,7 @@ function handleDrop(event: DragEvent): void {
       installResult.value = null
     } else {
       installResult.value = { success: false, message: '请上传 .zip，或带内嵌清单的 .dll' }
+      ElMessage.warning({ message: '请上传 .zip，或带内嵌清单的 .dll', offset: 60 })
     }
   }
 }
@@ -44,7 +46,15 @@ function handleFileSelect(event: Event): void {
   const target = event.target as HTMLInputElement
   const files = target.files
   if (files && files.length > 0) {
-    selectedFile.value = files[0]
+    const file = files[0]
+    const name = file.name.toLowerCase()
+    if (!name.endsWith('.zip') && !name.endsWith('.dll')) {
+      selectedFile.value = null
+      installResult.value = { success: false, message: '请上传 .zip，或带内嵌清单的 .dll' }
+      ElMessage.warning({ message: '请上传 .zip，或带内嵌清单的 .dll', offset: 60 })
+      return
+    }
+    selectedFile.value = file
     installResult.value = null
   }
 }
@@ -57,13 +67,14 @@ async function handleInstall(): Promise<void> {
 
   try {
     await pluginStore.installPlugin(selectedFile.value)
-    installResult.value = { success: true, message: '插件安装成功！' }
+    installResult.value = { success: true, message: '插件安装成功。可以在插件市场里启用它。' }
+    ElMessage.success({ message: '插件安装成功', offset: 60 })
     selectedFile.value = null
+    await pluginStore.loadPlugins()
   } catch (e) {
-    installResult.value = {
-      success: false,
-      message: e instanceof Error ? e.message : '安装失败'
-    }
+    const message = e instanceof Error ? e.message : '安装失败'
+    installResult.value = { success: false, message }
+    ElMessage.error({ message, offset: 60 })
   } finally {
     isInstalling.value = false
   }
@@ -98,8 +109,9 @@ async function handleExportSelected(): Promise<void> {
       const fileName = `${plugin?.name || id}-${plugin?.version || '1.0.0'}.zip`
       downloadBlob(blob, fileName)
     }
+    ElMessage.success({ message: `已开始下载 ${ids.length} 个插件包`, offset: 60 })
   } catch (e) {
-    console.error('导出失败:', e)
+    ElMessage.error({ message: e instanceof Error ? e.message : '导出失败', offset: 60 })
   } finally {
     isPackaging.value = false
   }
@@ -115,12 +127,17 @@ async function handleExportAll(): Promise<void> {
       const fileName = `${plugin.name}-${plugin.version}.zip`
       downloadBlob(blob, fileName)
     }
+    ElMessage.success({ message: `已开始下载全部 ${pluginStore.plugins.length} 个插件包`, offset: 60 })
   } catch (e) {
-    console.error('导出失败:', e)
+    ElMessage.error({ message: e instanceof Error ? e.message : '导出失败', offset: 60 })
   } finally {
     isPackaging.value = false
   }
 }
+
+onMounted(() => {
+  void pluginStore.loadPlugins()
+})
 
 function downloadBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob)
@@ -242,6 +259,7 @@ function downloadBlob(blob: Blob, fileName: string): void {
           <span v-if="isInstalling" class="btn-spinner" />
           {{ isInstalling ? '安装中...' : '安装插件' }}
         </el-button>
+        <p v-if="!selectedFile && !installResult" class="format-hint">还没有选择文件。拖入或点选 .zip / .dll 后再安装。</p>
       </div>
 
       <div v-else class="export-section">
@@ -258,6 +276,7 @@ function downloadBlob(blob: Blob, fileName: string): void {
             <el-button
               class="action-btn export-selected-btn"
               :disabled="selectedPluginIds.size === 0 || isPackaging"
+              :title="selectedPluginIds.size === 0 ? '先勾选要导出的插件' : '下载选中的插件包'"
               @click="handleExportSelected"
             >
               导出选中

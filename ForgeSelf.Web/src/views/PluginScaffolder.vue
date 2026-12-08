@@ -23,7 +23,7 @@ function selectTemplate(template: PluginTemplateInfo): void {
 }
 
 async function handleGenerate(): Promise<void> {
-  if (!formData.value.name || !formData.value.author) {
+  if (!formData.value.name.trim() || !formData.value.author.trim()) {
     generateResult.value = { success: false, message: '请填写插件名称和作者' }
     return
   }
@@ -64,8 +64,13 @@ function downloadBlob(blob: Blob, fileName: string): void {
   URL.revokeObjectURL(url)
 }
 
-onMounted(() => {
-  pluginStore.loadTemplates()
+onMounted(async () => {
+  await pluginStore.loadTemplates()
+  if (pluginStore.error) {
+    generateResult.value = { success: false, message: pluginStore.error }
+  } else if (pluginStore.templates.length === 0) {
+    generateResult.value = { success: false, message: '没有可用模板。请确认宿主已提供脚手架模板后再试。' }
+  }
 })
 </script>
 
@@ -196,10 +201,15 @@ onMounted(() => {
             {{ generateResult.message }}
           </div>
 
+          <p v-if="!formData.name.trim() || !formData.author.trim()" class="result-message">
+            请填写插件名称和作者后再生成。
+          </p>
           <el-button
             type="primary"
+            native-type="submit"
             class="generate-btn"
-            :disabled="isGenerating || !formData.name || !formData.author"
+            :disabled="isGenerating || !formData.name.trim() || !formData.author.trim()"
+            :title="!formData.name.trim() || !formData.author.trim() ? '请填写插件名称和作者' : '下载插件项目 ZIP'"
           >
             <span v-if="isGenerating" class="btn-spinner" />
             {{ isGenerating ? '生成中...' : '生成插件项目' }}

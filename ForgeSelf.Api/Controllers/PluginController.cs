@@ -26,6 +26,7 @@ public class PluginController : ControllerBase
     private readonly PluginScaffolderService _scaffolderService;
     private readonly PluginUpdateSettingsService _pluginUpdateSettings;
     private readonly PluginSourceResolver? _sources;
+    private readonly PluginHostToolCatalog? _sourceGit;
 
     public PluginController(
         PluginManager pluginManager,
@@ -35,7 +36,8 @@ public class PluginController : ControllerBase
         PluginInstallerService installerService,
         PluginScaffolderService scaffolderService,
         PluginUpdateSettingsService pluginUpdateSettings,
-        PluginSourceResolver? sources = null)
+        PluginSourceResolver? sources = null,
+        PluginHostToolCatalog? sourceGit = null)
     {
         _pluginManager = pluginManager;
         _extensionPointManager = extensionPointManager;
@@ -45,6 +47,7 @@ public class PluginController : ControllerBase
         _scaffolderService = scaffolderService;
         _pluginUpdateSettings = pluginUpdateSettings;
         _sources = sources;
+        _sourceGit = sourceGit;
     }
 
     [HttpGet]
@@ -274,6 +277,60 @@ public class PluginController : ControllerBase
             return StatusCode(500, ApiResponse.Error("更新插件设置失败: " + ex.Message));
         }
     }
+
+    [HttpGet("{pluginId}/source")]
+    public ActionResult<ApiResponse<PluginSourceGitDto>> GetPluginSource(string pluginId)
+    {
+        var missing = MissingSource(pluginId, out var metadata);
+        if (missing != null)
+            return missing;
+        var status = _sourceGit!.ReadSource(pluginId);
+        return Ok(ApiResponse<PluginSourceGitDto>.Ok(ToSourceDto(status, metadata!), "已读取仓库地址"));
+    }
+
+    [HttpPut("{pluginId}/source")]
+    public ActionResult<ApiResponse<PluginSourceGitDto>> SavePluginSource(string pluginId, [FromBody] PluginSourceGitRequest? request)
+    {
+        var missing = MissingSource(pluginId, out var metadata);
+        if (missing != null)
+            return missing;
+        var saved = _sourceGit!.SaveSource(pluginId, request?.Url);
+        var status = _sourceGit.ReadSource(pluginId);
+        if (!saved.Ok)
+            return BadRequest(ApiResponse<PluginSourceGitDto>.Error(saved.Message, 400));
+        return Ok(ApiResponse<PluginSourceGitDto>.Ok(ToSourceDto(status, metadata!), saved.Message));
+    }
+
+    [HttpPost("{pluginId}/source/pull")]
+    public async Task<ActionResult<ApiResponse<PluginSourceGitDto>>> PullPluginSource(string pluginId)
+    {
+        var missing = MissingSource(pluginId, out var metadata);
+        if (missing != null)
+            return missing;
+        var pulled = await _sourceGit!.PullSourceAsync(pluginId, HttpContext.RequestAborted);
+        var status = _sourceGit.ReadSource(pluginId);
+        if (!pulled.Ok)
+            return BadRequest(ApiResponse<PluginSourceGitDto>.Error(pulled.Message, 400));
+        return Ok(ApiResponse<PluginSourceGitDto>.Ok(ToSourceDto(status, metadata!), pulled.Message));
+    }
+
+    private ActionResult<ApiResponse<PluginSourceGitDto>>? MissingSource(string pluginId, out PluginMetadata? metadata)
+    {
+        metadata = _pluginManager.GetPluginMetadata(pluginId);
+        if (metadata == null)
+            return NotFound(ApiResponse<PluginSourceGitDto>.Error("插件不存在", 404));
+        if (_sourceGit == null)
+            return StatusCode(500, ApiResponse<PluginSourceGitDto>.Error("源码仓库服务未注册", 500));
+        return null;
+    }
+
+    private static PluginSourceGitDto ToSourceDto(PluginSourceGitStatus status, PluginMetadata metadata) =>
+        new()
+        {
+            Url = status.Url,
+            SuggestedUrl = metadata.RepositoryUrl ?? string.Empty,
+            Cloned = status.Cloned
+        };
 
     [HttpGet("menu-items")]
     [HttpGet("menus")]
@@ -1102,6 +1159,11 @@ public class RollbackRequest
 public class ActivatePluginRequest
 {
     public string Version { get; set; } = string.Empty;
+}
+
+public class PluginSourceGitRequest
+{
+    public string Url { get; set; } = string.Empty;
 }
 
 public class PluginSourceInstallRequest

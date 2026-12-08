@@ -44,8 +44,8 @@ public sealed class PluginHostToolCatalog
     public void Register(IToolRegistry registry)
     {
         registry.RegisterTool(Tool("plugin.scaffold", "在数据根 plugins/{id}/src 生成独立仓库骨架", ScaffoldAsync));
-        registry.RegisterTool(Tool("plugin.source.clone", "把远程仓库克隆到该插件 src/", CloneAsync));
-        registry.RegisterTool(Tool("plugin.source.sync", "在该插件 src/ 执行 git pull --ff-only", SyncAsync));
+        registry.RegisterTool(Tool("plugin.source.clone", "把远程 https 仓库克隆到该插件 src/，并记住仓库地址", CloneAsync));
+        registry.RegisterTool(Tool("plugin.source.sync", "按已保存的仓库地址快进拉取；尚未克隆且地址已保存时改为克隆", SyncAsync));
         registry.RegisterTool(Tool("plugin.build", "只在该插件 src/ 构建", (p, ct) => VerbAsync(p, "build", ct)));
         registry.RegisterTool(Tool("plugin.test", "只在该插件 src/ 测试", (p, ct) => VerbAsync(p, "test", ct)));
         registry.RegisterTool(Tool("plugin.package", "只在该插件 src/ 打包", (p, ct) => VerbAsync(p, "package", ct)));
@@ -69,35 +69,136 @@ public sealed class PluginHostToolCatalog
         return Ok(job, "骨架已写入 " + src);
     }
 
+    /// <summary>读取已保存的仓库地址，以及 src/ 是否已是 git 仓库。</summary>
+    public PluginSourceGitStatus ReadSource(string pluginId)
+    {
+        var pluginDir = _data.GetPluginDataDirectory(pluginId);
+        var src = PluginVersionLayout.SourceDirectory(pluginDir);
+        return new PluginSourceGitStatus
+        {
+            Url = ReadSavedUrl(pluginDir),
+            Cloned = IsGitRepo(src)
+        };
+    }
+
+    /// <summary>保存或清除插件仓库地址。只接受 https 绝对地址；空字符串表示清除。</summary>
+    public (bool Ok, string Message) SaveSource(string pluginId, string? url)
+    {
+        var pluginDir = _data.GetPluginDataDirectory(pluginId);
+        PluginVersionLayout.EnsureLayout(pluginDir);
+        var trimmed = (url ?? "").Trim();
+        var path = SourceConfigPath(pluginDir);
+        if (trimmed.Length == 0)
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+            return (true, "已清除仓库地址");
+        }
+
+        if (!TryNormalizeHttps(trimmed, out var normalized, out var error))
+            return (false, error);
+
+        File.WriteAllText(path, JsonSerializer.Serialize(new { url = normalized }, ForgeJson.Indented));
+        return (true, "已保存仓库地址");
+    }
+
+    /// <summary>
+    /// 按已保存地址拉取源码：已是 git 仓库则改 remote 后 <c>pull --ff-only</c>；
+    /// 目录为空则克隆。不覆盖非 git 的已有文件，也不替换已安装的版本包。
+    /// </summary>
+    public async Task<(bool Ok, string Message)> PullSourceAsync(string pluginId, CancellationToken cancellationToken)
+    {
+        var pluginDir = _data.GetPluginDataDirectory(pluginId);
+        var url = ReadSavedUrl(pluginDir);
+        if (string.IsNullOrWhiteSpace(url))
+            return (false, "请先保存仓库地址，再拉取代码");
+
+        try
+        {
+            PluginVersionLayout.EnsureLayout(pluginDir);
+            var src = PluginVersionLayout.SourceDirectory(pluginDir);
+            if (IsGitRepo(src))
+            {
+                var remote = await EnsureRemoteAsync(src, url, cancellationToken);
+                if (!remote.Ok)
+                    return remote;
+                var pull = await RunGitAsync($"-C \"{src}\" pull --ff-only", cancellationToken);
+                var detail = DescribeGitFailure(url, pull.Output);
+                var summary = Redact(Summarize(pull.Output));
+                _ = _jobs.Write(pluginDir, "sync", pull.ExitCode == 0, null, pull.ExitCode == 0 ? "已同步" : detail);
+                if (pull.ExitCode == 0)
+                {
+                    var head = string.IsNullOrWhiteSpace(summary)
+                        ? "插件代码已与远程一致。"
+                        : "拉取完成：" + summary + "。";
+                    return (true, head + "这只更新源码目录，不会替换当前已安装的版本。");
+                }
+
+                return (false, "拉取失败" + detail + "。快进拉取不会覆盖已分叉的本地提交。");
+            }
+
+            if (Directory.Exists(src) && Directory.EnumerateFileSystemEntries(src).Any())
+            {
+                _ = _jobs.Write(pluginDir, "clone", false, null, "src 非空");
+                return (false, "源码目录已有文件，且不是 git 仓库，已拒绝覆盖。请先移走该插件 src 目录里的文件。");
+            }
+
+            if (Directory.Exists(src))
+                Directory.Delete(src, true);
+            var clone = await RunGitAsync($"clone -- \"{url}\" \"{src}\"", cancellationToken);
+            var cloneDetail = DescribeGitFailure(url, clone.Output);
+            _ = _jobs.Write(pluginDir, "clone", clone.ExitCode == 0, null, clone.ExitCode == 0 ? "已克隆" : cloneDetail);
+            return clone.ExitCode == 0
+                ? (true, "已把仓库克隆到该插件的源码目录。这不会改当前正在运行的版本。")
+                : (false, "克隆失败" + cloneDetail);
+        }
+        catch (Exception ex)
+        {
+            return (false, "拉取没有执行：" + Redact(ex.Message));
+        }
+    }
+
     private async Task<string> CloneAsync(JsonElement root, CancellationToken cancellationToken)
     {
         var id = Required(root, "pluginId");
         var url = Required(root, "url");
-        if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-            return Fail(null, "只接受 https 克隆地址");
-        var pluginDir = _data.GetPluginDataDirectory(id);
-        PluginVersionLayout.EnsureLayout(pluginDir);
-        var src = PluginVersionLayout.SourceDirectory(pluginDir);
-        if (Directory.Exists(src) && Directory.EnumerateFileSystemEntries(src).Any())
-        {
-            var blocked = _jobs.Write(pluginDir, "clone", false, null, "src 非空");
-            return Fail(blocked, "src 非空，拒绝覆盖");
-        }
-        if (Directory.Exists(src))
-            Directory.Delete(src, true);
-        var result = await RunAsync("git", $"{GitAuthArgs()}clone -- \"{url}\" \"{src}\"", cancellationToken);
-        var job = _jobs.Write(pluginDir, "clone", result.ExitCode == 0, null, result.ExitCode == 0 ? "已克隆" : "克隆失败");
-        return result.ExitCode == 0 ? Ok(job, "已克隆") : Fail(job, "克隆失败");
+        var saved = SaveSource(id, url);
+        if (!saved.Ok)
+            return Fail(null, saved.Message);
+        var (ok, message) = await PullSourceAsync(id, cancellationToken);
+        return ok ? Ok(null, message) : Fail(null, message);
     }
 
     private async Task<string> SyncAsync(JsonElement root, CancellationToken cancellationToken)
     {
         var id = Required(root, "pluginId");
         var pluginDir = _data.GetPluginDataDirectory(id);
+        if (!string.IsNullOrWhiteSpace(ReadSavedUrl(pluginDir)))
+        {
+            var (ok, message) = await PullSourceAsync(id, cancellationToken);
+            return ok ? Ok(null, message) : Fail(null, message);
+        }
+
         var src = PluginVersionLayout.SourceDirectory(pluginDir);
-        var result = await RunAsync("git", $"{GitAuthArgs()}-C \"{src}\" pull --ff-only", cancellationToken);
-        var job = _jobs.Write(pluginDir, "sync", result.ExitCode == 0, null, result.ExitCode == 0 ? "已同步" : "同步失败");
-        return result.ExitCode == 0 ? Ok(job, "已同步") : Fail(job, "同步失败");
+        if (!IsGitRepo(src))
+        {
+            var job = _jobs.Write(pluginDir, "sync", false, null, "未保存仓库地址");
+            return Fail(job, "还没有保存仓库地址，也无法在源码目录里找到已有仓库。请先保存 https 仓库地址。");
+        }
+
+        var result = await RunGitAsync($"-C \"{src}\" pull --ff-only", cancellationToken);
+        var detail = DescribeGitFailure("", result.Output);
+        var summary = Redact(Summarize(result.Output));
+        var syncJob = _jobs.Write(pluginDir, "sync", result.ExitCode == 0, null, result.ExitCode == 0 ? "已同步" : detail);
+        if (result.ExitCode == 0)
+        {
+            var head = string.IsNullOrWhiteSpace(summary)
+                ? "插件代码已与远程一致。"
+                : "拉取完成：" + summary + "。";
+            return Ok(syncJob, head + "这只更新源码目录，不会替换当前已安装的版本。");
+        }
+
+        return Fail(syncJob, "拉取失败" + detail + "。快进拉取不会覆盖已分叉的本地提交。");
     }
 
     private async Task<string> VerbAsync(JsonElement root, string verb, CancellationToken cancellationToken)
@@ -198,6 +299,28 @@ public sealed class PluginHostToolCatalog
     private static string Fail(string? jobId, string message) =>
         JsonSerializer.Serialize(new { ok = false, jobId, message }, ForgeJson.Default);
 
+    private async Task<(bool Ok, string Message)> EnsureRemoteAsync(string src, string url, CancellationToken cancellationToken)
+    {
+        var current = await RunGitAsync($"-C \"{src}\" remote get-url origin", cancellationToken);
+        var verb = current.ExitCode == 0 ? "set-url" : "add";
+        var set = await RunGitAsync($"-C \"{src}\" remote {verb} origin \"{url}\"", cancellationToken);
+        if (set.ExitCode == 0)
+            return (true, "");
+        return (false, "无法把仓库地址写成 origin" + DescribeGitFailure(url, set.Output));
+    }
+
+    private async Task<(int ExitCode, string Output)> RunGitAsync(string args, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await RunAsync("git", GitAuthArgs() + args, cancellationToken);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return (1, "本机没有可用的 git 命令。请先安装 Git，并把它加入 PATH。");
+        }
+    }
+
     private static async Task<(int ExitCode, string Output)> RunAsync(string file, string args, CancellationToken cancellationToken)
     {
         var psi = new ProcessStartInfo(file, args)
@@ -208,9 +331,99 @@ public sealed class PluginHostToolCatalog
             CreateNoWindow = true
         };
         using var process = Process.Start(psi) ?? throw new InvalidOperationException("无法启动 " + file);
+        var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+        var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);
-        return (process.ExitCode, "");
+        var stdout = await stdoutTask;
+        var stderr = await stderrTask;
+        var text = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
+        return (process.ExitCode, text ?? "");
     }
+
+    private static string SourceConfigPath(string pluginDir) =>
+        Path.Combine(PluginVersionLayout.ForgeDirectory(pluginDir), "source.json");
+
+    private static string ReadSavedUrl(string pluginDir)
+    {
+        var path = SourceConfigPath(pluginDir);
+        if (!File.Exists(path))
+            return "";
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            if (doc.RootElement.TryGetProperty("url", out var url) && url.ValueKind == JsonValueKind.String)
+                return (url.GetString() ?? "").Trim();
+        }
+        catch (JsonException)
+        {
+            return "";
+        }
+
+        return "";
+    }
+
+    private static bool IsGitRepo(string src) =>
+        Directory.Exists(Path.Combine(src, ".git")) || File.Exists(Path.Combine(src, ".git"));
+
+    private static bool TryNormalizeHttps(string url, out string normalized, out string error)
+    {
+        normalized = url.Trim();
+        error = "";
+        if (normalized.Contains('"') || normalized.Contains('\n') || normalized.Contains('\r') || normalized.Contains(' '))
+        {
+            error = "仓库地址含有空格或引号，无法保存";
+            return false;
+        }
+
+        if (!Uri.TryCreate(normalized, UriKind.Absolute, out var uri) ||
+            !uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase))
+        {
+            error = "仓库地址必须是 https 开头的绝对地址，例如 https://github.com/owner/repo";
+            return false;
+        }
+
+        return true;
+    }
+
+    private string DescribeGitFailure(string url, string output)
+    {
+        var summary = Redact(Summarize(output));
+        if (string.IsNullOrWhiteSpace(summary))
+            summary = "";
+        else
+            summary = "：" + summary;
+
+        if (url.Contains("github.com", StringComparison.OrdinalIgnoreCase))
+            summary += "。公开仓库可直接拉取；私有仓库需要已绑定 GitHub 账号，并打开「自动附凭据」。";
+        return summary;
+    }
+
+    private string Redact(string? text)
+    {
+        var value = text ?? "";
+        var token = _accounts?.GetBearerToken();
+        if (!string.IsNullOrEmpty(token))
+            value = value.Replace(token, "***", StringComparison.Ordinal);
+        return value.Replace("Authorization: Bearer", "Authorization: ***", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string Summarize(string? text)
+    {
+        var value = (text ?? "").Replace("\r", "").Trim();
+        var lines = value.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (lines.Length == 0)
+            return "";
+        var last = lines[^1];
+        return last.Length > 180 ? last[..180] : last;
+    }
+}
+
+/// <summary>插件源码仓库的已保存地址，以及 src/ 是否已经是 git 仓库。</summary>
+public sealed class PluginSourceGitStatus
+{
+    public string Url { get; init; } = "";
+
+    public bool Cloned { get; init; }
 }
 
 public sealed class PluginHostTool : IToolFunctionExtension

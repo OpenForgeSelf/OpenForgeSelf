@@ -31,6 +31,7 @@ function onBound(accountLogin: string): void {
     v-model="visible"
     title="绑定 GitHub 账号"
     width="480px"
+    append-to-body
     destroy-on-close
     data-test="github-bind-dialog"
   >

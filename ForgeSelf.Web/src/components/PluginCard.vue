@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import type { PluginInfo } from '@/types/plugin'
 import { PluginState } from '@/types/plugin'
 import { usePluginStore } from '@/stores/plugin'
@@ -45,6 +46,8 @@ async function handleToggleClick(event: Event): Promise<void> {
   event.stopPropagation()
   if (isToggling.value) return
 
+  const enable = !props.plugin.isEnabled
+  const name = props.plugin.name
   isToggling.value = true
   try {
     if (props.plugin.isEnabled) {
@@ -53,8 +56,9 @@ async function handleToggleClick(event: Event): Promise<void> {
       await pluginStore.enablePlugin(props.plugin.id)
     }
     emit('toggle', props.plugin)
+    ElMessage.success({ message: enable ? `已启用「${name}」` : `已禁用「${name}」`, offset: 60 })
   } catch (e) {
-    console.error('切换插件状态失败:', e)
+    ElMessage.error({ message: e instanceof Error ? e.message : '切换插件状态失败', offset: 60 })
   } finally {
     isToggling.value = false
   }

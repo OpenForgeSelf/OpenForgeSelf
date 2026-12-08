@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import PageHead from '@/components/PageHead.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import GithubBindDialog from '@/components/github/GithubBindDialog.vue'
+import PluginSourcePanel from '@/components/plugins/PluginSourcePanel.vue'
 import { githubAccountApi } from '@/services/githubAccountApi'
 import { usePluginStore } from '@/stores/plugin'
 import { usePluginManifestStore } from '@/stores/pluginManifest'
@@ -171,15 +172,25 @@ function handleCardClick(plugin: PluginInfo): void {
 }
 
 async function handleToggle(plugin: PluginInfo): Promise<void> {
+  const enable = !plugin.isEnabled
   try {
     if (plugin.isEnabled) {
       await pluginStore.disablePlugin(plugin.id)
     } else {
       await pluginStore.enablePlugin(plugin.id)
     }
+    ElMessage.success({ message: enable ? `已启用「${plugin.name}」` : `已禁用「${plugin.name}」`, offset: 60 })
   } catch (e) {
-    console.error('切换插件状态失败:', e)
+    ElMessage.error({ message: e instanceof Error ? e.message : '切换插件状态失败', offset: 60 })
   }
+}
+
+const sourceVisible = ref(false)
+const sourcePlugin = ref<PluginInfo | null>(null)
+
+function openSource(plugin: PluginInfo): void {
+  sourcePlugin.value = plugin
+  sourceVisible.value = true
 }
 
 const installGithub = ref('')
@@ -253,6 +264,7 @@ function onZipPicked(event: Event): void {
   if (file && !file.name.toLowerCase().endsWith('.zip')) {
     installError.value = '请选择 .zip 安装包'
     installZip.value = null
+    ElMessage.warning({ message: '请选择 .zip 安装包', offset: 60 })
     return
   }
   installZip.value = file
@@ -264,6 +276,7 @@ function onDllPicked(event: Event): void {
   if (file && !file.name.toLowerCase().endsWith('.dll')) {
     installError.value = '请选择带内嵌清单的 .dll'
     installDll.value = null
+    ElMessage.warning({ message: '请选择带内嵌清单的 .dll', offset: 60 })
     return
   }
   installDll.value = file
@@ -315,7 +328,12 @@ async function openVersions(plugin: PluginInfo): Promise<void> {
   versionsLoading.value = true
   try {
     await pluginStore.loadPluginVersions(plugin.id)
-    activeVersions.value = [...pluginStore.versions]
+    if (pluginStore.error) {
+      ElMessage.error({ message: pluginStore.error, offset: 60 })
+      activeVersions.value = []
+    } else {
+      activeVersions.value = [...pluginStore.versions]
+    }
   } catch (e) {
     ElMessage.error({ message: `获取版本历史失败: ${e instanceof Error ? e.message : String(e)}`, offset: 60 })
     activeVersions.value = []
@@ -424,10 +442,12 @@ onMounted(() => {
         <div class="install-box">
           <label class="install-label">GitHub 仓库</label>
           <input v-model="installGithub" class="install-input" type="url" placeholder="https://github.com/owner/repo" />
+          <p class="install-hint">这里安装的是 Release 包。要克隆源码，请在插件卡片上点「源码」。</p>
           <el-button
             type="primary"
             class="install-btn"
             :disabled="installBusy || !installGithub.trim()"
+            :title="installGithub.trim() ? '下载该仓库最新 Release 并安装' : '先填写仓库地址'"
             data-test="install-github-btn"
             @click="installSource('github')"
           >
@@ -530,6 +550,16 @@ onMounted(() => {
       </div>
 
       <EmptyState
+        v-else-if="pluginStore.error && filteredPlugins.length === 0"
+        title="插件列表没有加载出来"
+        :sub="pluginStore.error"
+      >
+        <template #action>
+          <el-button type="primary" @click="loadPlugins">重试</el-button>
+        </template>
+      </EmptyState>
+
+      <EmptyState
         v-else-if="filteredPlugins.length === 0"
         icon=""
         :title="searchKeyword || selectedCategory !== 'all' ? '没有找到插件' : '暂无可用插件'"
@@ -615,17 +645,28 @@ onMounted(() => {
               <el-button
                 v-if="plugin.hasUpdate"
                 size="small"
-                
                 class="update-btn"
+                title="安装已暂存的更高版本。这不是拉取源码。"
                 @click.stop="handleUpdate(plugin)"
               >
-                更新
+                更新版本
+              </el-button>
+              <el-button
+                text
+                size="small"
+                class="source-btn"
+                title="保存 Git 地址并拉取源码"
+                data-test="plugin-source-btn"
+                @click.stop="openSource(plugin)"
+              >
+                源码
               </el-button>
               <el-button
                 size="small"
                 class="toggle-btn"
                 :class="{ active: plugin.isEnabled }"
                 :disabled="plugin.state === PluginState.Error"
+                :title="plugin.state === PluginState.Error ? (plugin.error || '插件处于错误状态，无法切换') : (plugin.isEnabled ? '禁用后页面入口会关闭' : '启用后可以打开插件页面')"
                 @click.stop="handleToggle(plugin)"
               >
                 {{ plugin.isEnabled ? '禁用' : '启用' }}
@@ -637,9 +678,19 @@ onMounted(() => {
       </div>
     </main>
 
+    <ElDialog
+      v-model="sourceVisible"
+      :title="sourcePlugin ? `源码仓库 · ${sourcePlugin.name}` : '源码仓库'"
+      width="520px"
+      append-to-body
+      destroy-on-close
+    >
+      <PluginSourcePanel v-if="sourcePlugin && sourceVisible" :plugin-id="sourcePlugin.id" />
+    </ElDialog>
+
     <ElDialog v-model="versionsVisible" title="版本历史" width="560px" append-to-body>
       <div v-loading="versionsLoading" class="versions-body">
-        <div v-if="!versionsLoading && activeVersions.length === 0" class="versions-empty">暂无版本历史（当前为扁平目录安装）</div>
+        <div v-if="!versionsLoading && activeVersions.length === 0" class="versions-empty">暂无版本历史。扁平目录安装的插件没有可切换的版本快照。</div>
         <div v-for="v in activeVersions" :key="v.version" class="version-row">
           <span class="version-tag">v{{ v.version }}</span>
           <span class="version-time">{{ v.releasedAt ?? '—' }}</span>

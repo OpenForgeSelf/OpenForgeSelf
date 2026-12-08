@@ -700,16 +700,16 @@ export interface SharedProjectDto {
  *
  * 注意响应不是标准 ApiResponse 信封（Sems ProjectsController 直接返回
  * { success, total, projects }），request 的信封剥壳对它不生效，这里自行取 projects。
- * 失败（未装 sems / 鉴权缺失）返回空数组，不阻断委派表单。
+ * 失败（未装 sems / 鉴权缺失）loadFailed=true、projects 为空，不阻断委派表单。
  */
-export async function listSharedProjects(): Promise<SharedProjectDto[]> {
+export async function listSharedProjects(): Promise<{ projects: SharedProjectDto[]; loadFailed: boolean }> {
   try {
     const raw = await request<{ success?: boolean; total?: number; projects?: SharedProjectDto[] } | SharedProjectDto[]>(
       '/api/projects',
     )
-    if (Array.isArray(raw)) return raw
-    return raw?.projects ?? []
+    const projects = Array.isArray(raw) ? raw : (raw?.projects ?? [])
+    return { projects, loadFailed: false }
   } catch {
-    return []
+    return { projects: [], loadFailed: true }
   }
 }

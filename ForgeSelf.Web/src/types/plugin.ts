@@ -146,6 +146,14 @@ export interface PluginUpdateInfo {
   source?: string
 }
 
+/** 插件源码仓库。url 为空表示尚未保存；拉取只更新 src/，不替换已安装版本。 */
+export interface PluginSourceGit {
+  url: string
+  suggestedUrl: string
+  cloned: boolean
+  message?: string
+}
+
 /** 插件更新源配置（2026-09-28，输入27）：localDir 空字符串 = 未配置/停用 */
 export interface PluginUpdateSettings {
   localDir: string

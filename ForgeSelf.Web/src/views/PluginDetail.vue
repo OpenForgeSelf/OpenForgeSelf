@@ -6,6 +6,8 @@ import EmptyState from '@/components/EmptyState.vue'
 import { usePluginStore } from '@/stores/plugin'
 import { useOpenPage } from '@/composables/useOpenPage'
 import { PluginState } from '@/types/plugin'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import PluginSourcePanel from '@/components/plugins/PluginSourcePanel.vue'
 
 const route = useRoute()
 const { openPage } = useOpenPage()
@@ -13,6 +15,7 @@ const pluginStore = usePluginStore()
 
 const isToggling = ref(false)
 const activeTab = ref('overview')
+const versionsError = ref('')
 
 const pluginId = computed(() => route.params.id as string)
 const plugin = computed(() => pluginStore.currentPlugin)
@@ -59,7 +62,8 @@ const formattedUpdatedAt = computed(() => {
 
 async function handleToggle(): Promise<void> {
   if (!plugin.value || isToggling.value) return
-
+  const enable = !plugin.value.isEnabled
+  const name = plugin.value.name
   isToggling.value = true
   try {
     if (plugin.value.isEnabled) {
@@ -67,8 +71,9 @@ async function handleToggle(): Promise<void> {
     } else {
       await pluginStore.enablePlugin(plugin.value.id)
     }
+    ElMessage.success({ message: enable ? `已启用「${name}」` : `已禁用「${name}」`, offset: 60 })
   } catch (e) {
-    console.error('切换插件状态失败:', e)
+    ElMessage.error({ message: e instanceof Error ? e.message : '切换插件状态失败', offset: 60 })
   } finally {
     isToggling.value = false
   }
@@ -76,22 +81,41 @@ async function handleToggle(): Promise<void> {
 
 async function handleUninstall(): Promise<void> {
   if (!plugin.value) return
-  if (!confirm(`确定要卸载插件 "${plugin.value.name}" 吗？`)) return
-
+  const name = plugin.value.name
+  try {
+    await ElMessageBox.confirm(
+      `确定卸载「${name}」？已安装的版本包会被移除，源码目录会保留。`,
+      '卸载插件',
+      { confirmButtonText: '卸载', cancelButtonText: '取消', type: 'warning' }
+    )
+  } catch {
+    return
+  }
   try {
     await pluginStore.uninstallPlugin(plugin.value.id)
+    ElMessage.success({ message: `已卸载「${name}」`, offset: 60 })
     openPage('/plugins', '插件管理')
   } catch (e) {
-    console.error('卸载插件失败:', e)
+    ElMessage.error({ message: e instanceof Error ? e.message : '卸载插件失败', offset: 60 })
   }
 }
 
 async function handleUpdate(): Promise<void> {
   if (!plugin.value) return
   try {
+    await ElMessageBox.confirm(
+      `确定将「${plugin.value.name}」切换到已暂存的更高版本？这不会拉取 Git 源码。`,
+      '更新插件',
+      { confirmButtonText: '更新', cancelButtonText: '取消', type: 'warning' }
+    )
+  } catch {
+    return
+  }
+  try {
     await pluginStore.updatePlugin(plugin.value.id)
+    ElMessage.success({ message: `「${plugin.value?.name ?? '插件'}」已更新到暂存的更高版本`, offset: 60 })
   } catch (e) {
-    console.error('更新插件失败:', e)
+    ElMessage.error({ message: e instanceof Error ? e.message : '更新插件失败', offset: 60 })
   }
 }
 
@@ -99,18 +123,23 @@ function handleBack(): void {
   openPage('/plugins', '插件管理')
 }
 
-onMounted(() => {
-  if (pluginId.value) {
-    pluginStore.loadPluginDetail(pluginId.value)
-    pluginStore.loadPluginVersions(pluginId.value)
+async function loadDetail(id: string): Promise<void> {
+  versionsError.value = ''
+  await pluginStore.loadPluginDetail(id)
+  if (pluginStore.currentPlugin?.id !== id) {
+    versionsError.value = pluginStore.error ?? '插件详情没有加载出来'
+    return
   }
+  await pluginStore.loadPluginVersions(id)
+  versionsError.value = pluginStore.error ?? ''
+}
+
+onMounted(() => {
+  if (pluginId.value) void loadDetail(pluginId.value)
 })
 
 watch(() => route.params.id, (newId) => {
-  if (newId && typeof newId === 'string') {
-    pluginStore.loadPluginDetail(newId)
-    pluginStore.loadPluginVersions(newId)
-  }
+  if (newId && typeof newId === 'string') void loadDetail(newId)
 })
 </script>
 
@@ -206,6 +235,7 @@ watch(() => route.params.id, (newId) => {
         <el-button
           v-for="tab in [
             { key: 'overview', label: '概览' },
+            { key: 'source', label: '源码仓库' },
             { key: 'versions', label: '版本历史' },
             { key: 'screenshots', label: '截图' },
             { key: 'dependencies', label: '依赖和权限' }
@@ -262,11 +292,21 @@ watch(() => route.params.id, (newId) => {
           </div>
         </div>
 
+        <div v-else-if="activeTab === 'source'" class="tab-panel">
+          <div class="section">
+            <h3>Git 仓库</h3>
+            <PluginSourcePanel v-if="plugin" :plugin-id="plugin.id" />
+          </div>
+        </div>
+
         <div v-else-if="activeTab === 'versions'" class="tab-panel">
           <div class="section">
             <h3>版本历史</h3>
-            <div v-if="pluginStore.versions.length === 0" class="empty-state">
-              暂无版本历史记录
+            <div v-if="versionsError" class="empty-state">
+              {{ versionsError }}
+            </div>
+            <div v-else-if="pluginStore.versions.length === 0" class="empty-state">
+              暂无版本历史。扁平目录安装的插件没有可切换的版本快照。
             </div>
             <div v-else class="versions-list">
               <div

@@ -11,6 +11,7 @@ vi.mock('element-plus', async (importOriginal) => {
     ElMessage: {
       success: vi.fn(),
       warning: vi.fn(),
+      info: vi.fn(),
       error: vi.fn(),
     },
   }
@@ -20,6 +21,7 @@ vi.mock('@/services/pluginApi', () => ({
   pluginApi: {
     fetchPluginUpdateSettings: vi.fn(),
     updatePluginUpdateSettings: vi.fn(),
+    fetchPlugins: vi.fn().mockResolvedValue([]),
   },
 }))
 

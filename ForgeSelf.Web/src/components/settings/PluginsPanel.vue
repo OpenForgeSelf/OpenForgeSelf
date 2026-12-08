@@ -1,25 +1,21 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { Plus, FolderOpened } from '@element-plus/icons-vue'
+import { getCurrentInstance, onMounted, ref } from 'vue'
+import { getActivePinia } from 'pinia'
 import { ElMessage } from 'element-plus'
 import { pluginApi } from '@/services/pluginApi'
+import { useOpenPage } from '@/composables/useOpenPage'
+import type { PluginInfo } from '@/types/plugin'
+import PluginSourcePanel from '@/components/plugins/PluginSourcePanel.vue'
 
-interface PluginItem {
-  name: string
-  icon: string
-  version: string
-  enabled: boolean
-}
+const appRouter = getCurrentInstance()?.appContext.config.globalProperties.$router as
+  | { push: (to: string) => Promise<unknown> }
+  | undefined
 
-const plugins = ref<PluginItem[]>([
-  { name: 'JSON 格式化', icon: 'M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zM6 20V4h7v5h5v11H6z', version: 'v1.2.0', enabled: true },
-  { name: '正则测试器', icon: 'M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zM6 20V4h7v5h5v11H6z', version: 'v1.0.3', enabled: true },
-  { name: '图片压缩', icon: 'M21 19V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2zM8.5 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3zm10.5 5l-4-4-4 4-3-3-4 4', version: 'v0.9.1', enabled: false },
-])
-
-function togglePlugin(index: number): void {
-  plugins.value[index].enabled = !plugins.value[index].enabled
-}
+const plugins = ref<PluginInfo[]>([])
+const listError = ref('')
+const listLoading = ref(false)
+const togglingId = ref('')
+const sourcePlugin = ref<PluginInfo | null>(null)
 
 // ── 插件更新源（本地包目录，2026-09-28 输入27；与宿主「版本更新-更新源配置」分离） ──
 const localDir = ref('')
@@ -48,7 +44,60 @@ async function onSaveUpdateSource(): Promise<void> {
   }
 }
 
-onMounted(loadUpdateSource)
+async function loadPlugins(): Promise<void> {
+  listLoading.value = true
+  listError.value = ''
+  try {
+    plugins.value = await pluginApi.fetchPlugins()
+  } catch (e) {
+    plugins.value = []
+    listError.value = e instanceof Error ? e.message : '加载插件列表失败'
+    ElMessage.error({ message: listError.value, offset: 60 })
+  } finally {
+    listLoading.value = false
+  }
+}
+
+async function togglePlugin(plugin: PluginInfo): Promise<void> {
+  if (togglingId.value) return
+  const enable = !plugin.isEnabled
+  togglingId.value = plugin.id
+  try {
+    if (enable) await pluginApi.enablePlugin(plugin.id)
+    else await pluginApi.disablePlugin(plugin.id)
+    plugin.isEnabled = enable
+    ElMessage.success({ message: enable ? `已启用「${plugin.name}」` : `已禁用「${plugin.name}」`, offset: 60 })
+  } catch (e) {
+    ElMessage.error({ message: e instanceof Error ? e.message : '切换插件状态失败', offset: 60 })
+  } finally {
+    togglingId.value = ''
+  }
+}
+
+function openSource(plugin: PluginInfo): void {
+  sourcePlugin.value = plugin
+}
+
+function go(path: string, label: string): void {
+  try {
+    if (getActivePinia()) {
+      useOpenPage().openPage(path, label)
+      return
+    }
+  } catch {
+    /* 事件里拿不到注入时，改走应用上的 router */
+  }
+  if (appRouter) {
+    void appRouter.push(path)
+    return
+  }
+  ElMessage.info({ message: `请从侧栏打开「${label}」`, offset: 60 })
+}
+
+onMounted(() => {
+  void loadUpdateSource()
+  void loadPlugins()
+})
 </script>
 
 <template>
@@ -74,42 +123,57 @@ onMounted(loadUpdateSource)
       </div>
     </el-card>
 
-    <!-- 插件列表 -->
-    <el-card shadow="never">
-      <div
-        v-for="(plugin, index) in plugins"
-        :key="plugin.name"
-        class="flex items-center justify-between py-3 border-b border-border-light last:border-b-0"
-      >
-        <div class="flex items-center gap-3">
-          <svg
-            class="w-[18px] h-[18px] text-text-secondary shrink-0"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path :d="plugin.icon" />
-          </svg>
-          <div>
-            <span class="text-sm font-medium text-text">{{ plugin.name }}</span>
-            <p class="text-xs text-text-secondary mt-0.5 mb-0">{{ plugin.version }}</p>
-          </div>
+    <!-- 已安装插件 -->
+    <el-card v-loading="listLoading" shadow="never">
+      <div class="mb-3">
+        <div class="text-base font-medium text-text">已安装插件</div>
+        <div class="text-xs text-text-secondary mt-1">
+          开关会立刻启用或禁用插件。源码用来保存 Git 地址并拉取代码，不会替换当前正在运行的版本包。
         </div>
-        <el-switch
-          :model-value="plugin.enabled"
-          @update:model-value="togglePlugin(index)"
-        />
+      </div>
+      <p v-if="listError" class="text-sm text-[var(--el-color-danger)]">
+        {{ listError }}
+        <el-button text type="primary" @click="loadPlugins">重试</el-button>
+      </p>
+      <p v-else-if="!listLoading && plugins.length === 0" class="text-sm text-text-secondary">
+        还没有安装插件。可以去插件市场安装，或从导入导出页上传安装包。
+      </p>
+      <div
+        v-for="plugin in plugins"
+        :key="plugin.id"
+        class="flex items-center justify-between gap-3 py-3 border-b border-border-light last:border-b-0"
+      >
+        <div class="min-w-0">
+          <span class="text-sm font-medium text-text">{{ plugin.name }}</span>
+          <p class="text-xs text-text-secondary mt-0.5 mb-0">v{{ plugin.version }}</p>
+          <p v-if="plugin.error" class="text-xs text-[var(--el-color-danger)] mt-1 mb-0">{{ plugin.error }}</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <el-button text type="primary" @click="openSource(plugin)">源码</el-button>
+          <el-switch
+            :model-value="plugin.isEnabled"
+            :loading="togglingId === plugin.id"
+            :disabled="togglingId === plugin.id"
+            @update:model-value="togglePlugin(plugin)"
+          />
+        </div>
       </div>
     </el-card>
 
-    <!-- 操作按钮 -->
     <div class="flex items-center gap-3">
-      <el-button :icon="Plus">导入插件</el-button>
-      <el-button :icon="FolderOpened">打开插件目录</el-button>
+      <el-button @click="go('/plugins', '插件市场')">打开插件市场</el-button>
+      <el-button @click="go('/plugins/import-export', '导入导出')">导入导出</el-button>
     </div>
+
+    <el-dialog
+      :model-value="!!sourcePlugin"
+      :title="sourcePlugin ? `源码仓库 · ${sourcePlugin.name}` : '源码仓库'"
+      width="520px"
+      append-to-body
+      destroy-on-close
+      @update:model-value="(open: boolean) => { if (!open) sourcePlugin = null }"
+    >
+      <PluginSourcePanel v-if="sourcePlugin" :plugin-id="sourcePlugin.id" />
+    </el-dialog>
   </div>
 </template>

@@ -23,6 +23,7 @@ import type {
   PluginUpdateInfo,
   PluginUpdateSettings,
   PluginTemplateInfo,
+  PluginSourceGit,
   ScaffoldRequest
 } from '@/types/plugin'
 
@@ -73,7 +74,7 @@ export const pluginApi = {
 
     const response = await authFetch(url)
     if (!response.ok) {
-      throw new Error(`获取插件列表失败: ${response.status}`)
+      throw new Error(await readError(response, '获取插件列表失败'))
     }
     return unwrap<PluginInfo[]>(response)
   },
@@ -94,7 +95,7 @@ export const pluginApi = {
       }
     })
     if (!response.ok) {
-      throw new Error(`启用插件失败: ${response.status}`)
+      throw new Error(await readError(response, '启用插件失败'))
     }
   },
 
@@ -106,7 +107,7 @@ export const pluginApi = {
       }
     })
     if (!response.ok) {
-      throw new Error(`禁用插件失败: ${response.status}`)
+      throw new Error(await readError(response, '禁用插件失败'))
     }
   },
 
@@ -192,7 +193,7 @@ export const pluginApi = {
       method: 'POST'
     })
     if (!response.ok) {
-      throw new Error(`打包插件失败: ${response.status}`)
+      throw new Error(await readError(response, '打包插件失败'))
     }
     return response.blob()
   },
@@ -238,7 +239,7 @@ export const pluginApi = {
       method: 'POST'
     })
     if (!response.ok) {
-      throw new Error(`卸载插件失败: ${response.status}`)
+      throw new Error(await readError(response, '卸载插件失败'))
     }
   },
 
@@ -265,7 +266,7 @@ export const pluginApi = {
   async checkForUpdates(): Promise<PluginUpdateInfo[]> {
     const response = await authFetch(`${API_BASE_URL}/plugin/updates`)
     if (!response.ok) {
-      throw new Error(`检查更新失败: ${response.status}`)
+      throw new Error(await readError(response, '检查更新失败'))
     }
     return unwrap<PluginUpdateInfo[]>(response)
   },
@@ -275,7 +276,7 @@ export const pluginApi = {
       method: 'POST'
     })
     if (!response.ok) {
-      throw new Error(`更新插件失败: ${response.status}`)
+      throw new Error(await readError(response, '更新插件失败'))
     }
   },
 
@@ -286,14 +287,14 @@ export const pluginApi = {
       body: JSON.stringify({ version })
     })
     if (!response.ok) {
-      throw new Error(`回滚插件失败: ${response.status}`)
+      throw new Error(await readError(response, '回滚插件失败'))
     }
   },
 
   async fetchPluginVersions(pluginId: string): Promise<PluginVersionInfo[]> {
     const response = await authFetch(`${API_BASE_URL}/plugin/${pluginId}/versions`)
     if (!response.ok) {
-      throw new Error(`获取版本历史失败: ${response.status}`)
+      throw new Error(await readError(response, '获取版本历史失败'))
     }
     return unwrap<PluginVersionInfo[]>(response)
   },
@@ -301,7 +302,7 @@ export const pluginApi = {
   async fetchScaffoldTemplates(): Promise<PluginTemplateInfo[]> {
     const response = await authFetch(`${API_BASE_URL}/plugin/scaffolder/templates`)
     if (!response.ok) {
-      throw new Error(`获取模板列表失败: ${response.status}`)
+      throw new Error(await readError(response, '获取模板列表失败'))
     }
     return unwrap<PluginTemplateInfo[]>(response)
   },
@@ -313,8 +314,47 @@ export const pluginApi = {
       body: JSON.stringify(request)
     })
     if (!response.ok) {
-      throw new Error(`生成脚手架失败: ${response.status}`)
+      throw new Error(await readError(response, '生成脚手架失败'))
     }
     return response.blob()
+  },
+
+  async fetchPluginSource(pluginId: string): Promise<PluginSourceGit> {
+    const response = await authFetch(`${API_BASE_URL}/plugin/${pluginId}/source`)
+    return readSource(response, '读取仓库地址失败')
+  },
+
+  async savePluginSource(pluginId: string, url: string): Promise<PluginSourceGit> {
+    const response = await authFetch(`${API_BASE_URL}/plugin/${pluginId}/source`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    })
+    return readSource(response, '保存仓库地址失败')
+  },
+
+  async pullPluginSource(pluginId: string): Promise<PluginSourceGit> {
+    const response = await authFetch(`${API_BASE_URL}/plugin/${pluginId}/source/pull`, {
+      method: 'POST'
+    })
+    return readSource(response, '拉取代码失败')
+  }
+}
+
+async function readSource(response: Response, fallback: string): Promise<PluginSourceGit> {
+  let body: { data?: PluginSourceGit; message?: string } = {}
+  try {
+    body = await response.json() as { data?: PluginSourceGit; message?: string }
+  } catch {
+    throw new Error(response.ok ? fallback : `${fallback}: ${response.status}`)
+  }
+  if (!response.ok) {
+    throw new Error(body.message || `${fallback}: ${response.status}`)
+  }
+  return {
+    url: body.data?.url ?? '',
+    suggestedUrl: body.data?.suggestedUrl ?? '',
+    cloned: !!body.data?.cloned,
+    message: body.message || ''
   }
 }

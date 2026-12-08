@@ -93,6 +93,7 @@ declare module 'vue' {
     PermissionPolicyPanel: typeof import('./src/components/settings/PermissionPolicyPanel.vue')['default']
     PluginCard: typeof import('./src/components/PluginCard.vue')['default']
     PluginDetailModal: typeof import('./src/components/PluginDetailModal.vue')['default']
+    PluginSourcePanel: typeof import('./src/components/plugins/PluginSourcePanel.vue')['default']
     PluginsPanel: typeof import('./src/components/settings/PluginsPanel.vue')['default']
     ProcessList: typeof import('./src/components/systemmonitor/ProcessList.vue')['default']
     QrCodeTool: typeof import('./src/components/devtools/QrCodeTool.vue')['default']

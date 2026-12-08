@@ -117,21 +117,33 @@ public class OutboundSocketResilienceHandlerTests
     }
 
     [Fact]
-    public async Task AccessDenied_持续失败_耗尽后抛带处置指引的中文诊断()
+    public async Task AccessDenied_持续失败_扫穿动态段宽度后停止并抛中文诊断()
     {
-        var flaky = new FlakyHandler(_ => AccessDenied());
-        var sut = new ForgeSelf.Api.Services.Net.OutboundSocketResilienceHandler(NullLogger<ForgeSelf.Api.Services.Net.OutboundSocketResilienceHandler>.Instance)
+        // RetryDelay 收零退避：6 万次快速扫完（真实间隔 20ms，本测试只验停止条件与诊断，不验时延）
+        var originalDelay = ForgeSelf.Api.Services.Net.OutboundSocketResilienceHandler.RetryDelay;
+        ForgeSelf.Api.Services.Net.OutboundSocketResilienceHandler.RetryDelay = TimeSpan.Zero;
+        try
         {
-            InnerHandler = flaky,
-        };
-        using var client = new HttpClient(sut);
+            var flaky = new FlakyHandler(_ => AccessDenied());
+            var sut = new ForgeSelf.Api.Services.Net.OutboundSocketResilienceHandler(NullLogger<ForgeSelf.Api.Services.Net.OutboundSocketResilienceHandler>.Instance)
+            {
+                InnerHandler = flaky,
+            };
+            using var client = new HttpClient(sut);
 
-        var act = async () => await client.GetAsync("http://gpustack.example/v1/models");
+            var act = async () => await client.GetAsync("http://gpustack.example/v1/models");
 
-        (await act.Should().ThrowAsync<InvalidOperationException>())
-            .WithMessage("*10013*")
-            .WithMessage($"*{DiagKeyword}*");
-        flaky.Attempts.Should().Be(6, "MaxAttempts=6 耗尽后不再重试");
+            (await act.Should().ThrowAsync<InvalidOperationException>())
+                .WithMessage("*10013*")
+                .WithMessage($"*{DiagKeyword}*");
+            flaky.Attempts.Should().Be(
+                ForgeSelf.Api.Services.Net.OutboundSocketResilienceHandler.MaxSweepAttempts,
+                "停止条件 = 尝试次数达到动态端口段全宽（物理上界），非拍脑袋次数");
+        }
+        finally
+        {
+            ForgeSelf.Api.Services.Net.OutboundSocketResilienceHandler.RetryDelay = originalDelay;
+        }
     }
 
     [Fact]
@@ -154,19 +166,31 @@ public class OutboundSocketResilienceHandlerTests
     [Fact]
     public async Task IsAccessDenied_嵌套链深层命中_也能识别()
     {
-        var flaky = new FlakyHandler(_ => new HttpRequestException(
-            "outer",
-            new InvalidOperationException("mid", new SocketException((int)SocketError.AccessDenied))));
-        var sut = new ForgeSelf.Api.Services.Net.OutboundSocketResilienceHandler(NullLogger<ForgeSelf.Api.Services.Net.OutboundSocketResilienceHandler>.Instance)
+        // 与耗尽用例同因：爬穿式重试达 MaxSweepAttempts 次才停，须收零退避否则撞 HttpClient 100s 默认超时
+        var originalDelay = ForgeSelf.Api.Services.Net.OutboundSocketResilienceHandler.RetryDelay;
+        ForgeSelf.Api.Services.Net.OutboundSocketResilienceHandler.RetryDelay = TimeSpan.Zero;
+        try
         {
-            InnerHandler = flaky,
-        };
-        using var client = new HttpClient(sut);
+            var flaky = new FlakyHandler(_ => new HttpRequestException(
+                "outer",
+                new InvalidOperationException("mid", new SocketException((int)SocketError.AccessDenied))));
+            var sut = new ForgeSelf.Api.Services.Net.OutboundSocketResilienceHandler(NullLogger<ForgeSelf.Api.Services.Net.OutboundSocketResilienceHandler>.Instance)
+            {
+                InnerHandler = flaky,
+            };
+            using var client = new HttpClient(sut);
 
-        var act = async () => await client.GetAsync("http://gpustack.example/v1/models");
+            var act = async () => await client.GetAsync("http://gpustack.example/v1/models");
 
-        (await act.Should().ThrowAsync<InvalidOperationException>())
-            .WithMessage($"*{DiagKeyword}*");
-        flaky.Attempts.Should().Be(6, "异常链深层的 AccessDenied 同样识别并走满重试");
+            (await act.Should().ThrowAsync<InvalidOperationException>())
+                .WithMessage($"*{DiagKeyword}*");
+            flaky.Attempts.Should().Be(
+                ForgeSelf.Api.Services.Net.OutboundSocketResilienceHandler.MaxSweepAttempts,
+                "异常链深层的 AccessDenied 同样识别并走满爬穿式重试");
+        }
+        finally
+        {
+            ForgeSelf.Api.Services.Net.OutboundSocketResilienceHandler.RetryDelay = originalDelay;
+        }
     }
 }

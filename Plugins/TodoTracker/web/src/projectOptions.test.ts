@@ -1,6 +1,6 @@
 /**
  * 项目下拉选项映射的纯函数单测。
- * 三处项目选择（顶部新建 / 项目过滤 / 详情关联）共用 toProjectOptions，
+ * 三处项目选择（新建抽屉 / 项目过滤 / 详情关联）共用 toProjectOptions，
  * 这里锁死「id/name/root/taskCount 映射」与「名称缺失回退短路径」口径，
  * 避免改成 Element Plus 下拉后各处的 value/label 对不齐导致关联错项目。
  */

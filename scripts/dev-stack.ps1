@@ -34,6 +34,7 @@ param(
   [string]$PluginsDir,          # 缺省 <repo>/Plugins（dev 模式加载源码插件）
   [string]$DataRoot,            # 缺省 <repo>/.temp/dev-stack/data（隔离数据根）
   [string]$OpenPath = '/',      # 打开浏览器时的前端路径（token 走 #token=，与托盘拉起主界面一致）
+  [string]$InstanceId = 'dev-stack', # 全局 Mutex 后缀；本机已有同名实例时另给一个
   [switch]$SkipBuild,
   [switch]$Stop,
   [switch]$NoOpen               # 不打开浏览器（环境变量 FORGESELF_DEVSTACK_NO_OPEN=1 同等生效）
@@ -226,13 +227,13 @@ Write-Host "[dev-stack] 已生成 dev 配置: $devConfig"
 
 # 4) 起宿主后端（--console 必须打头）
 $env:FORGESELF_DEV_MODE      = '1'
-$env:FORGESelf_INSTANCE_ID   = 'dev-stack'
+$env:FORGESelf_INSTANCE_ID   = $InstanceId
 $env:FORGESELF_PORT          = "$bePort"
 $env:FORGESELF_DATA_ROOT     = $DataRoot
 $env:FORGESELF_NO_TRAY       = '1'
 $env:FORGESELF_PLUGINS_DIR   = $PluginsDir
 
-Write-Host "[dev-stack] 起宿主后端 :$bePort（--console 打头，实例 dev-stack）"
+Write-Host "[dev-stack] 起宿主后端 :$bePort（--console 打头，实例 $InstanceId）"
 # Linux/pwsh 无桌面窗体：-WindowStyle 不被支持；仅 Windows 传 Hidden
 $beStart = @{
     FilePath = 'dotnet'

@@ -297,13 +297,13 @@ export async function loadRecords(): Promise<void> {
   }
 }
 
-export async function createTodo(title: string, projectId?: number): Promise<TodoItem | null> {
+export async function createTodo(body: TodoSaveRequest & { title: string }): Promise<TodoItem | null> {
+  const title = body.title.trim()
+  if (!title) return null
   try {
-    const created = await api.createTodo({ title, projectId })
-    showToast(projectId ? '已创建' : '已创建', 'success')
+    const created = await api.createTodo({ ...body, title })
+    showToast(body.projectId ? '已创建，并关联了项目' : '已创建', 'success')
     await refreshViews()
-    // 创建后自动开抽屉（selectTodo）；概要可见、工作单元默认收起（由 TaskDetail 默认折叠态保证）
-    if (created) await selectTodo(created.id)
     return created ?? null
   } catch (e) {
     showFailure('创建任务', e)

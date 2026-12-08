@@ -1,11 +1,12 @@
 <script setup lang="ts">
 /**
- * 任务详情（抽屉内）：概要恒显 + 分类折叠渐进披露。
+ * 任务详情（抽屉内）：先读后改。
  *
- * 交互口径（plugin-development §3.4 + pilot drawer-progressive）：
+ * 交互口径（plugin-development §3.4）：
  * - **点即保存**：文本栏失焦即回写（只发变化的那一栏）；
- * - **渐进披露**：基本信息 / 项目 / 工作单元 / 范围权限 / 下发委派 / 执行记录默认收起；
- * - **缺项反馈**：点下发或列表「去补齐」时展开工作单元并点名缺项；
+ * - **渐进披露**：项目和工作内容直接可见（缺项展开表单，齐备先读摘要）；
+ *   备注 / 范围 / 下发 / 记录收在「更多」，每行带一行摘要；
+ * - **缺项反馈**：点下发或列表「去补齐」时展开工作内容并点名缺项；
  * - **状态突变要二次确认**：删除/覆盖正文/解除关联走 NotifyHost 确认框；
  * - **可达阶段照服务端 allowedTargets 渲染**，界面不抄流转表。
  */
@@ -16,7 +17,7 @@ import { listArtifactSets } from '../http'
 import { confirmAction, showToast } from '../notify'
 import {
   agentNameOrFallback, agentStatusMeta, copyText, defaultSelectionFor, missingLabels,
-  priorityLabel, projectOptionLabel, shortPath, stageLabel, stageTagType, toProjectOptions
+  projectOptionLabel, shortPath, stageLabel, stageTagType, toProjectOptions
 } from '../actions'
 import type { ArtifactSet, TodoItem } from '../types'
 import type { TagType } from '../actions'
@@ -25,24 +26,27 @@ import { ElButton, ElOption, ElSelect } from 'element-plus'
 const props = defineProps<{ task: TodoItem }>()
 const s = store.state
 
-type SectionKey = 'basic' | 'project' | 'workunit' | 'scope' | 'dispatch' | 'history'
+type SectionKey = 'basic' | 'scope' | 'dispatch' | 'history'
 const openSections = reactive<Record<SectionKey, boolean>>({
   basic: false,
-  project: false,
-  workunit: false,
   scope: false,
   dispatch: false,
   history: false
 })
+/** 缺项时直接编辑；四栏齐备时先展示可读摘要。 */
+const editingWork = ref(false)
+/** 未关联时直接给出选择器；已关联时先展示项目名，点「更换」再选。 */
+const pickingProject = ref(false)
 
 function toggleSection(key: SectionKey): void {
   openSections[key] = !openSections[key]
 }
 
 function expandWorkUnitAndScroll(): void {
-  openSections.workunit = true
+  editingWork.value = true
+  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
   void nextTick(() => {
-    document.querySelector('[data-test="section-workunit"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    document.querySelector('[data-test="section-workunit"]')?.scrollIntoView({ behavior, block: 'start' })
   })
 }
 
@@ -56,8 +60,8 @@ const form = reactive({
 })
 
 const blockReason = ref('')
-/** 详情项目下拉：选中档案 id 即关联（点即保存）；0 = 未关联。 */
-const selectedProjectId = ref(0)
+/** 详情项目下拉：选中档案 id 即关联（点即保存）。未关联用空值，避免下拉把 0 当成选项显示出来。 */
+const selectedProjectId = ref<number | undefined>()
 /**
  * 项目下拉选项（复用已有 listProjects 结果 store.state.projects）。
  * 已关联任务即使档案被清，也把自己的根路径补成兜底项，避免下拉回显空白。
@@ -116,25 +120,35 @@ function fill(t: TodoItem): void {
   form.assignee = t.assignee
   form.priority = t.priority || 1
   form.permissionMode = t.permissionMode || 'read-only'
-  selectedProjectId.value = t.projectId || 0
+  selectedProjectId.value = t.projectId > 0 ? t.projectId : undefined
 }
 
 function resetSections(): void {
   openSections.basic = false
-  openSections.project = false
-  openSections.workunit = false
   openSections.scope = false
   openSections.dispatch = false
   openSections.history = false
+  editingWork.value = (props.task.missing?.length ?? 0) > 0
+  pickingProject.value = !props.task.projectId
+}
+
+function oneLine(text: string, fallback: string): string {
+  const line = text.split('\n').map(part => part.trim()).find(Boolean) ?? ''
+  if (!line) return fallback
+  return line.length > 24 ? `${line.slice(0, 24)}…` : line
 }
 
 fill(props.task)
 syncDelegation(props.task)
+resetSections()
 watch(() => props.task.id, () => {
   fill(props.task)
   syncDelegation(props.task)
   resetSections()
   void store.loadPreview(props.task)
+})
+watch(() => props.task.projectId, (id) => {
+  if (!id) pickingProject.value = true
 })
 
 const dirty = computed(() => {
@@ -148,6 +162,17 @@ const dirty = computed(() => {
 })
 
 const missingText = computed(() => missingLabels(props.task.missing))
+const remarkPreview = computed(() => oneLine(form.remark, '无备注'))
+const scopePreview = computed(() => {
+  if (form.allowedScope.trim() || form.forbiddenScope.trim()) return '已写范围'
+  return form.permissionMode || '未限制'
+})
+const historyPreview = computed(() => {
+  const total = s.recordsTotal
+  if (!total) return '还没有记录'
+  const latest = s.records[0]?.action?.trim()
+  return latest ? `${total} 条 · ${oneLine(latest, `${total} 条`)}` : `${total} 条`
+})
 const projectLabel = computed(() => props.task.projectName || shortPath(props.task.projectRoot, 40))
 const chosenSet = computed(() => sets.value.find(x => x.dir === chosenDir.value) ?? null)
 const canDelegate = computed(() => !!s.preview?.canDelegate)
@@ -200,6 +225,13 @@ const agentDisplayName = computed(() => {
   return agentNameOrFallback(undefined, props.task.agentId)
 })
 
+const dispatchPreview = computed(() => {
+  if (!props.task.agentTaskKey) return '尚未下发'
+  const who = agentDisplayName.value || 'agent'
+  const stateLabel = agentBadge.value.label
+  return stateLabel ? `${who} · ${stateLabel}` : who
+})
+
 const openPage = inject<((path: string) => void) | null>('forgeOpenPage', null)
 function goRegister(): void {
   const bridge = openPage ?? (window as unknown as { __FORGE_OPEN_PAGE__?: (p: string) => void }).__FORGE_OPEN_PAGE__
@@ -223,12 +255,13 @@ async function doRecord(): Promise<void> {
 async function onProjectChange(projectId: number): Promise<void> {
   if (!projectId || projectId === props.task.projectId) return
   const ok = await store.linkProjectById(props.task, projectId)
-  if (!ok) selectedProjectId.value = props.task.projectId || 0
+  if (!ok) selectedProjectId.value = props.task.projectId > 0 ? props.task.projectId : undefined
+  else pickingProject.value = false
 }
 
-/** 失焦即存：只提交真正改过的栏位。 */
-async function commit(): Promise<void> {
-  if (!dirty.value) return
+/** 失焦即存：只提交真正改过的栏位。失败时返回 false，调用方不要收起表单。 */
+async function commit(): Promise<boolean> {
+  if (!dirty.value) return true
   const t = props.task
   const patch: Record<string, string | number> = {}
   if (form.title !== t.title) patch.title = form.title
@@ -242,7 +275,11 @@ async function commit(): Promise<void> {
   if (form.assignee !== t.assignee) patch.assignee = form.assignee
   if (form.priority !== t.priority) patch.priority = form.priority
   if (form.permissionMode !== t.permissionMode) patch.permissionMode = form.permissionMode
-  await store.saveDetail(patch)
+  return store.saveDetail(patch)
+}
+
+async function finishEditing(): Promise<void> {
+  if (await commit()) editingWork.value = false
 }
 
 async function chooseStage(target: string): Promise<void> {
@@ -265,7 +302,7 @@ async function chooseStage(target: string): Promise<void> {
 
 async function removeProject(): Promise<void> {
   await store.unlinkProject(props.task)
-  selectedProjectId.value = 0
+  selectedProjectId.value = undefined
 }
 
 async function loadSets(): Promise<void> {
@@ -375,9 +412,8 @@ onMounted(() => {
 
 <template>
   <div class="td" data-test="task-detail" :class="{ 'is-busy': s.operating }">
-    <!-- 0 概要条（恒显，非折叠） -->
     <header class="td-head">
-      <div class="td-head-title">
+      <div class="td-head-top">
         <input
           id="td-title"
           v-model="form.title"
@@ -386,77 +422,56 @@ onMounted(() => {
           aria-label="任务标题"
           @blur="commit"
         >
+        <button type="button" class="td-close" aria-label="关闭详情" data-test="drawer-close" @click="store.closeDetail()">×</button>
+      </div>
+      <div class="td-meta">
         <span class="td-stage" :class="`tag-${stageTagType(task.stage)}`">{{ task.stageLabel }}</span>
-        <span class="td-prio">{{ priorityLabel(form.priority) }}</span>
+        <select id="td-prio" v-model.number="form.priority" class="td-input td-prio-select" aria-label="优先级" @change="commit">
+          <option :value="1">P1</option>
+          <option :value="2">P2</option>
+          <option :value="3">P3</option>
+        </select>
         <span class="td-tid" data-test="td-tid" title="待办编号（agent 工具引用）">#{{ task.id }}</span>
         <span class="td-key" :title="`任务标识（GUID）：${task.taskKey}`">{{ task.taskKey }}</span>
       </div>
       <p v-if="missingText" class="td-soft-hint" data-test="detail-soft-hint">
         下发前待补齐：{{ missingText }}
-        <el-button text class="td-link" data-test="go-fill-workunit" @click="expandWorkUnitAndScroll">去补齐</el-button>
+        <button type="button" class="td-link" data-test="go-fill-workunit" @click="expandWorkUnitAndScroll">去补齐</button>
       </p>
       <div class="td-head-actions">
         <input v-if="task.allowedTargets.includes('Blocked')" v-model="blockReason" class="td-input td-block-reason"
           aria-label="阻塞原因" placeholder="流转为阻塞时填写原因">
-        <el-button size="small" v-for="target in task.allowedTargets" :key="target"  class="td-btn td-btn-sm"
+        <button v-for="target in task.allowedTargets" :key="target" type="button" class="td-btn td-btn-sm"
           :class="{ 'is-primary': target === 'Done', 'is-danger': target === 'Cancelled' }"
-          :data-test="`stage-${target}`" @click="chooseStage(target)">{{ stageLabel(target) }}</el-button>
+          :data-test="`stage-${target}`" @click="chooseStage(target)">{{ stageLabel(target) }}</button>
       </div>
-      <el-button text circle class="td-close" aria-label="关闭详情" data-test="drawer-close" @click="store.closeDetail()">×</el-button>
     </header>
 
     <div class="td-scroll">
-      <!-- 1 基本信息 -->
-      <section class="td-section" data-test="section-basic">
-        <el-button text class="td-section-head" :aria-expanded="openSections.basic" @click="toggleSection('basic')">
-          <span class="td-section-title">基本信息</span>
-          <span class="td-section-chevron" :class="{ 'is-open': openSections.basic }">▸</span>
-        </el-button>
-        <div v-if="openSections.basic" class="td-section-body">
-          <label class="td-label" for="td-remark">备注</label>
-          <textarea id="td-remark" v-model="form.remark" class="td-input td-area" rows="2" maxlength="1000"
-            placeholder="给人看的补充说明（不会进下发正文）" @blur="commit"></textarea>
-          <div class="td-row">
-            <div>
-              <label class="td-label" for="td-prio">优先级</label>
-              <select id="td-prio" v-model.number="form.priority" class="td-input" @change="commit">
-                <option :value="1">P1</option>
-                <option :value="2">P2</option>
-                <option :value="3">P3</option>
-              </select>
-            </div>
-            <div class="td-grow">
-              <label class="td-label" for="td-assignee">下发对象</label>
-              <input id="td-assignee" v-model="form.assignee" class="td-input" maxlength="100"
-                :placeholder="task.agentTaskKey ? agentDisplayName || 'agent 名 / manual' : 'agent 名 / manual'"
-                @blur="commit">
-            </div>
-          </div>
-          <p v-if="dirty" class="td-dirty">有未保存的改动（失焦即保存）</p>
-        </div>
-      </section>
-
-      <!-- 2 项目关联（下拉选项目档案，选中即关联；无手输路径入口） -->
-      <section class="td-section" data-test="section-project">
-        <el-button text class="td-section-head" :aria-expanded="openSections.project" @click="toggleSection('project')">
-          <span class="td-section-title">项目关联</span>
+      <section class="td-card" data-test="section-project">
+        <div class="td-card-head">
+          <h2>项目</h2>
           <span v-if="!task.projectId" class="td-section-badge">建议关联</span>
-          <span class="td-section-chevron" :class="{ 'is-open': openSections.project }">▸</span>
-        </el-button>
-        <div v-if="openSections.project" class="td-section-body">
-          <div class="td-block-head">
-            <span class="td-label td-strong">所属项目</span>
+        </div>
+        <div v-if="task.projectId && !pickingProject" class="td-project-fact">
+          <p class="td-proj-line"><b>{{ projectLabel }}</b></p>
+          <p class="td-mono" :title="task.projectRoot">{{ task.projectRoot }}</p>
+          <div class="td-project-actions">
+            <button type="button" class="td-link" data-test="change-project" @click="pickingProject = true">更换</button>
+            <button type="button" class="td-link" data-test="unlink-project" @click="removeProject">解除关联</button>
           </div>
+        </div>
+        <div v-else>
           <p v-if="!store.state.projects.length && !task.projectId" class="td-empty-line">
-            宿主还没有项目档案 —— 请先在「项目档案」里登记目录，再到这里选择。
+            宿主还没有项目档案。先在「项目档案」里登记目录，再回到这里选择。
           </p>
           <ElSelect
+            v-else
             v-model="selectedProjectId"
             class="td-project-select"
             data-test="project-select"
             placeholder="选择项目档案…"
             filterable
-            :disabled="!store.state.projects.length && !task.projectId"
             :no-data-text="projectOptions.length ? '无匹配项目' : '暂无项目档案'"
             @change="onProjectChange"
           >
@@ -467,50 +482,71 @@ onMounted(() => {
               <span class="td-project-opt-root">{{ o.root }}</span>
             </ElOption>
           </ElSelect>
-          <template v-if="task.projectId">
-            <p class="td-proj-line"><b>{{ projectLabel }}</b></p>
-            <p class="td-mono" :title="task.projectRoot">{{ task.projectRoot }}</p>
-            <el-button text class="td-link td-unlink" data-test="unlink-project" @click="removeProject">解除关联</el-button>
-          </template>
-          <p v-else class="td-empty-line">关联后，下发时 agent 才知道在哪个目录干活。</p>
+          <p v-if="!task.projectId" class="td-empty-line">关联后，下发时 agent 才知道在哪个目录干活。</p>
+          <button v-else type="button" class="td-link" @click="pickingProject = false">取消</button>
         </div>
       </section>
 
-      <!-- 3 工作单元 · 下发必填 -->
-      <section class="td-section" data-test="section-workunit">
-        <el-button text class="td-section-head" :aria-expanded="openSections.workunit" @click="toggleSection('workunit')">
-          <span class="td-section-title">工作单元 · 下发必填</span>
+      <section class="td-card" data-test="section-workunit">
+        <div class="td-card-head">
+          <h2>工作内容</h2>
           <span v-if="missingText" class="td-section-badge">待补齐</span>
-          <span v-else class="td-section-badge is-ok">齐备</span>
-          <span class="td-section-chevron" :class="{ 'is-open': openSections.workunit }">▸</span>
-        </el-button>
-        <div v-if="openSections.workunit" class="td-section-body">
-          <div class="td-block-head">
-            <span v-if="missingText" class="td-soft-inline" data-test="workunit-missing">下发前还缺：{{ missingText }}</span>
-            <span v-else class="td-ok">四栏齐备，可下发</span>
-          </div>
-          <label class="td-label" for="td-obj">Objective（可验证目标）</label>
+          <span v-else class="td-section-badge is-ok">可下发</span>
+          <span class="td-card-spacer"></span>
+          <button v-if="!editingWork" type="button" class="td-link" data-test="edit-workunit" @click="editingWork = true">编辑</button>
+          <button v-else-if="!missingText" type="button" class="td-link" data-test="collapse-workunit" @click="finishEditing">收起</button>
+        </div>
+        <dl v-if="!editingWork" class="td-read" data-test="workunit-summary">
+          <div><dt>目标</dt><dd>{{ task.objective }}</dd></div>
+          <div><dt>正文</dt><dd class="td-clamp">{{ task.content }}</dd></div>
+          <div><dt>验收</dt><dd class="td-clamp">{{ task.acceptance }}</dd></div>
+          <div><dt>验证</dt><dd class="td-clamp">{{ task.verification }}</dd></div>
+        </dl>
+        <div v-else class="td-fields">
+          <p v-if="missingText" class="td-soft-inline" data-test="workunit-missing">下发前还缺：{{ missingText }}</p>
+          <p v-else class="td-ok">四栏齐备，可下发</p>
+          <label class="td-label" for="td-obj">可验证目标</label>
           <input id="td-obj" v-model="form.objective" class="td-input" maxlength="500"
-            placeholder="做完后仓库达到的可验证状态，一句话（下发前再填）" @blur="commit">
-          <label class="td-label" for="td-content">任务正文（markdown）</label>
+            placeholder="做完后能怎样确认，一句话" @blur="commit">
+          <label class="td-label" for="td-content">任务正文</label>
           <textarea id="td-content" v-model="form.content" class="td-input td-area td-area-tall"
-            placeholder="要做什么、背景与约束；也可从「下发与委派」导入工件（下发前再填）" @blur="commit"></textarea>
+            placeholder="要做什么、背景与约束；也可从「下发与委派」导入工件" @blur="commit"></textarea>
           <label class="td-label" for="td-accept">验收判据（每行一条）</label>
           <textarea id="td-accept" v-model="form.acceptance" class="td-input td-area" rows="3"
-            placeholder="- [ ] 可被命令或界面判定的结论（下发前再填）" @blur="commit"></textarea>
+            placeholder="- [ ] 可被命令或界面判定的结论" @blur="commit"></textarea>
           <label class="td-label" for="td-verify">验证命令（每行一条）</label>
           <textarea id="td-verify" v-model="form.verification" class="td-input td-area" rows="2"
-            placeholder="dotnet test --filter ~TodoTracker（下发前再填）" @blur="commit"></textarea>
+            placeholder="dotnet test --filter ~TodoTracker" @blur="commit"></textarea>
+          <p v-if="dirty" class="td-dirty">有未保存的改动（失焦即保存）</p>
         </div>
+      </section>
+
+      <p class="td-more-label">更多</p>
+      <div class="td-more">
+      <section class="td-section" data-test="section-basic">
+        <button type="button" class="td-section-head" :aria-expanded="openSections.basic" @click="toggleSection('basic')">
+          <span class="td-section-title">备注</span>
+          <span class="td-section-preview">{{ remarkPreview }}</span>
+          <span class="td-section-chevron" :class="{ 'is-open': openSections.basic }">▸</span>
+        </button>
+        <Transition name="td-fold">
+          <div v-if="openSections.basic" class="td-section-body">
+            <label class="td-label" for="td-remark">备注</label>
+            <textarea id="td-remark" v-model="form.remark" class="td-input td-area" rows="2" maxlength="1000"
+              placeholder="给人看的补充说明（不会进下发正文）" @blur="commit"></textarea>
+          </div>
+        </Transition>
       </section>
 
       <!-- 4 范围与权限 -->
       <section class="td-section" data-test="section-scope">
-        <el-button text class="td-section-head" :aria-expanded="openSections.scope" @click="toggleSection('scope')">
+        <button type="button" class="td-section-head" :aria-expanded="openSections.scope" @click="toggleSection('scope')">
           <span class="td-section-title">范围与权限</span>
+          <span class="td-section-preview">{{ scopePreview }}</span>
           <span class="td-section-chevron" :class="{ 'is-open': openSections.scope }">▸</span>
-        </el-button>
-        <div v-if="openSections.scope" class="td-section-body">
+        </button>
+        <Transition name="td-fold">
+          <div v-if="openSections.scope" class="td-section-body">
           <div class="td-row">
             <div class="td-grow">
               <label class="td-label" for="td-allow">允许改动范围</label>
@@ -530,15 +566,22 @@ onMounted(() => {
             <option value="accept-edits">accept-edits</option>
           </select>
         </div>
+        </Transition>
       </section>
 
       <!-- 5 下发与委派 -->
       <section class="td-section" data-test="section-dispatch">
-        <el-button text class="td-section-head" :aria-expanded="openSections.dispatch" @click="toggleSection('dispatch')">
+        <button type="button" class="td-section-head" :aria-expanded="openSections.dispatch" @click="toggleSection('dispatch')">
           <span class="td-section-title">下发与委派</span>
+          <span class="td-section-preview">{{ dispatchPreview }}</span>
           <span class="td-section-chevron" :class="{ 'is-open': openSections.dispatch }">▸</span>
-        </el-button>
+        </button>
+        <Transition name="td-fold">
         <div v-if="openSections.dispatch" class="td-section-body">
+          <label class="td-label" for="td-assignee">下发对象</label>
+          <input id="td-assignee" v-model="form.assignee" class="td-input" maxlength="100"
+            :placeholder="task.agentTaskKey ? agentDisplayName || 'agent 名 / manual' : 'agent 名 / manual'"
+            @blur="commit">
           <div class="td-block-head">
             <span class="td-label td-strong">从工件导入</span>
             <el-button text class="td-link" :disabled="importBusy" @click="loadSets">
@@ -652,21 +695,26 @@ onMounted(() => {
             <p v-if="!s.agent?.ok && !s.agent?.error" class="td-dim">委派状态读取中…（每 15 秒自动刷新，结束会自动提示）</p>
           </template>
         </div>
+        </Transition>
       </section>
 
-      <!-- 6 执行记录 -->
       <section class="td-section" data-test="section-history">
-        <el-button text class="td-section-head" :aria-expanded="openSections.history" @click="toggleSection('history')">
+        <button type="button" class="td-section-head" :aria-expanded="openSections.history" @click="toggleSection('history')">
           <span class="td-section-title">执行记录</span>
+          <span class="td-section-preview">{{ historyPreview }}</span>
           <span class="td-section-chevron" :class="{ 'is-open': openSections.history }">▸</span>
-        </el-button>
-        <div v-if="openSections.history" class="td-section-body">
-          <div class="td-block-head">
-            <el-button type="danger" size="small" class="td-btn td-btn-sm is-danger" @click="store.removeTodo(task)">删除任务</el-button>
+        </button>
+        <Transition name="td-fold">
+          <div v-if="openSections.history" class="td-section-body">
+            <ExecutionTimeline :task="task" />
           </div>
-          <ExecutionTimeline :task="task" />
-        </div>
+        </Transition>
       </section>
+      </div>
+
+      <div class="td-danger">
+        <button type="button" class="td-btn td-btn-sm is-danger" data-test="delete-task" @click="store.removeTodo(task)">删除任务</button>
+      </div>
     </div>
   </div>
 </template>
@@ -676,20 +724,19 @@ onMounted(() => {
   background: var(--el-bg-color);
   display: flex; flex-direction: column; height: 100%; box-sizing: border-box;
 }
-.td-head { position: relative; padding: 12px 40px 12px 14px; border-bottom: 1px solid var(--el-border-color-lighter); flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; }
-.td-head-title { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
-.td-title-input { flex: 1 1 100%; min-width: 0; font-size: 16px; font-weight: 600; }
-.td-head-title .td-key { max-width: 82px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.td-head { padding: 14px 14px 12px; border-bottom: 1px solid var(--el-border-color-lighter); flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; }
+.td-head-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.td-title-input { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; }
+.td-meta { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.td-meta .td-key { max-width: 148px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .td-head-actions { display: flex; align-items: center; justify-content: flex-start; gap: 5px; flex-wrap: wrap; }
-.td-head .td-close { position: absolute; top: 10px; right: 10px; }
 .td-block-reason { width: 180px; }
+.td-prio-select { width: auto; padding: 1px 6px; font-size: 11px; }
 .td.is-busy { opacity: .82; }
 .td-stage { font-size: 11px; padding: 1px 7px; border-radius: 3px; }
-.td-prio { font-size: 11px; padding: 1px 5px; border-radius: 3px; background: var(--el-fill-color-light); color: var(--el-text-color-secondary); }
-/* 待办编号徽标（PILOT-085）：数字 id，与 GUID 并排但样式区分 */
 .td-tid { font-size: 11px; padding: 1px 6px; border: 1px solid var(--el-border-color-lighter); border-radius: 3px; background: var(--el-fill-color-light); color: var(--el-text-color-regular); }
 .td-key { margin: 0; font-size: 11px; font-weight: 400; font-family: ui-monospace, Menlo, Consolas, monospace; color: var(--el-text-color-secondary); }
-.td-close { border: 0; background: transparent; font-size: 18px; line-height: 1; color: var(--el-text-color-secondary); cursor: pointer; }
+.td-close { flex-shrink: 0; border: 0; background: transparent; font-size: 18px; line-height: 1; color: var(--el-text-color-secondary); cursor: pointer; }
 
 .td-soft-hint {
   margin: 0; font-size: 12px; color: var(--el-color-warning);
@@ -700,22 +747,47 @@ onMounted(() => {
 }
 .td-soft-inline { font-size: 12px; color: var(--el-color-warning); margin: 0; }
 
-.td-scroll { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px 16px; display: flex; flex-direction: column; gap: 6px; }
+.td-scroll { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px 20px; display: flex; flex-direction: column; gap: 10px; }
 .td-scroll > * { flex-shrink: 0; }
 
-.td-section {
+.td-card {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px; border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--el-border-radius-base, 4px); background: var(--el-bg-color);
+}
+.td-card-head { display: flex; align-items: center; gap: 8px; }
+.td-card-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.td-card-spacer { flex: 1; }
+.td-project-fact { display: flex; flex-direction: column; gap: 4px; }
+.td-project-actions { display: flex; gap: 12px; margin-top: 2px; }
+.td-read { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.td-read > div { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 8px; align-items: start; }
+.td-read dt { margin: 0; font-size: 12px; color: var(--el-text-color-secondary); }
+.td-read dd { margin: 0; font-size: 13px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+.td-clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.td-fields { display: flex; flex-direction: column; gap: 6px; }
+.td-more-label { margin: 6px 0 0; font-size: 12px; color: var(--el-text-color-secondary); }
+.td-more {
   border: 1px solid var(--el-border-color-lighter);
   border-radius: var(--el-border-radius-base, 4px);
-  background: var(--el-bg-color);
-  overflow: hidden;
+  overflow: hidden; background: var(--el-bg-color);
 }
+.td-danger { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--el-border-color-lighter); }
+
+.td-section { background: var(--el-bg-color); overflow: hidden; }
+.td-more .td-section { border-bottom: 1px solid var(--el-border-color-extra-light, var(--el-border-color-lighter)); }
+.td-more .td-section:last-child { border-bottom: 0; }
 .td-section-head {
   width: 100%; display: flex; align-items: center; gap: 8px;
-  padding: 10px 12px; border: 0; background: var(--el-fill-color-blank, var(--el-bg-color));
-  color: var(--el-text-color-primary); cursor: pointer; text-align: left;
+  padding: 10px 12px; border: 0; background: transparent;
+  color: var(--el-text-color-primary); cursor: pointer; text-align: left; font: inherit;
 }
 .td-section-head:hover { background: var(--el-fill-color-lighter); }
-.td-section-title { font-size: 13px; font-weight: 600; flex: 1; }
+.td-section-title { font-size: 13px; font-weight: 600; flex: 1; min-width: 0; }
+.td-section-preview {
+  max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 12px; font-weight: 400; color: var(--el-text-color-secondary);
+}
 .td-section-badge {
   font-size: 11px; padding: 1px 7px; border-radius: 999px;
   background: var(--el-color-warning-light-9); color: var(--el-color-warning);
@@ -725,13 +797,16 @@ onMounted(() => {
 }
 .td-section-chevron {
   font-size: 12px; color: var(--el-text-color-secondary);
-  transition: transform .15s ease;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .td-section-chevron.is-open { transform: rotate(90deg); }
 .td-section-body {
   display: flex; flex-direction: column; gap: 6px;
   padding: 0 12px 12px; border-top: 1px solid var(--el-border-color-extra-light, var(--el-border-color-lighter));
 }
+.td-fold-enter-active { transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.td-fold-leave-active { transition: opacity 110ms ease-in, transform 110ms ease-in; }
+.td-fold-enter-from, .td-fold-leave-to { opacity: 0; transform: translateY(-6px); }
 
 .td-block-head { display: flex; align-items: center; gap: 8px; }
 .td-label { font-size: 12px; color: var(--el-text-color-secondary); }
@@ -754,6 +829,7 @@ onMounted(() => {
 .td-btn:disabled { opacity: .55; cursor: not-allowed; }
 .td-btn-sm { padding: 3px 9px; font-size: 12px; }
 .td-btn.is-primary { background: var(--el-color-primary); border-color: var(--el-color-primary); color: var(--el-color-white); }
+.td-btn.is-primary:active:not(:disabled) { transform: translateY(1px); }
 .td-btn.is-danger { color: var(--el-color-danger); border-color: var(--el-color-danger-light-5); }
 .td-link { border: 0; background: transparent; color: var(--el-color-primary); cursor: pointer; font-size: 12px; padding: 0; }
 .td-link:disabled { color: var(--el-text-color-placeholder); cursor: not-allowed; }
@@ -790,4 +866,8 @@ onMounted(() => {
 .tag-success { background: var(--el-color-success-light-9); color: var(--el-color-success); }
 .tag-warning { background: var(--el-color-warning-light-9); color: var(--el-color-warning); }
 .tag-danger { background: var(--el-color-danger-light-9); color: var(--el-color-danger); }
+@media (prefers-reduced-motion: reduce) {
+  .td-section-chevron, .td-fold-enter-active, .td-fold-leave-active { transition: none; }
+  .td-btn.is-primary:active { transform: none; }
+}
 </style>

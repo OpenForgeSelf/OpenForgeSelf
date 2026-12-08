@@ -57,6 +57,15 @@ test.describe('TodoTracker 插件主链路冒烟', () => {
       await expect(page.locator('.tt-version')).toHaveText(new RegExp(`^v${MANIFEST.Version.replace(/\./g, '\\.')}$`))
       await expect.poll(() => entryResponses.find(value => value.includes(entry)) ?? '').toMatch(/^200 .*javascript/)
 
+      await expect(page.locator('.tt-create-input')).toHaveCount(0)
+      await page.locator('[data-test="open-create"]').click()
+      const composer = page.locator('[data-test="task-composer"]')
+      await expect(composer.locator('[data-test="create-title"]')).toBeVisible()
+      await expect(composer.locator('[data-test="create-project"]')).toBeVisible()
+      await expect(composer.locator('[data-test="create-hint"]')).toContainText('填写标题后才能创建')
+      await composer.locator('[data-test="drawer-close"]').click()
+      await expect(page.locator('[data-test="task-drawer"]')).toHaveCount(0)
+
       await page.locator('.tt-pipeline-step', { hasText: '草稿' }).click()
       await expect(page.locator('.tt-item', { hasText: title })).toBeVisible()
       // PILOT-085 身份锚定：列表行 #<id> 徽标与 REST 回读的 TodoDto.id 相等（agent 引用的就是该数字）
@@ -84,14 +93,16 @@ test.describe('TodoTracker 插件主链路冒烟', () => {
       await expect(drawer.locator('#td-title')).toHaveValue(title)
       // PILOT-085：详情抽屉头部 #<id>（与 Guid taskKey 并排）
       await expect(drawer.locator('[data-test="td-tid"]')).toHaveText(`#${task.id}`)
-      // 分类折叠头首屏可见；工作单元默认收起
-      await expect(drawer.locator('[data-test="section-basic"] .td-section-head')).toBeVisible()
-      await expect(drawer.locator('[data-test="section-workunit"] .td-section-head')).toBeVisible()
-      await expect(drawer.locator('[data-test="section-dispatch"] .td-section-head')).toBeVisible()
+      // 缺项时工作内容直接展开；下发收在「更多」里，行上能看到摘要
+      await expect(drawer.locator('#td-obj')).toBeVisible()
+      const projectSelect = drawer.locator('[data-test="project-select"]')
+      const noProjects = drawer.getByText('宿主还没有项目档案')
+      await expect(projectSelect.or(noProjects)).toBeVisible()
+      await expect(drawer.locator('[data-test="section-dispatch"] .td-section-preview')).toHaveText('尚未下发')
+      await expect(drawer.locator('[data-test="delegate-engine"]')).toHaveCount(0)
       await expect(drawer.locator('[data-test="section-history"] .td-section-head')).toBeVisible()
-      await expect(drawer.locator('#td-obj')).toHaveCount(0)
 
-      // 展开下发与委派 → 点下发缺项 → 工作单元展开 + 点名
+      // 展开下发与委派 → 点下发缺项 → 工作内容点名缺项
       await drawer.locator('[data-test="section-dispatch"] .td-section-head').click()
       await expect(drawer.locator('[data-test="delegate-engine"]')).toBeVisible()
       await drawer.locator('[data-test="dispatch-btn"]').click()

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-/** 待办主界面：阶段流水线、关注项和可切换的列表/看板；详情走右侧抽屉。 */
+/** 待办主界面：阶段流水线、关注项和可切换的列表/看板。新建与详情都走右侧抽屉。 */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import NotifyHost from './NotifyHost.vue'
+import TaskComposer from './components/TaskComposer.vue'
 import TaskDetail from './components/TaskDetail.vue'
 import TaskDrawer from './components/TaskDrawer.vue'
 import { todoIdFromSearch } from './deepLink'
@@ -19,9 +20,8 @@ import { ElOption, ElSelect } from 'element-plus'
 const STAGES: TodoStage[] = ['Draft', 'Ready', 'Dispatched', 'Running', 'Blocked', 'Review', 'Done', 'Cancelled']
 const STAGE_LABELS: Record<string, string> = Object.fromEntries(STAGES.map(s => [s, stageLabel(s)]))
 
-const newTitle = ref('')
-const newProjectId = ref(0)
 const version = ref('加载中…')
+const creating = ref(false)
 const s = store.state
 const draggingTask = ref<TodoItem | null>(null)
 
@@ -88,29 +88,35 @@ function page(target: number): void {
   void reload()
 }
 
-async function create(): Promise<void> {
-  const title = newTitle.value.trim()
-  if (!title) return
-  const created = await store.createTodo(title, newProjectId.value || undefined)
-  if (created) {
-    newTitle.value = ''
-    newProjectId.value = 0
+function startCreate(): void {
+  if (creating.value) {
+    document.querySelector<HTMLInputElement>('[data-test="create-title"]')?.focus()
+    return
   }
+  store.closeDetail()
+  creating.value = true
 }
 
 function open(task: TodoItem): void {
+  creating.value = false
   void store.selectTodo(task.id)
 }
 
 /** 列表/看板「去补齐」：开抽屉并展开工作单元分类。 */
 function openWorkUnit(task: TodoItem, event?: Event): void {
   event?.stopPropagation()
+  creating.value = false
   void store.selectTodo(task.id).then(() => store.requestExpandWorkUnit())
 }
 
 const drawerOpen = computed({
-  get: () => !!s.selected,
-  set: (v: boolean) => { if (!v) store.closeDetail() }
+  get: () => creating.value || !!s.selected,
+  set: (v: boolean) => {
+    if (!v) {
+      creating.value = false
+      store.closeDetail()
+    }
+  }
 })
 
 async function moveStage(task: TodoItem, target: TodoStage): Promise<void> {
@@ -160,7 +166,8 @@ function onShortcut(event: KeyboardEvent): void {
     document.querySelector<HTMLInputElement>('.tt-search')?.focus()
   }
   if (event.key.toLowerCase() === 'n' && !isEditing) {
-    document.querySelector<HTMLInputElement>('.tt-create-input')?.focus()
+    event.preventDefault()
+    startCreate()
   }
 }
 
@@ -177,19 +184,7 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
         <h1 class="tt-title">待办任务</h1>
         <span class="tt-version" :title="`插件版本 ${version}`">{{ version }}</span>
       </div>
-      <div class="tt-create">
-        <ElSelect v-model="newProjectId" class="tt-create-proj" aria-label="新建任务所属项目"
-          placeholder="不选项目" filterable :no-data-text="projectOptions.length ? '无匹配项目' : '暂无项目档案'">
-          <ElOption :value="0" label="不选项目" />
-          <ElOption v-for="p in projectOptions" :key="p.value" :value="p.value" :label="projectOptionLabel(p)">
-            <span class="tt-proj-opt-name">{{ p.label }}</span>
-            <span class="tt-proj-opt-root">{{ p.root }}</span>
-          </ElOption>
-        </ElSelect>
-        <input v-model="newTitle" class="tt-input tt-create-input" maxlength="200"
-          placeholder="新任务标题（回车创建）" @keyup.enter="create">
-        <el-button type="primary" class="tt-btn is-primary" :disabled="!newTitle.trim()" @click="create">新建</el-button>
-      </div>
+      <el-button type="primary" data-test="open-create" aria-label="新增" title="新增任务（N）" @click="startCreate">新增</el-button>
     </header>
 
     <nav class="tt-pipeline" aria-label="任务阶段">
@@ -264,7 +259,7 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
           </template>
           <template v-else>
             <p class="tt-empty-title">还没有任务</p>
-            <p class="tt-empty-tip">在上方输入标题新建一条；要下发给 agent，还需补齐
+            <p class="tt-empty-tip">点右上角「新增」，在抽屉里选择项目并写下任务。要下发给 agent，还需补齐
               <b>可验证目标 / 任务正文 / 验收判据 / 验证命令</b> 四栏。</p>
           </template>
         </div>
@@ -339,8 +334,9 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
 
     </main>
 
-    <TaskDrawer v-model="drawerOpen" :title="s.selected?.title">
-      <TaskDetail v-if="s.selected" :key="s.selected.id" :task="s.selected" />
+    <TaskDrawer v-model="drawerOpen" :title="creating ? '新建任务' : s.selected?.title">
+      <TaskComposer v-if="creating" @close="creating = false" />
+      <TaskDetail v-else-if="s.selected" :key="s.selected.id" :task="s.selected" />
     </TaskDrawer>
   </div>
 </template>
@@ -370,6 +366,7 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
 .tt-board-card small { color: var(--el-text-color-secondary); }
 
 .tt-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-shrink: 0; }
+.tt-head :deep(.el-button--primary:active) { transform: translateY(1px); }
 .tt-head-left { display: flex; align-items: baseline; gap: 8px; }
 .tt-title { margin: 0; font-size: 21px; font-weight: 700; }
 .tt-version {
@@ -379,9 +376,6 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
   background: var(--el-fill-color-light);
   color: var(--el-text-color-secondary);
 }
-.tt-create { display: flex; gap: 8px; align-items: center; }
-.tt-create-input { width: min(360px, 40vw); }
-
 .tt-filters {
   display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
   padding: 10px 12px; margin-bottom: 8px; flex-shrink: 0;
@@ -419,7 +413,6 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
 .tt-item-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; font-size: 12px; color: var(--el-text-color-secondary); }
 .tt-proj { color: var(--el-color-primary); }
 .tt-proj.is-missing { color: var(--el-color-warning); }
-.tt-create-proj { width: 220px; max-width: 40vw; }
 .tt-filter-proj { width: 200px; max-width: 40vw; }
 /* 项目下拉选项两行：名称 + 根路径（与详情抽屉、AIAgent 项目面板同款） */
 .tt-proj-opt-name {

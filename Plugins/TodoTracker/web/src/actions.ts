@@ -8,7 +8,7 @@
 import type { ArtifactFile, ArtifactSet, TodoItem, TodoProject, TodoStage } from './types'
 import { RequiredFieldLabels, StageLabels } from './types'
 
-/** 项目下拉选项：统一三处（顶部新建 / 项目过滤 / 详情关联）的映射口径，可单测。 */
+/** 项目下拉选项：统一三处（新建抽屉 / 项目过滤 / 详情关联）的映射口径，可单测。 */
 export interface ProjectOption {
   value: number
   label: string

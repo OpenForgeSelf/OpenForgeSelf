@@ -45,16 +45,18 @@ test.describe('起源码 dev-stack · todo-tracker 抽屉走查', () => {
     await shot(page, 'tt-ac1-list-fullwidth-before')
 
     const title = `走查-抽屉-${Date.now()}`
-    await page.locator('.tt-create-input').fill(title)
-    await page.getByRole('button', { name: '新建' }).click()
+    await page.locator('[data-test="open-create"]').click()
+    const composer = page.locator('[data-test="task-composer"]')
+    await expect(composer.locator('[data-test="create-title"]')).toBeVisible()
+    await composer.locator('[data-test="create-title"]').fill(title)
+    await composer.locator('[data-test="create-submit"]').click()
 
     const drawer = page.locator('[data-test="task-drawer"]')
     await expect(drawer).toBeVisible({ timeout: 30_000 })
     await expect(drawer.locator('#td-title')).toHaveValue(title)
-    // 概要可见；四栏分类默认收起
+    // 概要可见；缺项时工作内容直接展开，备注仍收起
     await expect(drawer.locator('[data-test="detail-soft-hint"]')).toContainText('下发前待补齐')
-    await expect(drawer.locator('[data-test="section-workunit"] .td-section-head')).toBeVisible()
-    await expect(drawer.locator('#td-obj')).toHaveCount(0)
+    await expect(drawer.locator('#td-obj')).toBeVisible()
     await expect(drawer.locator('[data-test="section-basic"] .td-section-body')).toHaveCount(0)
     await shot(page, 'tt-ac2-create-drawer-summary-collapsed')
 
@@ -68,16 +70,15 @@ test.describe('起源码 dev-stack · todo-tracker 抽屉走查', () => {
     await expect(row.locator('[data-test="list-soft-hint"]')).toContainText('下发前待补齐')
     await expect(row.locator('[data-test="list-soft-hint"]')).not.toHaveCSS('color', 'rgb(245, 108, 108)')
 
-    // 点去补齐 → 展开工作单元
+    // 点去补齐 → 工作内容仍在，并滚到该区
     await drawer.locator('[data-test="go-fill-workunit"]').click()
     await expect(drawer.locator('#td-obj')).toBeVisible()
     await shot(page, 'tt-ac4-expand-workunit-from-hint')
 
-    // 分类渐进：折叠/展开
+    // 分类渐进：备注收起可展开；项目未关联时选择器直接可见
     await drawer.locator('[data-test="section-basic"] .td-section-head').click()
     await expect(drawer.locator('#td-remark')).toBeVisible()
-    await drawer.locator('[data-test="section-project"] .td-section-head').click()
-    await expect(drawer.locator('[data-test="section-project"] .td-section-body')).toBeVisible()
+    await expect(drawer.locator('[data-test="project-select"]').or(drawer.getByText('宿主还没有项目档案'))).toBeVisible()
     await drawer.locator('[data-test="section-scope"] .td-section-head').click()
     await expect(drawer.locator('#td-allow')).toBeVisible()
     await drawer.locator('[data-test="section-dispatch"] .td-section-head').click()

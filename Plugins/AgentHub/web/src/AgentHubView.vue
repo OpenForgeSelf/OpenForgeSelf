@@ -8,8 +8,8 @@
  *  4) 任务台：任务列表 + 实时事件流（SSE）+ 取消；
  *  5) 审批台：人在回路——外部 agent 申请权限时在此放行/拒绝（仅本次）。
  *
- * 约束（plugin-development 铁律 §4）：插件是独立预编译产物，不能用 <ElXxx>，
- * 一律原生 HTML + --el-* token 变量；不定义任何自定义颜色 token。
+ * 约束：插件为独立预编译产物；交互控件用宿主同一份 element-plus（如 el-button），
+ * 样式走组件类型语义，不叠手写按钮皮肤；布局仍仅用 --el-* token。
  *
  * 拆文件理由：单文件超过 ~700 行后模板与逻辑相互干扰，且 SSE 订阅的生命周期
  * 需要独立管理（组件卸载必须停流，否则泄漏连接）。
@@ -1217,7 +1217,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="ok-form__actions">
-          <el-button type="primary" class="ok-btn ok-btn--primary" :disabled="submitting" @click="submitDelegate">
+          <el-button type="primary" :disabled="submitting" @click="submitDelegate">
             {{ submitting ? '提交中…' : '发起委派' }}
           </el-button>
           <span class="ok-hint">任务在后台执行，界面会自动切到任务台跟随事件流。</span>
@@ -1238,7 +1238,7 @@ onBeforeUnmount(() => {
         >
           <option v-for="f in STATUS_FILTERS" :key="f.value" :value="f.value">{{ f.label }}</option>
         </select>
-        <el-button class="ok-btn" @click="loadTasks">刷新</el-button>
+        <el-button @click="loadTasks">刷新</el-button>
         <span class="ok-hint">
           共 {{ tasks.length }} 条任务<template v-if="orphanSessions.length"> · {{ orphanSessions.length }} 个未关联会话</template>
         </span>
@@ -1310,7 +1310,6 @@ onBeforeUnmount(() => {
               </details>
               <el-button type="danger" size="small"
                 v-if="['Queued', 'Running', 'AwaitingPermission'].includes(activeTask.status ?? '')"
-                class="ok-btn ok-btn--sm ok-btn--danger"
                 @click="doCancel(activeTask)"
               >
                 取消任务
@@ -1344,7 +1343,6 @@ onBeforeUnmount(() => {
                 {{ runtimeName(activeSession.runtimeId) }} · {{ activeSession.model || '模型未记录' }} · {{ sessionStatusLabel(activeSession.status) }}
               </span>
               <el-button size="small"
-                class="ok-btn ok-btn--sm"
                 :disabled="sessionClosed(activeSession)"
                 :title="sessionClosed(activeSession) ? '会话已关闭，不能续接' : '用这条会话继续委派'"
                 @click="delegate.sessionKey = (activeSession?.sessionKey || ''); tab = 'delegate'"
@@ -1362,10 +1360,10 @@ onBeforeUnmount(() => {
                   <span class="ok-approval__detail">{{ p.detail || '（无详情）' }}</span>
                 </div>
                 <div class="ok-approval__actions">
-                  <el-button type="primary" size="small" class="ok-btn ok-btn--sm ok-btn--primary" @click="decidePermission(p, true)">
+                  <el-button type="primary" size="small" @click="decidePermission(p, true)">
                     允许本次
                   </el-button>
-                  <el-button size="small" class="ok-btn ok-btn--sm" @click="decidePermission(p, false)">拒绝</el-button>
+                  <el-button size="small" @click="decidePermission(p, false)">拒绝</el-button>
                 </div>
               </div>
             </div>
@@ -1412,20 +1410,17 @@ onBeforeUnmount(() => {
               </div>
               <div class="ok-form__actions">
                 <el-button size="small"
-                  class="ok-btn ok-btn--sm"
-                  :class="{ 'ok-btn--primary': activeSteer.ok }"
+                  :type="activeSteer.ok ? 'primary' : 'default'"
                   :disabled="!activeSteer.ok || sessionBusy"
                   :title="activeSteer.reason || '发送'"
                   @click="runSessionInput"
                 >发送</el-button>
                 <el-button size="small"
-                  class="ok-btn ok-btn--sm"
                   :disabled="!activeAbort.ok || sessionBusy"
                   :title="activeAbort.reason || 'Abort'"
                   @click="runSessionAbort"
                 >Abort</el-button>
                 <el-button type="danger" size="small"
-                  class="ok-btn ok-btn--sm ok-btn--danger"
                   :disabled="sessionBusy || sessionClosed(activeSession)"
                   :title="sessionClosed(activeSession) ? '会话已经关闭，无需重复关闭' : '关闭会话'"
                   @click="runSessionClose"
@@ -1457,7 +1452,6 @@ onBeforeUnmount(() => {
           </div>
           <div class="ok-section__head-actions">
             <el-button type="primary"
-              class="ok-btn ok-btn--primary"
               :disabled="probingAll || loadingRuntimes"
               :title="productRuntimes.length ? '复查当前列表的安装状态（同时最多 3 个）' : '再读一次本机 Agent'"
               @click="runProbeAllRuntimes"
@@ -1534,13 +1528,11 @@ onBeforeUnmount(() => {
             <div class="ok-runtime-card__actions">
               <el-button size="small"
                 v-if="isInstalledRuntime(r) && r.runtimeId"
-                class="ok-btn ok-btn--sm"
                 :disabled="probingAll || modelLoadingId === r.runtimeId"
                 @click="openModelDialog(r)"
               >{{ modelLoadingId === r.runtimeId ? '读取中…' : '模型' }}</el-button>
               <el-button size="small"
                 v-else-if="showInstall(r)"
-                class="ok-btn ok-btn--sm"
                 :disabled="!r.runtimeId || probingAll || runtimeBusyId === r.runtimeId"
                 @click="openInstallConfirm(r.runtimeId)"
               >{{ runtimeBusyId === r.runtimeId ? '准备中…' : '安装' }}</el-button>
@@ -1548,12 +1540,12 @@ onBeforeUnmount(() => {
                 <span class="ok-badge" :class="agentOf(r)?.trusted ? 'ok-badge--wait' : 'ok-badge--idle'">
                   {{ agentOf(r)?.trusted ? '已授信' : '已登记' }}
                 </span>
-                <el-button size="small" v-if="!agentOf(r)?.trusted" class="ok-btn ok-btn--sm" @click="openTrust(agentOf(r)!)">授信</el-button>
-                <el-button size="small" v-else class="ok-btn ok-btn--sm" @click="revokeTrust(agentOf(r)!)">取消授信</el-button>
-                <el-button size="small" class="ok-btn ok-btn--sm" @click="openEdit(agentOf(r)!)">编辑</el-button>
-                <el-button type="danger" size="small" class="ok-btn ok-btn--sm ok-btn--danger" @click="removeAgent(agentOf(r)!)">删除</el-button>
+                <el-button size="small" v-if="!agentOf(r)?.trusted" @click="openTrust(agentOf(r)!)">授信</el-button>
+                <el-button size="small" v-else @click="revokeTrust(agentOf(r)!)">取消授信</el-button>
+                <el-button size="small" @click="openEdit(agentOf(r)!)">编辑</el-button>
+                <el-button type="danger" size="small" @click="removeAgent(agentOf(r)!)">删除</el-button>
               </template>
-              <el-button size="small" v-else class="ok-btn ok-btn--sm" @click="openCreateFrom(r)">登记</el-button>
+              <el-button size="small" v-else @click="openCreateFrom(r)">登记</el-button>
             </div>
           </li>
         </ul>
@@ -1602,7 +1594,7 @@ onBeforeUnmount(() => {
 
         <div class="ok-scope-add">
           <input id="agent-hub-trust-draft" name="trustDraft" class="ok-input" aria-label="自定义授权范围" v-model="trustDraft" placeholder="自定义范围（如 read_dir）" @keyup.enter="addCustomScope" />
-          <el-button size="small" class="ok-btn ok-btn--sm" @click="addCustomScope">加入</el-button>
+          <el-button size="small" @click="addCustomScope">加入</el-button>
         </div>
 
         <div class="ok-scope-current">
@@ -1611,8 +1603,8 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="ok-modal__actions">
-          <el-button type="primary" class="ok-btn ok-btn--primary" @click="submitTrust">确认授信</el-button>
-          <el-button class="ok-btn" @click="trustTarget = null">取消</el-button>
+          <el-button type="primary" @click="submitTrust">确认授信</el-button>
+          <el-button @click="trustTarget = null">取消</el-button>
         </div>
       </div>
     </div>
@@ -1644,7 +1636,7 @@ onBeforeUnmount(() => {
           <ul v-else-if="menuOf(modelDialog.runtimeId).models.length" class="ok-model-list">
             <li v-for="m in menuOf(modelDialog.runtimeId).models" :key="m.id">
               <el-button
-                type="button"
+                text
                 class="ok-model-row"
                 :data-model-id="m.id"
                 :class="{ 'ok-model-row--on': modelChoice[modelDialog.runtimeId] === m.id }"
@@ -1663,11 +1655,10 @@ onBeforeUnmount(() => {
         </div>
         <div class="ok-modal__actions">
           <el-button
-            class="ok-btn"
             :disabled="!!menuOf(modelDialog.runtimeId).loading"
             @click="ensureModels(modelDialog.runtimeId, true)"
           >重新读取</el-button>
-          <el-button type="primary" class="ok-btn ok-btn--primary" @click="modelDialog = null">完成</el-button>
+          <el-button type="primary" @click="modelDialog = null">完成</el-button>
         </div>
       </div>
     </div>
@@ -1703,12 +1694,11 @@ onBeforeUnmount(() => {
         <div class="ok-modal__actions">
           <el-button type="primary"
             v-if="installDialog.phase === 'preview' && installDialog.preview.canRun"
-            class="ok-btn ok-btn--primary"
             @click="confirmInstall"
           >开始安装</el-button>
-          <el-button type="primary" v-if="installDialog.phase === 'running'" class="ok-btn ok-btn--primary" disabled>正在安装…</el-button>
-          <el-button type="primary" v-if="installDialog.phase === 'done'" class="ok-btn ok-btn--primary" @click="closeInstall">完成</el-button>
-          <el-button v-if="installDialog.phase === 'preview'" class="ok-btn" @click="closeInstall">
+          <el-button type="primary" v-if="installDialog.phase === 'running'" disabled>正在安装…</el-button>
+          <el-button type="primary" v-if="installDialog.phase === 'done'" @click="closeInstall">完成</el-button>
+          <el-button v-if="installDialog.phase === 'preview'" @click="closeInstall">
             {{ installDialog.preview.canRun ? '取消' : '知道了' }}
           </el-button>
         </div>
@@ -1978,6 +1968,9 @@ onBeforeUnmount(() => {
 }
 .ok-model-row {
   width: 100%;
+  height: auto;
+  margin: 0;
+  justify-content: flex-start;
   text-align: left;
   display: flex;
   flex-direction: column;
@@ -1988,13 +1981,12 @@ onBeforeUnmount(() => {
   border-radius: var(--el-border-radius-base, 6px);
   background: var(--el-bg-color);
   color: var(--el-text-color-primary);
-  cursor: pointer;
 }
 .ok-model-row--on {
   border-color: var(--el-color-primary);
   background: var(--el-color-primary-light-9);
 }
-.ok-model-row:disabled {
+.ok-model-row.is-disabled {
   cursor: default;
   color: var(--el-text-color-secondary);
 }
@@ -2033,59 +2025,6 @@ onBeforeUnmount(() => {
   background: var(--el-bg-color);
   border: 1px dashed var(--el-border-color-lighter);
   border-radius: var(--el-border-radius-base, 6px);
-}
-.ok-btn {
-  height: 32px;
-  padding: 0 14px;
-  border-radius: var(--el-border-radius-base, 6px);
-  border: 1px solid var(--el-border-color);
-  background: var(--el-bg-color);
-  color: var(--el-text-color-primary);
-  font-size: 13px;
-  cursor: pointer;
-}
-.ok-btn:hover {
-  border-color: var(--el-color-primary-light-5);
-  color: var(--el-color-primary);
-}
-.ok-btn--primary {
-  background: var(--el-color-primary);
-  border-color: var(--el-color-primary);
-  /* 主色按钮文字：用 token 反色，禁用裸白色值 —— 主题切换时才能跟着走 */
-  color: var(--el-color-white);
-}
-.ok-btn--primary:hover {
-  background: var(--el-color-primary-light-3);
-  border-color: var(--el-color-primary-light-3);
-  color: var(--el-color-white);
-}
-/* 暗色主题的 primary 是亮琥珀底，白字仅 2.15:1；改反色文字后约 8:1 */
-html.dark .ok-btn--primary,
-html.dark .ok-btn--primary:hover {
-  color: var(--el-color-black);
-}
-.ok-btn--danger {
-  border-color: var(--el-color-danger-light-5);
-  /* 浅色 danger 原色仅 2.7:1；与黑按 token 混合压深到约 5:1，暗色另行还原 */
-  color: color-mix(in srgb, var(--el-color-danger) 70%, var(--el-color-black));
-}
-.ok-btn--danger:hover {
-  background: var(--el-color-danger-light-9);
-  border-color: var(--el-color-danger);
-  color: color-mix(in srgb, var(--el-color-danger) 70%, var(--el-color-black));
-}
-html.dark .ok-btn--danger,
-html.dark .ok-btn--danger:hover {
-  color: var(--el-color-danger);
-}
-.ok-btn--sm {
-  height: 26px;
-  padding: 0 10px;
-  font-size: 12px;
-}
-.ok-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 .ok-input {
   height: 32px;
@@ -2375,7 +2314,7 @@ html.dark .ok-btn--danger:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ok-sessline .ok-btn {
+.ok-sessline .el-button {
   flex: none;
 }
 .ok-raw--events {
@@ -2615,11 +2554,11 @@ html.dark .ok-btn--danger:hover {
   gap: 10px;
 }
 /* 键盘焦点环：浏览器默认黑色描边在暗底上不可见；亮色下主色原值对浅底仅 2.1:1，用 dark-2 压深 */
-:where(.ok-btn, .ok-tab, .ok-input, .ok-scope input, .ok-stream__toggle input):focus-visible {
+:where(.el-button, .ok-tab, .ok-input, .ok-scope input, .ok-stream__toggle input):focus-visible {
   outline: 2px solid var(--el-color-primary-dark-2);
   outline-offset: 2px;
 }
-html.dark :where(.ok-btn, .ok-tab, .ok-input, .ok-scope input, .ok-stream__toggle input):focus-visible {
+html.dark :where(.el-button, .ok-tab, .ok-input, .ok-scope input, .ok-stream__toggle input):focus-visible {
   outline-color: var(--el-color-primary);
 }
 </style>

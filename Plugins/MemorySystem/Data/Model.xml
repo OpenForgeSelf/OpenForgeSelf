@@ -57,12 +57,18 @@
         <Column Name="CreatedAt" DataType="DateTime" Description="创建时间" />
         <Column Name="UpdatedAt" DataType="DateTime" Description="更新时间" />
         <Column Name="IsDeleted" DataType="Boolean" Description="是否删除" />
+        <Column Name="BotId" DataType="String" Length="128" Description="所属 Bot。空表示共享记忆" />
+        <Column Name="ProjectId" DataType="String" Length="128" Description="所属项目" />
+        <Column Name="WorkspacePath" DataType="String" Length="500" Description="工作区路径" />
       </Columns>
       <Indexes>
         <Index Columns="Type" />
         <Index Columns="CategoryId" />
         <Index Columns="Importance" />
         <Index Columns="CreatedAt" />
+        <Index Columns="BotId" />
+        <Index Columns="ProjectId" />
+        <Index Columns="WorkspacePath" />
       </Indexes>
     </Table>
     <Table Name="MemoryCategory" Description="记忆分类">
@@ -76,6 +82,41 @@
         <Column Name="CreatedAt" DataType="DateTime" Description="创建时间" />
         <Column Name="UpdatedAt" DataType="DateTime" Description="更新时间" />
       </Columns>
+    </Table>
+    <Table Name="ContextThread" Description="工作脉络">
+      <Columns>
+        <Column Name="Id" DataType="Int64" Identity="True" PrimaryKey="True" Description="脉络ID" />
+        <Column Name="Title" DataType="String" Master="True" Length="200" Nullable="False" Description="标题" />
+        <Column Name="SubjectKey" DataType="String" Length="200" Description="对象键" />
+        <Column Name="WorkspacePath" DataType="String" Length="500" Description="工作区路径" />
+        <Column Name="Status" DataType="Int32" DefaultValue="0" Description="状态" />
+        <Column Name="Hypothesis" DataType="String" Length="2000" Description="假设" />
+        <Column Name="Conclusion" DataType="String" Length="4000" Description="结论" />
+        <Column Name="MemoryId" DataType="Int64" Description="关联事实ID" />
+        <Column Name="TodoTaskKey" DataType="String" Length="100" Description="待办键" />
+        <Column Name="CreatedAt" DataType="DateTime" Description="创建时间" />
+        <Column Name="UpdatedAt" DataType="DateTime" Description="更新时间" />
+        <Column Name="ArchivedAt" DataType="DateTime" Description="归档时间" />
+      </Columns>
+      <Indexes>
+        <Index Columns="Status" />
+        <Index Columns="SubjectKey" />
+        <Index Columns="WorkspacePath" />
+      </Indexes>
+    </Table>
+    <Table Name="ThreadClip" Description="脉络片段">
+      <Columns>
+        <Column Name="Id" DataType="Int64" Identity="True" PrimaryKey="True" Description="片段ID" />
+        <Column Name="ThreadId" DataType="Int64" Description="脉络ID" />
+        <Column Name="SourceKind" DataType="String" Description="来源种类" />
+        <Column Name="Ref" DataType="String" Length="500" Description="来源引用" />
+        <Column Name="Excerpt" DataType="String" Length="2000" Description="摘录" />
+        <Column Name="Note" DataType="String" Length="1000" Description="说明" />
+        <Column Name="CreatedAt" DataType="DateTime" Description="创建时间" />
+      </Columns>
+      <Indexes>
+        <Index Columns="ThreadId" />
+      </Indexes>
     </Table>
   </Tables>
 </EntityModel>

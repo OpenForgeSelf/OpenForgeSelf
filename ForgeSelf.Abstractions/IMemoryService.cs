@@ -33,4 +33,33 @@ public interface IMemoryService
     void RemoveShortTermMemory(string sessionId, string key);
     void ClearShortTermMemory(string sessionId);
     void CleanupExpiredShortTerm();
+
+    #region 工作脉络（第二大脑内置，与事实同库）
+
+    Task<MemoryThreadDto> OpenThreadAsync(OpenMemoryThreadRequest request, CancellationToken ct = default);
+    Task<MemoryThreadSearchResult> SearchThreadsAsync(MemoryThreadSearchRequest request, CancellationToken ct = default);
+    Task<MemoryThreadDetailDto?> GetThreadAsync(long id, CancellationToken ct = default);
+    Task<MemoryThreadClipDto> AddThreadClipAsync(AddMemoryThreadClipRequest request, CancellationToken ct = default);
+    Task<MemoryThreadDto> SettleThreadAsync(SettleMemoryThreadRequest request, CancellationToken ct = default);
+    Task<MemoryThreadDto> LinkThreadAsync(LinkMemoryThreadRequest request, CancellationToken ct = default);
+    Task<MemoryThreadDto?> ArchiveThreadAsync(long id, CancellationToken ct = default);
+
+    /// <summary>相关脉络简报（不含片段全文），供开场注入。</summary>
+    Task<IReadOnlyList<MemoryThreadBriefDto>> GetRelevantThreadBriefsAsync(
+        string query,
+        string? workspacePath = null,
+        int limit = 3,
+        CancellationToken ct = default);
+
+    /// <summary>组装开场用记忆上下文：事实块 + 脉络块（均可空）。</summary>
+    Task<MemoryContextPromptDto> BuildContextPromptAsync(
+        string query,
+        string? botId = null,
+        string? projectId = null,
+        string? workspacePath = null,
+        int memoryLimit = 5,
+        int threadLimit = 3,
+        CancellationToken ct = default);
+
+    #endregion
 }

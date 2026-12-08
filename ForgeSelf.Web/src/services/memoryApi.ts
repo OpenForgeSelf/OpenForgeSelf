@@ -10,6 +10,14 @@ import type {
   UpdateMemoryCategoryRequest,
   ImportMemoryRequest
 } from '@/types/memory'
+import type {
+  MemoryThread,
+  MemoryThreadDetail,
+  MemoryThreadSearchResult,
+  OpenMemoryThreadRequest,
+  AddMemoryThreadClipRequest,
+  SettleMemoryThreadRequest
+} from '@/types/memoryThread'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 
@@ -19,11 +27,14 @@ interface ApiResponse<T = unknown> {
 }
 
 function unwrap<T>(response: Response): Promise<T> {
-  return response.json().then((data: ApiResponse<T>) => {
+  return response.json().then((body: ApiResponse<T> & { success?: boolean; error?: string }) => {
     if (!response.ok) {
-      throw new Error(data.message || `请求失败: ${response.status}`)
+      throw new Error(body.error || body.message || `请求失败: ${response.status}`)
     }
-    return (data.data ?? data) as T
+    if (body && typeof body === 'object' && 'success' in body && body.success === false) {
+      throw new Error(body.error || '操作失败')
+    }
+    return (body.data ?? body) as T
   })
 }
 
@@ -130,5 +141,50 @@ export const memoryApi = {
   async getRelevantMemories(query: string, limit = 10): Promise<Memory[]> {
     const response = await fetch(`${API_BASE_URL}/memory/relevant?query=${encodeURIComponent(query)}&limit=${limit}`)
     return unwrap<Memory[]>(response)
+  },
+
+  async searchThreads(params: { keyword?: string; page?: number; pageSize?: number }): Promise<MemoryThreadSearchResult> {
+    const response = await fetch(`${API_BASE_URL}/memory/threads/search`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        keyword: params.keyword,
+        page: params.page ?? 1,
+        pageSize: params.pageSize ?? 20
+      })
+    })
+    return unwrap<MemoryThreadSearchResult>(response)
+  },
+
+  async getThread(id: number): Promise<MemoryThreadDetail> {
+    const response = await fetch(`${API_BASE_URL}/memory/threads/${id}`)
+    return unwrap<MemoryThreadDetail>(response)
+  },
+
+  async openThread(request: OpenMemoryThreadRequest): Promise<MemoryThread> {
+    const response = await fetch(`${API_BASE_URL}/memory/threads/open`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request)
+    })
+    return unwrap<MemoryThread>(response)
+  },
+
+  async addThreadClip(request: AddMemoryThreadClipRequest): Promise<unknown> {
+    const response = await fetch(`${API_BASE_URL}/memory/threads/clips`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request)
+    })
+    return unwrap(response)
+  },
+
+  async settleThread(request: SettleMemoryThreadRequest): Promise<MemoryThread> {
+    const response = await fetch(`${API_BASE_URL}/memory/threads/settle`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...request, writeToMemory: request.writeToMemory ?? true })
+    })
+    return unwrap<MemoryThread>(response)
   }
 }

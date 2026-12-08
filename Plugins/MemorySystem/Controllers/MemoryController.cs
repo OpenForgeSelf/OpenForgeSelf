@@ -270,4 +270,129 @@ public class MemoryController : ControllerBase
             return StatusCode(500, new { success = false, error = ex.Message });
         }
     }
+
+    [HttpPost("threads/open")]
+    public async Task<ActionResult<MemoryThreadDto>> OpenThread([FromBody] OpenMemoryThreadRequest request)
+    {
+        try
+        {
+            var thread = await _memoryService.OpenThreadAsync(request);
+            return Ok(new { success = true, data = thread });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { success = false, error = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            XTrace.Log.Error("[MemorySystem] 打开脉络失败: {0}", ex.Message);
+            return StatusCode(500, new { success = false, error = ex.Message });
+        }
+    }
+
+    [HttpPost("threads/search")]
+    public async Task<ActionResult<MemoryThreadSearchResult>> SearchThreads([FromBody] MemoryThreadSearchRequest request)
+    {
+        try
+        {
+            var result = await _memoryService.SearchThreadsAsync(request);
+            return Ok(new { success = true, data = result });
+        }
+        catch (Exception ex)
+        {
+            XTrace.Log.Error("[MemorySystem] 检索脉络失败: {0}", ex.Message);
+            return StatusCode(500, new { success = false, error = ex.Message });
+        }
+    }
+
+    [HttpGet("threads/{threadId:long}")]
+    public async Task<ActionResult<MemoryThreadDetailDto>> GetThread(long threadId)
+    {
+        try
+        {
+            var thread = await _memoryService.GetThreadAsync(threadId);
+            if (thread == null)
+                return NotFound(new { success = false, error = "脉络不存在" });
+            return Ok(new { success = true, data = thread });
+        }
+        catch (Exception ex)
+        {
+            XTrace.Log.Error("[MemorySystem] 读取脉络失败: {0}", ex.Message);
+            return StatusCode(500, new { success = false, error = ex.Message });
+        }
+    }
+
+    [HttpPost("threads/clips")]
+    public async Task<ActionResult<MemoryThreadClipDto>> AddThreadClip([FromBody] AddMemoryThreadClipRequest request)
+    {
+        try
+        {
+            var clip = await _memoryService.AddThreadClipAsync(request);
+            return Ok(new { success = true, data = clip });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { success = false, error = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            XTrace.Log.Error("[MemorySystem] 追加片段失败: {0}", ex.Message);
+            return StatusCode(500, new { success = false, error = ex.Message });
+        }
+    }
+
+    [HttpPost("threads/settle")]
+    public async Task<ActionResult<MemoryThreadDto>> SettleThread([FromBody] SettleMemoryThreadRequest request)
+    {
+        try
+        {
+            var thread = await _memoryService.SettleThreadAsync(request);
+            return Ok(new { success = true, data = thread });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { success = false, error = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            XTrace.Log.Error("[MemorySystem] 收束脉络失败: {0}", ex.Message);
+            return StatusCode(500, new { success = false, error = ex.Message });
+        }
+    }
+
+    [HttpPost("threads/link")]
+    public async Task<ActionResult<MemoryThreadDto>> LinkThread([FromBody] LinkMemoryThreadRequest request)
+    {
+        try
+        {
+            var thread = await _memoryService.LinkThreadAsync(request);
+            return Ok(new { success = true, data = thread });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { success = false, error = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            XTrace.Log.Error("[MemorySystem] 关联脉络失败: {0}", ex.Message);
+            return StatusCode(500, new { success = false, error = ex.Message });
+        }
+    }
+
+    [HttpPost("threads/{threadId:long}/archive")]
+    public async Task<ActionResult<MemoryThreadDto>> ArchiveThread(long threadId)
+    {
+        try
+        {
+            var thread = await _memoryService.ArchiveThreadAsync(threadId);
+            if (thread == null)
+                return NotFound(new { success = false, error = "脉络不存在" });
+            return Ok(new { success = true, data = thread });
+        }
+        catch (Exception ex)
+        {
+            XTrace.Log.Error("[MemorySystem] 归档脉络失败: {0}", ex.Message);
+            return StatusCode(500, new { success = false, error = ex.Message });
+        }
+    }
 }

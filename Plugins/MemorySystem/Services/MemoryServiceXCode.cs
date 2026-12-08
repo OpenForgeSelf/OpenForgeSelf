@@ -13,7 +13,7 @@ namespace ForgeSelf.Api.Plugins.MemorySystem.Services;
 /// <summary>
 /// 基于 XCode ORM 的记忆服务实现
 /// </summary>
-public class MemoryServiceXCode : IMemoryService
+public partial class MemoryServiceXCode : IMemoryService
 {
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, ShortTermMemoryItem>> _shortTermMemory = new();
 

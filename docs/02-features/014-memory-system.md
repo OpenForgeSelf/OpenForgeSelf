@@ -2,43 +2,70 @@
 feature_key: F014
 feature_no: 014
 status: implemented
-last_updated: 2026-10-06
+last_updated: 2026-12-07
 aliases: ["014-memory-system"]
 ---
 
 # 014 · 记忆系统（Memory System）
 
-> 状态：已实现（代码中已落地）
-> 最后更新：2026-08-13
+> 状态：事实层 + **阶段 0 脉络 MVP**（工具 / REST / `/memory` 页签 / 开场召回）已落地；整理队列见 [`01-architecture/second-brain.md`](../01-architecture/second-brain.md) 阶段 2  
+> 最后更新：2026-12-07
 
 ## 概述
 
-长期记忆存储模块，支持记忆条目 CRUD、分类管理、语义相关检索（`relevant`）、以及导入/导出。后端以独立插件形式存在，数据通过 XCode 实体持久化。
+**记忆系统 = 长期事实 + 工作脉络（内置第二大脑）**，同一插件 `memory-system`、同一库（MemorySystem）。事实：CRUD、分类、`memory_*` 工具。脉络（规划/落地中）：`memory_thread_*` 管理在途工作与片段，收束后写入事实表。不保存整段聊天记录（`LongTermMemoryGuard`）。
+
+## 范围维度（召回用）
+
+实体与 DTO 已含（2026-11 起）：
+
+| 字段 | 含义 |
+|------|------|
+| `BotId` | 按助手隔离；空 = 所有助手可见 |
+| `ProjectId` / `WorkspacePath` | 项目维度；检索时与「项目字段为空的共享记忆」并集（见 `MemoryServiceXCode.ApplyDimensionFilter`） |
+
+**规划中的 `Scope` 枚举**（Global / Project / Subject）：见第二大脑架构文阶段 1；落地后共享记忆仅 `Scope=Global`。
+
+## 助手工具
+
+| 工具名 | 说明 |
+|--------|------|
+| `memory_relevant` | 按 query 检索相关记忆（规划：与脉络简报统一开场注入） |
+| `memory_add` / `memory_search` / `memory_update` / `memory_correct` / `memory_delete` / `memory_stats` | 事实 CRUD 与统计 |
+| `memory_thread_*`（MVP） | `open` / `search` / `get` / `add_clip` / `settle` / `link`：工作脉络与片段，收束写 `Memory` |
+| `memory_consolidate`（阶段 2） | 主动触发会话事实整理入队 |
+
+## 自动整理（现状 vs 目标）
+
+| 项 | 现状 | 目标（阶段 2） |
+|----|------|----------------|
+| `AutoExtractAndSaveMemoriesAsync` | 拒绝原始聊天 dump | 同左 |
+| `ExtractMemoriesWithAIAsync` | **固定返回空列表** | 真实模型提取 + 范围标注 |
+| 触发 | 无统一入口 | 回合收束入队 + `memory_consolidate` 工具 |
+| 后台 | 无 | 插件内队列 + 单飞 worker |
 
 ## 代码落点
 
 | 层 | 文件 |
 |----|------|
-| 控制器 | `Plugins/MemorySystem/Controllers/MemoryController.cs`（`[Route("api/memory")]`） |
-| 服务 | `Plugins/MemorySystem/Services/MemoryService.cs`、`MemoryIntegrationService.cs`、`MemoryServiceXCode.cs`（接口 `IMemoryService`） |
-| 实体 | `Plugins/MemorySystem/Data/Entities/Memory.cs`、`MemoryCategory.cs`（含 `.Biz.cs`） |
-| 数据上下文 | `Plugins/MemorySystem/Data/MemoryDbContext.cs`、`MemoryEntities.cs` |
-| 前端视图 | `src/views/MemoryView.vue` |
-| 前端服务 | `src/services/memoryApi.ts` |
+| 契约 | `ForgeSelf.Abstractions/IMemoryService.cs`、`MemoryDtos.cs` |
+| 控制器 | `Plugins/MemorySystem/Controllers/MemoryController.cs` |
+| 服务 | `MemoryServiceXCode.cs`、`MemoryIntegrationService.cs` |
+| 插件入口 | `MemorySystemPlugin.cs` |
 
 ## 核心 API（`api/memory`）
 
 | 方法 | 路由 | 说明 |
 |------|------|------|
 | POST | `/search` | 关键词检索 |
-| POST | `/relevant` | 语义相关检索 |
+| POST | `/relevant` | 相关检索 |
 | GET/POST/PUT/DELETE | `/{id}` | 条目 CRUD |
-| GET/POST/PUT/DELETE | `/categories[/{id}]` | 分类管理 |
+| GET/POST/PUT/DELETE | `/categories[/{id}]` | 分类 |
 | GET | `/stats` | 统计 |
-| POST | `/import` | 导入 |
-| GET | `/export` | 导出 |
 
-## 使用要点
+## 脉络（内置第二大脑）
 
-- 记忆与分类独立成表，支持多级组织。
-- `MemoryIntegrationService` 负责与外部（如 AI 上下文）集成。
+- **不另开插件**；表 `ContextThread` / `ThreadClip` 与 `Memory` 共用 ConnName **MemorySystem**。
+- 收束：`memory_thread_settle` 内部 `CreateAsync` / `CorrectAsync`，`Source = memory:thread:{threadId}`。
+- UI：扩展 `/memory`（页签或分区），与事实列表同级。
+- API（MVP 规划）：`api/memory/threads` 系列 REST，与现有 `api/memory` 同控制器或子路由。

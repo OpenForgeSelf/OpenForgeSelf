@@ -1470,6 +1470,17 @@ public class AIAgentService : IAIAgentService
     /// <param name="tools">本回合挂载的工具；不含 get_relevant_memories 时直接返回 null。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>记忆上下文块文本；无记忆/未挂载记忆工具/失败时返回 null。</returns>
+    private static bool HasMemoryContextTools(List<UnifiedToolDefinition>? tools) =>
+        tools != null && tools.Any(t =>
+            t.Name == "memory_relevant"
+            || t.Name.StartsWith("memory_thread_", StringComparison.Ordinal));
+
+    private IMemoryService? TryGetMemoryService()
+    {
+        try { return _ctx.Get<IMemoryService>(); }
+        catch { return null; }
+    }
+
     public async Task<string?> BuildMemoryPromptAsync(
         string query,
         List<UnifiedToolDefinition>? tools,
@@ -1477,9 +1488,9 @@ public class AIAgentService : IAIAgentService
     {
         try
         {
-            if (tools == null || !tools.Any(t => t.Name == "memory_relevant"))
+            if (!HasMemoryContextTools(tools))
             {
-                XTrace.Log.Debug("[AIAgentPlugin] 未检测到记忆检索工具，跳过记忆注入");
+                XTrace.Log.Debug("[AIAgentPlugin] 未检测到记忆/脉络工具，跳过开场注入");
                 return null;
             }
 
@@ -1489,9 +1500,46 @@ public class AIAgentService : IAIAgentService
                 return null;
             }
 
-            XTrace.Log.Info("[AIAgentPlugin] 正在检索相关记忆...");
-
             var trimmed = query.Length > 500 ? query[..500] : query;
+
+            var memorySvc = TryGetMemoryService();
+            if (memorySvc != null)
+            {
+                XTrace.Log.Info("[AIAgentPlugin] 经 IMemoryService 组装事实 + 脉络开场上下文...");
+                var ctxPrompt = await memorySvc.BuildContextPromptAsync(
+                    trimmed,
+                    memoryLimit: 5,
+                    threadLimit: 3,
+                    ct: cancellationToken).ConfigureAwait(false);
+
+                if (string.IsNullOrWhiteSpace(ctxPrompt.FactsBlock) && string.IsNullOrWhiteSpace(ctxPrompt.ThreadsBlock))
+                {
+                    XTrace.Log.Debug("[AIAgentPlugin] 无相关事实或脉络");
+                    return null;
+                }
+
+                var merged = new StringBuilder();
+                merged.AppendLine("以下是与当前对话相关的记忆上下文（长期事实与工作脉络）。请参考作答，无关可忽略；不要主动提及你使用了记忆。");
+                merged.AppendLine();
+                if (!string.IsNullOrWhiteSpace(ctxPrompt.FactsBlock))
+                {
+                    merged.AppendLine(ctxPrompt.FactsBlock.Trim());
+                    merged.AppendLine();
+                }
+                if (!string.IsNullOrWhiteSpace(ctxPrompt.ThreadsBlock))
+                    merged.AppendLine(ctxPrompt.ThreadsBlock.Trim());
+
+                return merged.ToString().TrimEnd();
+            }
+
+            if (tools == null || !tools.Any(t => t.Name == "memory_relevant"))
+            {
+                XTrace.Log.Debug("[AIAgentPlugin] 无 IMemoryService，且未挂载 memory_relevant，跳过记忆注入");
+                return null;
+            }
+
+            XTrace.Log.Info("[AIAgentPlugin] 正在经工具检索相关记忆...");
+
             var toolParams = JsonSerializer.Serialize(new { query = trimmed, limit = 5 }, ForgeJson.Default);
             // B9 迁六闸门执行面：15s 超时以 linked CTS 注入（语义等价旧 WithTimeout）。
             ToolExecutionResult toolResult;

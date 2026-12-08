@@ -103,10 +103,12 @@
  * - 有运行中 Launched 会话时：1s 刷新耗时、2s 刷新列表与日志；启动后可 focusLog 自动展开输出。
  */
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElButton } from 'element-plus'
 import { semsFocusFromSearch } from './deepLink'
 import { apiGet, apiPost } from './http'
+import { confirmDialog } from './confirm'
 import { errorMessage, runWithConfirm, stopExternalMessage, stopSessionMessage } from './confirmOps'
+import { showFailure, showToast } from './toast'
 import { formatRunDuration } from './runDuration'
 import type { RunLogLine, RunLogsResp, RunSession, RunsResp, StopRunResp } from './types'
 
@@ -287,7 +289,7 @@ async function check() {
     runs.value = mergeSessions(r?.runs ?? [])
     emit('count', activeCount())
   } catch (e) {
-    ElMessage.error(`检查失败：${errorMessage(e)}`)
+    showFailure('检查', e)
   } finally {
     checking.value = false
   }
@@ -316,20 +318,8 @@ async function runAll() {
   emit('run-all')
 }
 
-/** ElMessageBox 版确认（取消时 reject → 返回 false，让编排零请求）。 */
-async function ask(message: string, title: string): Promise<boolean> {
-  try {
-    await ElMessageBox.confirm(message, title, {
-      type: 'warning',
-      confirmButtonText: '确认停止',
-      confirmButtonClass: 'el-button--danger sems-confirm-danger',
-      cancelButtonText: '取消',
-    })
-    return true
-  } catch {
-    return false
-  }
-}
+const ask = (message: string, title: string) =>
+  confirmDialog(message, title, { danger: true, confirmText: '确认停止' })
 
 async function stopBy(r: RunSession, path: string, message: string, okText: string) {
   busyPid.value = r.pid
@@ -338,13 +328,13 @@ async function stopBy(r: RunSession, path: string, message: string, okText: stri
   if (result.outcome === 'done') {
     const resp = result.data as StopRunResp | undefined
     if (resp?.outcome === 'already-stopped') {
-      ElMessage.info(resp.message || '进程已不在运行，无需停止')
+      showToast(resp.message || '进程已不在运行，无需停止', 'info')
     } else {
-      ElMessage.success(okText)
+      showToast(okText, 'success')
     }
     await refresh()
   } else if (result.outcome === 'failed') {
-    ElMessage.error(`停止失败：${result.error}`)
+    showToast(`停止失败：${result.error}`, 'error')
   }
   busyPid.value = null
 }

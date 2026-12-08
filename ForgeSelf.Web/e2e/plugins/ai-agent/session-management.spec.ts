@@ -8,6 +8,8 @@ import { getRealApiKey, injectRealApiKey } from '../../helpers/real-auth'
 /**
  * AIAgent 会话管理（切换 / 归档 / 收起）插件层 e2e —— 走 e2e-testing 技能统一 globalSetup 全新宿主。
  *
+ * 归档二次确认走 EP MessageBox（`Plugins/AIAgent/web/src/confirm.ts`），点击 `.el-message-box` 内按钮。
+ *
  * 零 mock，对接真实后端 + 前端 dev。覆盖 T4 会话管理改造的端到端行为：
  *  1. 经真实后端 API 创建两个会话（自带全 id，杜绝 T3 前缀 bug 回归）；
  *  2. UI 历史会话分组**默认收起**（不渲染会话项）；

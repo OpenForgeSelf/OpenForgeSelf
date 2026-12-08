@@ -197,7 +197,7 @@ test.describe('工具桥插件（ToolBridge）实跑宿主 e2e', () => {
   test('工作根点即保存：非法值被拒并保留原值，危险根须确认后生效（AC15 / BC-11）', async ({ page }) => {
     await gotoToolBridge(page)
 
-    const input = page.getByTestId('tb-workspace-input')
+    const input = page.getByTestId('tb-workspace-input').locator('input')
     const rootLabel = page.locator('[data-testid=tb-workspace] code')
     const before = await rootLabel.innerText()
     const save = page.getByTestId('tb-workspace-save')
@@ -226,7 +226,7 @@ test.describe('工具桥插件（ToolBridge）实跑宿主 e2e', () => {
     await page.getByRole('button', { name: '知道了' }).click()
 
     // ③ 勾选确认后点即保存，并回读一致（界面状态 = 持久化状态）
-    await page.getByText('我确认使用危险根').click()
+    await page.getByTestId('tb-confirm-unsafe').click()
     await Promise.all([
       page.waitForResponse(r => r.url().includes('/api/tool-bridge/workspace') && r.request().method() === 'PUT'),
       save.click(),

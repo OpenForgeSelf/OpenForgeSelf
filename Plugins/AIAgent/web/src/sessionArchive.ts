@@ -6,8 +6,9 @@
  * 「可见状态突变」的操作，必须先问一句再执行。
  *
  * 设计要点：
- * - 本模块**不依赖任何 UI 框架**：确认动作由调用方注入（生产传 ElMessageBox 版，
- *   见 AiAgentView.onArchiveSession；单测传假实现）。这样「用户取消时一个请求都不发」
+ * - 本模块**不依赖任何 UI 框架**：确认动作由调用方注入（生产传 `confirm.ts` 的 confirmDialog，
+ *   见 AiAgentView.onArchiveSession（生产 confirm 走 `confirm.ts`）；单测传假实现）。
+ *   这样「用户取消时一个请求都不发」
  *   这条关键语义可以被 jsdom 单测直接锁住，无需在测试里弹真弹窗。
  * - 归档 = 软标记，不删任何消息（与 deleteSession 的硬删严格区分）。
  */

@@ -4,8 +4,13 @@
  * 左：连接 + schema 树（表名过滤 / 刷新）；右：多查询标签（同表聚焦，互不覆盖）+ 多语句结果标签 + 分页结果格。
  * 浮层互斥：连接表单 → 审批 → 破坏性二次确认 → 删除确认 → 审计抽屉 → 单元格详情（同一时刻只有一个）。
  * `fixture` 存在即演示模式：不发网络（CT 画廊用）。
+ *
+ * EP 契约：插件为独立预编译产物，所用 Element Plus 组件须显式 import，且仅限宿主 exposeSharedDeps 已暴露符号。
+ * SQL 编辑器使用 ElInput type=textarea；审计侧栏 ElDrawer；删除连接走 MessageBox（confirm.ts）。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { ElButton, ElDialog, ElDrawer, ElInput, ElInputNumber, ElOption, ElSelect } from 'element-plus'
+import { confirmAction } from './confirm'
 import { approvalIdFromSearch } from './deepLink'
 import { ApiError } from './http'
 import { dbAdminApi, fetchPluginVersion } from './api'
@@ -81,7 +86,12 @@ const defaultTables = ref<Record<string, string>>({})
 
 /** 编辑器选区长度（决定按钮文案「执行选中」） */
 const selectionLen = ref(0)
-const editorEl = ref<HTMLTextAreaElement | null>(null)
+const editorEl = ref<InstanceType<typeof ElInput> | null>(null)
+
+function sqlEditorTextarea(): HTMLTextAreaElement | null {
+  const comp = editorEl.value as { textarea?: HTMLTextAreaElement } | null
+  return comp?.textarea ?? null
+}
 /** 结果行选中（复制整行用） */
 const selectedRowIndex = ref<number | null>(null)
 /** 单击选中的单元格（Ctrl+C / 右键复制） */
@@ -744,7 +754,7 @@ function dbIsOn(connId: string, name: string): boolean {
 /* ---------------- 执行（选区 / 多语句 / 批量，FR-14~19） ---------------- */
 /** 编辑器选区非空 → 只执行选中；否则执行全文 */
 function textToRun(full: string): string {
-  const el = editorEl.value
+  const el = sqlEditorTextarea()
   if (!el) return full.trim()
   const s = el.selectionStart ?? 0
   const e = el.selectionEnd ?? 0
@@ -898,7 +908,7 @@ function onEditorKey(e: KeyboardEvent) {
   }
 }
 function onEditorSelect() {
-  const el = editorEl.value
+  const el = sqlEditorTextarea()
   if (!el) {
     selectionLen.value = 0
     return
@@ -932,13 +942,13 @@ async function goResultPage(index: number, p: number) {
     applyReplyToSet(tab.key, index, state)
   }
 }
-function changeResultPageSize(index: number, e: Event) {
+function changeResultPageSize(index: number, size: number) {
   const tab = activeTab.value
   if (!tab) return
-  const size = clampPageSize(Number((e.target as HTMLSelectElement).value))
+  const clamped = clampPageSize(Number(size))
   const set = tab.results[index]
   const hasResult = !!set?.result
-  patchResult(tab.key, index, { pageSize: size })
+  patchResult(tab.key, index, { pageSize: clamped })
   if (!isDemo.value && hasResult) void goResultPage(index, 1)
 }
 function rerun(h: DbQueryHistory) {
@@ -1295,17 +1305,19 @@ async function saveConnection() {
     saving.value = false
   }
 }
-function askDelete(c: DbConnection) {
-  deleteTargetId.value = c.id
-  openOverlay('deleteConn')
-}
-async function confirmDelete() {
-  const id = deleteTargetId.value
-  overlay.value = null
-  if (!id || isDemo.value) return
+async function askDelete(c: DbConnection) {
+  if (isDemo.value || !c.id) return
+  const ok = await confirmAction({
+    title: `删除连接「${connName(c.id)}」？`,
+    message: '只删除连接配置，不会删除数据库文件。\n该连接下已打开的查询标签会一并关闭。',
+    confirmText: '删除配置',
+    danger: true,
+  })
+  if (!ok) return
+  const id = c.id
   try {
     await dbAdminApi.deleteConnection(id)
-    connections.value = connections.value.filter(c => c.id !== id)
+    connections.value = connections.value.filter(x => x.id !== id)
     removeConnectionTabs(id)
     const { [id]: _drop, ...rest } = defaultTables.value
     void _drop
@@ -1514,7 +1526,7 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
         <p class="sub">可审批的 SQL 工作台 · 多标签查询</p>
       </div>
       <div class="head-actions">
-        <button
+        <el-button
           class="badge"
           :class="permissionMode === 'Auto' ? 'badge-auto' : 'badge-ask'"
           data-testid="permission-badge"
@@ -1523,7 +1535,7 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
           @click="togglePermission"
         >
           {{ permissionMode === 'Auto' ? 'Auto · 写自动' : 'AskWrite · 写询问' }}
-        </button>
+        </el-button>
         <el-button type="warning" v-if="pendingApprovals.length"
           class="btn warn"
           data-testid="pending-approvals"
@@ -1553,13 +1565,14 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
         </div>
 
         <template v-else>
-          <input
+          <el-input
             v-model="tableFilter"
-            class="table-filter"
+            class="table-filter dba-ep-input"
             data-testid="table-filter"
             placeholder="筛选连接、库或表"
             aria-label="筛选连接、库或表"
-          >
+            clearable
+          />
           <div v-if="shownSystem.length" class="group-title">系统（只读）</div>
           <div v-if="systemConns.length === 0" class="muted pad">无系统库</div>
           <template v-for="c in shownSystem" :key="c.id">
@@ -1743,15 +1756,15 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
             @click="activateTab(t.key)"
           >
             <span v-if="tabDot(t)" class="qdot" :class="`d-${tabDot(t)}`" aria-hidden="true"></span>
-            <input
+            <el-input
               v-if="renamingKey === t.key"
               v-model="renameDraft"
-              class="dba-tab-rename"
+              class="dba-tab-rename dba-ep-input"
               data-testid="tab-rename"
               @click.stop
               @keydown.stop="onRenameKey($event, t.key)"
               @blur="commitRename(t.key)"
-            >
+            />
             <span v-else class="qname" @dblclick.stop="beginRename(t)">{{ tabTitle(t) }}</span>
             <el-button text circle class="qclose" data-testid="close-tab" :title="`关闭 ${tabTitle(t)}`" @click.stop="closeTabAction(t.key)">✕</el-button>
           </div>
@@ -1759,12 +1772,12 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
         </div>
 
         <div v-if="activeTab" class="workspace">
-          <textarea
+          <ElInput
             ref="editorEl"
             v-model="sql"
+            type="textarea"
             class="editor"
             data-testid="sql-editor"
-            spellcheck="false"
             placeholder="输入 SQL（可多语句，用 ; 分隔）；Ctrl+Enter 执行；选中一段只执行选中"
             @keydown="onEditorKey"
             @select="onEditorSelect"
@@ -1887,10 +1900,15 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
             <el-button class="btn" data-testid="page-prev" :disabled="!canPrev(page)" @click="goResultPage(activeTab.activeResultIndex, page - 1)">‹</el-button>
             <span data-testid="page-label">{{ page }} / {{ totalPages ?? '?' }}</span>
             <el-button class="btn" data-testid="page-next" :disabled="!canNext(page, pageSize, result.total, rows.length)" @click="goResultPage(activeTab.activeResultIndex, page + 1)">›</el-button>
-            <label class="muted">每页
-              <select :value="pageSize" data-testid="page-size" @change="changeResultPageSize(activeTab.activeResultIndex, $event)">
-                <option v-for="s in PAGE_SIZES" :key="s" :value="s">{{ s }}</option>
-              </select>
+            <label class="muted pager-size">每页
+              <el-select
+                :model-value="pageSize"
+                data-testid="page-size"
+                class="dba-page-size"
+                @change="(v: number) => changeResultPageSize(activeTab.activeResultIndex, v)"
+              >
+                <el-option v-for="s in PAGE_SIZES" :key="s" :value="s" :label="String(s)" />
+              </el-select>
             </label>
           </div>
 
@@ -1937,87 +1955,134 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
       </main>
     </div>
 
-    <!-- 浮层：连接表单 -->
-    <div v-if="overlay === 'connForm'" class="mask" data-testid="conn-form">
-      <div class="modal">
-        <h3>{{ editingId ? '编辑连接' : '新建连接' }}</h3>
-        <label>名称<input v-model="connForm.name" data-testid="cf-name" placeholder="如 demo.db" /></label>
-        <label>Provider
+    <!-- 浮层：连接表单（ElDialog；SQL 编辑器等工作区仍用原生 textarea） -->
+    <el-dialog
+      :model-value="overlay === 'connForm'"
+      :title="editingId ? '编辑连接' : '新建连接'"
+      append-to-body
+      align-center
+      class="dba-dialog dba-conn-dialog"
+      data-testid="conn-form"
+      :close-on-click-modal="false"
+      width="520px"
+      @update:model-value="(open) => { if (!open) closeOverlay() }"
+    >
+      <label class="field">名称
+        <el-input v-model="connForm.name" data-testid="cf-name" class="dba-ep-input" placeholder="如 demo.db" />
+      </label>
+      <label class="field">Provider
+        <div class="row-inline">
+          <el-select
+            v-model="connForm.provider"
+            data-testid="cf-provider"
+            class="dba-ep-input grow"
+            @change="onProviderChange"
+          >
+            <el-option
+              v-for="p in providers"
+              :key="p.id"
+              :value="p.id"
+              :label="`${p.displayName}${p.driverAvailable ? '' : '（需驱动）'}`"
+            />
+          </el-select>
+          <span v-if="formProvider && !formProvider.driverAvailable" class="tag tag-muted" data-testid="cf-needs-driver">需驱动</span>
+          <span v-if="!isTested(formProvider)" class="tag tag-untested" data-testid="cf-untested">未实测</span>
+        </div>
+      </label>
+      <div class="mode-switch">
+        <el-button text class="chip" :class="{ on: connForm.mode === 'form' }" data-testid="cf-mode-form" @click="switchMode('form')">表单</el-button>
+        <el-button text class="chip" :class="{ on: connForm.mode === 'connstr' }" data-testid="cf-mode-connstr" @click="switchMode('connstr')">连接串</el-button>
+      </div>
+      <template v-if="connForm.mode === 'form'">
+        <label v-if="isSqlite(connForm.provider)" class="field">文件路径
+          <el-input v-model="connForm.database" data-testid="cf-path" class="dba-ep-input" placeholder="/data/demo.db" />
+        </label>
+        <template v-else>
           <div class="row-inline">
-            <select v-model="connForm.provider" data-testid="cf-provider" @change="onProviderChange">
-              <option v-for="p in providers" :key="p.id" :value="p.id">{{ p.displayName }}{{ p.driverAvailable ? '' : '（需驱动）' }}</option>
-            </select>
-            <span v-if="formProvider && !formProvider.driverAvailable" class="tag tag-muted" data-testid="cf-needs-driver">需驱动</span>
-            <span v-if="!isTested(formProvider)" class="tag tag-untested" data-testid="cf-untested">未实测</span>
-          </div>
-        </label>
-        <div class="mode-switch">
-          <button class="chip" :class="{ on: connForm.mode === 'form' }" data-testid="cf-mode-form" @click="switchMode('form')">表单</button>
-          <button class="chip" :class="{ on: connForm.mode === 'connstr' }" data-testid="cf-mode-connstr" @click="switchMode('connstr')">连接串</button>
-        </div>
-        <template v-if="connForm.mode === 'form'">
-          <label v-if="isSqlite(connForm.provider)">文件路径<input v-model="connForm.database" data-testid="cf-path" placeholder="/data/demo.db" /></label>
-          <template v-else>
-            <div class="row-inline">
-              <label class="grow">主机<input v-model="connForm.host" data-testid="cf-host" placeholder="127.0.0.1" /></label>
-              <label class="port">端口<input v-model.number="connForm.port" data-testid="cf-port" type="number" /></label>
-            </div>
-            <label>{{ databaseLabel }}<input v-model="connForm.database" data-testid="cf-database" :placeholder="databasePlaceholder" /></label>
-            <p v-if="showPgHint" class="muted" data-testid="cf-pg-hint">留空时先连维护库 postgres，再列出其它库</p>
-            <label>用户名<input v-model="connForm.userName" data-testid="cf-user" autocomplete="off" /></label>
-            <label>密码
-              <input
-                v-model="connForm.password"
-                data-testid="cf-password"
-                type="password"
-                autocomplete="new-password"
-                :placeholder="editingId ? `${MASK}（留空 = 不改）` : ''"
-              />
+            <label class="field grow">主机
+              <el-input v-model="connForm.host" data-testid="cf-host" class="dba-ep-input" placeholder="127.0.0.1" />
             </label>
-          </template>
+            <label class="field port">端口
+              <el-input-number v-model="connForm.port" data-testid="cf-port" class="dba-ep-input-number" :controls="false" />
+            </label>
+          </div>
+          <label class="field">{{ databaseLabel }}
+            <el-input v-model="connForm.database" data-testid="cf-database" class="dba-ep-input" :placeholder="databasePlaceholder" />
+          </label>
+          <p v-if="showPgHint" class="muted" data-testid="cf-pg-hint">留空时先连维护库 postgres，再列出其它库</p>
+          <label class="field">用户名
+            <el-input v-model="connForm.userName" data-testid="cf-user" class="dba-ep-input" autocomplete="off" />
+          </label>
+          <label class="field">密码
+            <el-input
+              v-model="connForm.password"
+              data-testid="cf-password"
+              class="dba-ep-input"
+              type="password"
+              show-password
+              autocomplete="new-password"
+              :placeholder="editingId ? `${MASK}（留空 = 不改）` : ''"
+            />
+          </label>
         </template>
-        <label v-else>连接串（含密码，始终遮罩）
-          <input
-            v-model="connForm.connStr"
-            data-testid="cf-connstr"
-            type="password"
-            autocomplete="off"
-            :placeholder="editingId ? `${MASK}（留空 = 不改）` : 'Server=…;Database=…;User Id=…;Password=…'"
-          />
-        </label>
-        <label>默认表（可选，仅本机）
-          <input v-model="connForm.defaultTable" data-testid="cf-default-table" placeholder="如 users；留空则不自动打开表" />
-        </label>
-        <p class="muted">SQLite 与 Oracle：填了默认表，点连接就打开这张表；留空只展开并加载表。MySQL、SQL Server、PostgreSQL：须已保存非空默认库，且本机有默认表，列完库才会展开该库并打开表；否则只列出库。默认表只保存在本机，不写入连接记录。</p>
+      </template>
+      <label v-else class="field">连接串（含密码，始终遮罩）
+        <el-input
+          v-model="connForm.connStr"
+          data-testid="cf-connstr"
+          class="dba-ep-input"
+          type="password"
+          show-password
+          autocomplete="off"
+          :placeholder="editingId ? `${MASK}（留空 = 不改）` : 'Server=…;Database=…;User Id=…;Password=…'"
+        />
+      </label>
+      <label class="field">默认表（可选，仅本机）
+        <el-input v-model="connForm.defaultTable" data-testid="cf-default-table" class="dba-ep-input" placeholder="如 users；留空则不自动打开表" />
+      </label>
+      <p class="muted">SQLite 与 Oracle：填了默认表，点连接就打开这张表；留空只展开并加载表。MySQL、SQL Server、PostgreSQL：须已保存非空默认库，且本机有默认表，列完库才会展开该库并打开表；否则只列出库。默认表只保存在本机，不写入连接记录。</p>
 
-        <div v-if="testResult" class="test-result" :class="`tr-${testResult.status}`" data-testid="test-result">
-          <template v-if="testResult.status === 'ok'">✔ 连接成功{{ testResult.serverVersion ? ` · 服务器 ${testResult.serverVersion}` : '' }}</template>
-          <template v-else-if="testResult.status === 'driver_missing'">⚠ 驱动缺失：需安装 <code>{{ testResult.driverPackage ?? formProvider?.driverPackage ?? 'NuGet 驱动包' }}</code>{{ testResult.message ? ` · ${redactText(testResult.message)}` : '' }}</template>
-          <template v-else>✖ 连接失败：{{ redactText(testResult.message) || '未知原因' }}</template>
-        </div>
-        <div v-if="connFormError" class="form-error" data-testid="cf-error">{{ connFormError }}</div>
+      <div v-if="testResult" class="test-result" :class="`tr-${testResult.status}`" data-testid="test-result">
+        <template v-if="testResult.status === 'ok'">✔ 连接成功{{ testResult.serverVersion ? ` · 服务器 ${testResult.serverVersion}` : '' }}</template>
+        <template v-else-if="testResult.status === 'driver_missing'">⚠ 驱动缺失：需安装 <code>{{ testResult.driverPackage ?? formProvider?.driverPackage ?? 'NuGet 驱动包' }}</code>{{ testResult.message ? ` · ${redactText(testResult.message)}` : '' }}</template>
+        <template v-else>✖ 连接失败：{{ redactText(testResult.message) || '未知原因' }}</template>
+      </div>
+      <div v-if="connFormError" class="form-error" data-testid="cf-error">{{ connFormError }}</div>
 
+      <template #footer>
         <div class="modal-actions">
           <el-button class="btn" data-testid="cf-test" :disabled="testing" @click="testConnection">{{ testing ? '测试中…' : '测试连接' }}</el-button>
           <span class="spacer" />
           <el-button class="btn" data-testid="cf-cancel" @click="closeOverlay">取消</el-button>
           <el-button type="primary" class="btn primary" data-testid="cf-save" :disabled="saving" @click="saveConnection">{{ saving ? '保存中…' : '保存' }}</el-button>
         </div>
-      </div>
-    </div>
+      </template>
+    </el-dialog>
 
     <!-- 浮层：写审批 -->
-    <div v-if="overlay === 'approval' && currentApproval" class="mask" data-testid="approval-modal">
-      <div class="modal">
-        <h3>写操作审批 <span v-if="currentApproval.source === 'agent'" class="tag tag-agent" data-testid="approval-from-agent">来自 Agent</span></h3>
-        <dl class="kv">
-          <dt>目标连接</dt><dd>{{ currentApproval.connectionName ?? connName(currentApproval.connectionId) }}</dd>
-          <dt>类型</dt><dd>{{ kindLabel(currentApproval.kind, currentApproval.destructive) }}<span v-if="currentApproval.destructive" class="tag tag-danger" data-testid="approval-destructive">不可恢复</span></dd>
-          <dt>来源</dt><dd>{{ currentApproval.source === 'agent' ? 'Agent（db_execute_write）' : 'UI 编辑器' }}</dd>
-          <dt>预估风险</dt><dd>{{ currentApproval.risk ?? (currentApproval.destructive ? '高：结构或数据不可恢复' : '中：修改数据') }}</dd>
-        </dl>
-        <pre class="sql-preview" data-testid="approval-sql">{{ redactText(currentApproval.sqlRedacted) }}</pre>
-        <p v-if="currentApproval.destructive" class="muted">批准后还需二次确认才会执行。</p>
+    <el-dialog
+      v-if="currentApproval"
+      :model-value="overlay === 'approval'"
+      append-to-body
+      align-center
+      class="dba-dialog"
+      data-testid="approval-modal"
+      :close-on-click-modal="false"
+      width="520px"
+      @update:model-value="(open) => { if (!open) closeOverlay() }"
+    >
+      <template #header>
+        <span>写操作审批 <span v-if="currentApproval.source === 'agent'" class="tag tag-agent" data-testid="approval-from-agent">来自 Agent</span></span>
+      </template>
+      <dl class="kv">
+        <dt>目标连接</dt><dd>{{ currentApproval.connectionName ?? connName(currentApproval.connectionId) }}</dd>
+        <dt>类型</dt><dd>{{ kindLabel(currentApproval.kind, currentApproval.destructive) }}<span v-if="currentApproval.destructive" class="tag tag-danger" data-testid="approval-destructive">不可恢复</span></dd>
+        <dt>来源</dt><dd>{{ currentApproval.source === 'agent' ? 'Agent（db_execute_write）' : 'UI 编辑器' }}</dd>
+        <dt>预估风险</dt><dd>{{ currentApproval.risk ?? (currentApproval.destructive ? '高：结构或数据不可恢复' : '中：修改数据') }}</dd>
+      </dl>
+      <pre class="sql-preview" data-testid="approval-sql">{{ redactText(currentApproval.sqlRedacted) }}</pre>
+      <p v-if="currentApproval.destructive" class="muted">批准后还需二次确认才会执行。</p>
+      <template #footer>
         <div class="modal-actions">
           <span class="muted">待审批 {{ pendingApprovals.length }} 项</span>
           <span class="spacer" />
@@ -2025,46 +2090,49 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
           <el-button type="danger" plain class="btn danger-outline" data-testid="approval-reject" @click="reject">拒绝</el-button>
           <el-button type="primary" class="btn primary" data-testid="approval-approve" @click="approve">批准</el-button>
         </div>
-      </div>
-    </div>
+      </template>
+    </el-dialog>
 
     <!-- 浮层：破坏性二次确认 -->
-    <div v-if="overlay === 'destructive' && currentApproval" class="mask" data-testid="destructive-confirm">
-      <div class="modal modal-danger">
-        <h3>再次确认：破坏性操作</h3>
-        <p>该语句会删除结构或清空数据，执行后无法恢复。</p>
-        <pre class="sql-preview">{{ redactText(currentApproval.sqlRedacted) }}</pre>
+    <el-dialog
+      v-if="currentApproval"
+      :model-value="overlay === 'destructive'"
+      title="再次确认：破坏性操作"
+      append-to-body
+      align-center
+      class="dba-dialog modal-danger"
+      data-testid="destructive-confirm"
+      :close-on-click-modal="false"
+      width="520px"
+      @update:model-value="(open) => { if (!open) confirmDestructive(false) }"
+    >
+      <p>该语句会删除结构或清空数据，执行后无法恢复。</p>
+      <pre class="sql-preview">{{ redactText(currentApproval.sqlRedacted) }}</pre>
+      <template #footer>
         <div class="modal-actions">
           <span class="spacer" />
           <el-button class="btn" data-testid="destructive-cancel" @click="confirmDestructive(false)">取消</el-button>
           <el-button type="danger" class="btn danger" data-testid="destructive-ok" @click="confirmDestructive(true)">确认执行</el-button>
         </div>
-      </div>
-    </div>
+      </template>
+    </el-dialog>
 
-    <!-- 浮层：删除连接 -->
-    <div v-if="overlay === 'deleteConn'" class="mask" data-testid="delete-confirm">
-      <div class="modal">
-        <h3>删除连接「{{ connName(deleteTargetId ?? undefined) }}」？</h3>
-        <p>只删除连接配置，<strong>不会删除数据库文件</strong>。</p>
-        <p class="muted">该连接下已打开的查询标签会一并关闭。</p>
-        <div class="modal-actions">
-          <span class="spacer" />
-          <el-button class="btn" @click="closeOverlay">取消</el-button>
-          <el-button type="danger" class="btn danger" data-testid="delete-ok" @click="confirmDelete">删除配置</el-button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 浮层：审计抽屉 -->
-    <div v-if="overlay === 'audit'" class="mask mask-drawer" data-testid="audit-drawer" @click.self="closeOverlay">
-      <aside class="drawer">
+    <!-- 审计抽屉 -->
+    <el-drawer
+      :model-value="overlay === 'audit'"
+      title="审计"
+      append-to-body
+      size="420px"
+      class="dba-audit-drawer"
+      data-testid="audit-drawer"
+      @update:model-value="(open) => { if (!open) closeOverlay() }"
+    >
+      <div class="drawer-inner">
         <div class="drawer-head">
-          <h3>审计</h3>
-          <select v-model="auditFilter" data-testid="audit-filter">
-            <option value="">全部</option>
-            <option v-for="k in AUDIT_KINDS" :key="k" :value="k">{{ k }}</option>
-          </select>
+          <el-select v-model="auditFilter" data-testid="audit-filter" class="dba-audit-filter">
+            <el-option value="" label="全部" />
+            <el-option v-for="k in AUDIT_KINDS" :key="k" :value="k" :label="k" />
+          </el-select>
           <span class="muted">筛选 {{ filteredAudit.length }}/{{ audit.length }}</span>
           <span class="spacer" />
           <el-button text class="icon" data-testid="audit-close" @click="closeOverlay">✕</el-button>
@@ -2082,34 +2150,43 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
             <div v-if="a.detail" class="muted">{{ redactText(a.detail) }}</div>
           </div>
         </div>
-      </aside>
-    </div>
+      </div>
+    </el-drawer>
 
     <div v-if="menu" class="dba-menu-mask" data-testid="ctx-menu-mask" @click="closeMenu" @contextmenu.prevent="closeMenu">
       <div class="dba-menu" data-testid="ctx-menu" :style="{ left: `${menu.x}px`, top: `${menu.y}px` }" @click.stop>
-        <button
+        <el-button
           v-for="it in menu.items"
           :key="it.id"
-          type="button"
+          text
           class="dba-menu-item"
           :data-testid="`ctx-${it.id}`"
           @click="it.run(); closeMenu()"
-        >{{ it.label }}</button>
+        >{{ it.label }}</el-button>
       </div>
     </div>
 
     <!-- 浮层：单元格详情（双击单元格打开，Esc/遮罩关闭） -->
-    <div v-if="cellDetail" class="mask" data-testid="cell-detail" @click.self="cellDetail = null">
-      <div class="modal">
-        <h3>单元格 · {{ cellDetail.col }}</h3>
-        <pre class="sql-preview cell-value" data-testid="cell-detail-value">{{ cellDetail.value }}</pre>
+    <el-dialog
+      v-if="cellDetail"
+      :model-value="!!cellDetail"
+      :title="`单元格 · ${cellDetail.col}`"
+      append-to-body
+      align-center
+      class="dba-dialog"
+      data-testid="cell-detail"
+      width="520px"
+      @update:model-value="(open) => { if (!open) cellDetail = null }"
+    >
+      <pre class="sql-preview cell-value" data-testid="cell-detail-value">{{ cellDetail.value }}</pre>
+      <template #footer>
         <div class="modal-actions">
           <span class="spacer" />
           <el-button class="btn" data-testid="cell-detail-copy" @click="copyText(cellDetail.value)">复制</el-button>
           <el-button type="primary" class="btn primary" data-testid="cell-detail-close" @click="cellDetail = null">关闭</el-button>
         </div>
-      </div>
-    </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -2144,11 +2221,16 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
   padding: 10px; overflow: auto; display: flex; flex-direction: column; gap: 2px; min-height: 0;
 }
 .side > * { flex-shrink: 0; }
-.table-filter {
-  margin: 8px 0 2px; width: 100%; box-sizing: border-box;
-  background: var(--el-bg-color); color: var(--el-text-color-primary);
-  border: 1px solid var(--el-border-color); border-radius: 8px; padding: 4px 8px; font-size: 12px;
-}
+.table-filter { margin: 8px 0 2px; width: 100%; }
+.table-filter :deep(.el-input__wrapper) { font-size: 12px; }
+.dba-ep-input { width: 100%; }
+.dba-ep-input-number { width: 100%; }
+.dba-ep-input-number :deep(.el-input__inner) { text-align: left; }
+.dba-tab-rename { flex: 1; min-width: 0; }
+.dba-tab-rename :deep(.el-input__wrapper) { padding: 1px 4px; box-shadow: none; background: var(--el-bg-color); }
+.dba-page-size { margin-left: 4px; width: 84px; }
+.dba-audit-filter { width: 120px; }
+.field { display: grid; gap: 4px; font-size: 12px; color: var(--el-text-color-secondary); }
 .group-title { margin: 10px 0 4px; color: var(--el-text-color-secondary); font-size: 12px; font-weight: 600; }
 .node { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
 .node:hover { background: var(--el-fill-color-light); }
@@ -2220,9 +2302,16 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
 .workspace { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1 1 auto; }
 .workspace > * { flex-shrink: 0; }
 .editor {
-  height: 96px; resize: vertical; background: var(--el-bg-color); color: var(--el-text-color-primary);
-  border: 1px solid var(--el-border-color); border-radius: 10px; padding: 8px 10px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; box-sizing: border-box;
+  height: 96px; font-size: 13px; box-sizing: border-box;
+}
+.editor :deep(.el-textarea__inner) {
+  min-height: 96px;
+  resize: vertical;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-primary);
+  border: 1px solid var(--el-border-color);
+  border-radius: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .run-bar { display: flex; align-items: center; gap: 8px; }
 .spacer { flex: 1; }
@@ -2282,7 +2371,7 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
 .workspace-empty p { margin: 0; }
 .empty-title { font-size: 15px; font-weight: 600; }
 .pager { display: flex; align-items: center; gap: 8px; }
-.pager select { margin-left: 4px; background: var(--el-bg-color); color: var(--el-text-color-primary); border: 1px solid var(--el-border-color); border-radius: 6px; }
+.pager-size { display: inline-flex; align-items: center; gap: 4px; }
 .bottom { height: 132px; border: 1px solid var(--el-border-color); border-radius: 10px; background: var(--el-bg-color-overlay); display: flex; flex-direction: column; overflow: hidden; }
 .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--el-border-color); padding: 4px 6px 0; }
 .tab { border: none; background: transparent; color: var(--el-text-color-secondary); padding: 4px 10px; cursor: pointer; border-bottom: 2px solid transparent; }
@@ -2313,7 +2402,7 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
 .btn.danger-outline { color: var(--el-color-danger); border-color: var(--el-color-danger); }
 .icon { border: none; background: transparent; color: var(--el-text-color-secondary); cursor: pointer; padding: 0 4px; }
 .icon.danger:hover { color: var(--el-color-danger); }
-.badge { border-radius: 999px; padding: 4px 10px; font-size: 12px; border: 1px solid var(--el-border-color); background: transparent; cursor: pointer; }
+.badge { border-radius: 999px !important; padding: 4px 10px !important; height: auto !important; font-size: 12px; border: 1px solid var(--el-border-color); background: transparent !important; }
 .badge-ask { color: var(--el-color-primary); border-color: var(--el-color-primary); }
 .badge-auto { color: var(--el-color-success); border-color: var(--el-color-success); }
 .mask { position: absolute; inset: 0; background: var(--el-mask-color); display: flex; align-items: center; justify-content: center; z-index: 10; }
@@ -2323,11 +2412,8 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
 }
 .modal h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
 .modal p { margin: 0; }
-.modal label { display: grid; gap: 4px; font-size: 12px; color: var(--el-text-color-secondary); }
-.modal input, .modal select {
-  background: var(--el-bg-color); color: var(--el-text-color-primary); border: 1px solid var(--el-border-color); border-radius: 8px;
-  padding: 6px 10px; font-size: 13px; box-sizing: border-box; width: 100%;
-}
+.dba-dialog :deep(.el-dialog__body) { display: grid; gap: 10px; }
+.dba-dialog.modal-danger :deep(.el-dialog) { border-color: var(--el-color-danger); }
 .modal-danger { border-color: var(--el-color-danger); }
 .modal-actions .btn.warn, .modal .btn.warn { color: var(--el-color-warning); border-color: var(--el-color-warning); }
 .row-inline { display: flex; gap: 8px; align-items: center; }
@@ -2335,8 +2421,8 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
 .grow { flex: 1; }
 .port { width: 110px; }
 .mode-switch { display: flex; gap: 6px; }
-.chip { border: 1px solid var(--el-border-color); background: transparent; color: var(--el-text-color-secondary); border-radius: 999px; padding: 3px 12px; cursor: pointer; }
-.chip.on { border-color: var(--el-color-primary); color: var(--el-color-primary); }
+.chip { border: 1px solid var(--el-border-color) !important; background: transparent !important; color: var(--el-text-color-secondary); border-radius: 999px !important; padding: 3px 12px !important; height: auto !important; }
+.chip.on { border-color: var(--el-color-primary) !important; color: var(--el-color-primary); }
 .test-result { border-radius: 8px; padding: 8px 10px; border: 1px solid; }
 .tr-ok { color: var(--el-color-success); border-color: var(--el-color-success); background: var(--el-color-success-light-9); }
 .tr-error { color: var(--el-color-danger); border-color: var(--el-color-danger); background: var(--el-color-danger-light-9); }
@@ -2352,7 +2438,6 @@ watch([activeTabKey, () => activeTab.value?.activeResultIndex], () => {
 .drawer { width: min(420px, 90%); background: var(--el-bg-color-overlay); border-left: 1px solid var(--el-border-color); display: flex; flex-direction: column; }
 .drawer-head { display: flex; align-items: center; gap: 8px; padding: 12px; border-bottom: 1px solid var(--el-border-color); }
 .drawer-head h3 { margin: 0; font-size: 15px; }
-.drawer-head select { background: var(--el-bg-color); color: var(--el-text-color-primary); border: 1px solid var(--el-border-color); border-radius: 6px; }
 .audit-row { padding: 8px 12px; border-bottom: 1px solid var(--el-border-color); display: grid; gap: 4px; }
 .audit-meta { display: flex; gap: 6px; align-items: center; }
 </style>

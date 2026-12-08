@@ -74,15 +74,19 @@ test.describe('DbAdmin · 冒烟主链路', () => {
 
     // ② 新建连接：SQLite 表单 + 测试连接（恒 200，绿态）+ 保存
     await tid(page, 'new-connection').click()
-    await expect(tid(page, 'conn-form')).toBeVisible()
-    // 驱动预检关闭（2026-11-06 用户输入2）：provider 下拉不再标「需驱动」
-    const providerOptions = await tid(page, 'cf-provider').locator('option').allTextContents()
+    const connDialog = tid(page, 'conn-form')
+    await expect(connDialog).toBeVisible()
+    // 驱动预检关闭（2026-11-06 用户输入2）：provider 下拉不再标「需驱动」（EP ElSelect 选项 teleport 到 body）
+    await tid(page, 'cf-provider').click()
+    const providerOptions = await page.getByRole('option').allTextContents()
     expect(providerOptions.join('|')).not.toContain('需驱动')
+    await page.keyboard.press('Escape')
     await expect(tid(page, 'cf-needs-driver')).toHaveCount(0)
     await page.screenshot({ path: `${SHOT_DIR}/02-provider-no-driver-tag.png`, fullPage: true })
-    await tid(page, 'cf-name').fill(connName)
-    await tid(page, 'cf-provider').selectOption('sqlite')
-    await tid(page, 'cf-path').fill(dbFile)
+    await tid(page, 'cf-name').locator('input').fill(connName)
+    await tid(page, 'cf-provider').click()
+    await page.getByRole('option', { name: /^SQLite/i }).click()
+    await tid(page, 'cf-path').locator('input').fill(dbFile)
     await tid(page, 'cf-test').click()
     await expect(tid(page, 'test-result')).toContainText('成功', { timeout: 30_000 })
     await page.screenshot({ path: `${SHOT_DIR}/02-test-ok.png`, fullPage: true })
@@ -181,12 +185,12 @@ test.describe('DbAdmin · 冒烟主链路', () => {
     await expect(page.locator('.node.table[data-testid^="table-"]').first()).toBeVisible()
 
     // ④.2 默认表（FR-8~10 / AC-9~12）：连接可配「打开即查询的表」，留空则点连接只展开加载全部表
-    const connEditorEntry = connItem.locator('button[title="编辑连接"]')
+    const connEditorEntry = connItem.locator('[title="编辑连接"]')
     await connItem.hover()
     await connEditorEntry.click()
     await expect(tid(page, 'conn-form')).toBeVisible()
-    await expect(tid(page, 'cf-default-table')).toHaveValue('')
-    await tid(page, 'cf-default-table').fill('e2e_items')
+    await expect(tid(page, 'cf-default-table').locator('input')).toHaveValue('')
+    await tid(page, 'cf-default-table').locator('input').fill('e2e_items')
     await tid(page, 'cf-save').click()
     await expect(tid(page, 'conn-form')).toBeHidden({ timeout: 30_000 })
     // 关掉全部标签 → 工作区空态

@@ -252,10 +252,12 @@
  * - 操作：resume（继续）/ restart（重开）/ cancel（取消）/ PATCH steps/{index}（跳过/补位）
  *
  * 状态流转：resume 走 SSE 流式（复用 AiAgentView 的计划驱动流），本面板只负责
- * 记录查询与人工介入；补位用 ElMessageBox.prompt 输入产出文本。
+ * 记录查询与人工介入；确认/补位走 confirm.ts + toast.ts（EP MessageBox / Message）。
  */
 import { computed, ref, watch } from 'vue'
-import { ElButton, ElCheckbox, ElDialog, ElInput, ElInputNumber, ElMessage, ElMessageBox, ElScrollbar } from 'element-plus'
+import { ElButton, ElCheckbox, ElDialog, ElInput, ElInputNumber, ElScrollbar } from 'element-plus'
+import { confirmAction, promptTextarea } from '../confirm'
+import { showFailure, showToast } from '../toast'
 import {
   CircleCheck,
   CircleClose,
@@ -462,7 +464,7 @@ async function openRun(id: number) {
     if (data?.run) selected.value = data.run
     steps.value = data?.steps ?? []
   } catch (e) {
-    ElMessage.error(`加载 Run 详情失败：${e instanceof Error ? e.message : String(e)}`)
+    showFailure('加载 Run 详情', e)
   }
 }
 
@@ -536,13 +538,13 @@ async function onRestart() {
   try {
     const res = await restartRun(selected.value.id)
     if (res?.success) {
-      ElMessage.success('已重开，新 Run 已创建')
+      showToast('已重开，新 Run 已创建', 'success')
       emit('update:visible', false)
     } else {
-      ElMessage.error('重开失败')
+      showToast('重开失败', 'error')
     }
   } catch (e) {
-    ElMessage.error(`重开失败：${e instanceof Error ? e.message : String(e)}`)
+    showFailure('重开', e)
   } finally {
     acting.value = ''
   }
@@ -553,22 +555,21 @@ async function onSkip() {
   const run = selected.value
   if (!run) return
   const idx = run.currentStepIndex ?? steps.value.find((s) => stepStatusName(s.status) === 'stuck')?.stepIndex ?? 0
-  try {
-    await ElMessageBox.confirm(
-      `确定跳过步骤 ${idx + 1} 吗？该步骤标记为「已跳过」，Run 继续推进。`,
-      '跳过确认',
-      { type: 'warning', confirmButtonText: '跳过', cancelButtonText: '取消' },
-    )
-  } catch {
-    return // 用户取消
-  }
+  const skipOk = await confirmAction({
+    title: '跳过确认',
+    message: `确定跳过步骤 ${idx + 1} 吗？该步骤标记为「已跳过」，Run 继续推进。`,
+    confirmText: '跳过',
+    cancelText: '取消',
+    danger: true,
+  })
+  if (!skipOk) return
   acting.value = 'skip'
   try {
     const res = await interveneRun(run.id, idx, { action: 'skip' })
-    ElMessage.success(`已跳过步骤 ${idx + 1}`)
+    showToast(`已跳过步骤 ${idx + 1}`, 'success')
     await openRun(run.id)
   } catch (e) {
-    ElMessage.error(`跳过失败：${e instanceof Error ? e.message : String(e)}`)
+    showFailure('跳过', e)
   } finally {
     acting.value = ''
   }
@@ -579,30 +580,21 @@ async function onOverride() {
   const run = selected.value
   if (!run) return
   const idx = run.currentStepIndex ?? steps.value.find((s) => stepStatusName(s.status) === 'stuck')?.stepIndex ?? 0
-  let output = ''
-  try {
-    const res = await ElMessageBox.prompt(
-      '输入人工补位产出（将直接作为该步骤结果并继续执行）：',
-      `补位步骤 ${idx + 1}`,
-      {
-        inputType: 'textarea',
-        inputPlaceholder: '人工产出内容…',
-        confirmButtonText: '补位',
-        cancelButtonText: '取消',
-        inputValidator: (v: string) => (v && v.trim() ? true : '产出不能为空'),
-      },
-    )
-    output = res.value
-  } catch {
-    return // 用户取消
-  }
+  const output = await promptTextarea({
+    title: `补位步骤 ${idx + 1}`,
+    message: '输入人工补位产出（将直接作为该步骤结果并继续执行）：',
+    placeholder: '人工产出内容…',
+    confirmText: '补位',
+    cancelText: '取消',
+  })
+  if (!output) return
   acting.value = 'override'
   try {
     await interveneRun(run.id, idx, { action: 'override', output })
-    ElMessage.success(`步骤 ${idx + 1} 已补位`)
+    showToast(`步骤 ${idx + 1} 已补位`, 'success')
     await openRun(run.id)
   } catch (e) {
-    ElMessage.error(`补位失败：${e instanceof Error ? e.message : String(e)}`)
+    showFailure('补位', e)
   } finally {
     acting.value = ''
   }
@@ -612,26 +604,25 @@ async function onOverride() {
 async function onCancel() {
   const run = selected.value
   if (!run) return
-  try {
-    await ElMessageBox.confirm('确定取消该 Run 吗？', '取消确认', {
-      type: 'warning',
-      confirmButtonText: '取消 Run',
-      cancelButtonText: '再想想',
-    })
-  } catch {
-    return
-  }
+  const cancelOk = await confirmAction({
+    title: '取消确认',
+    message: '确定取消该 Run 吗？',
+    confirmText: '取消 Run',
+    cancelText: '再想想',
+    danger: true,
+  })
+  if (!cancelOk) return
   acting.value = 'cancel'
   try {
     const res = await cancelRun(run.id)
     if (res?.success) {
-      ElMessage.success('Run 已取消')
+      showToast('Run 已取消', 'success')
       await openRun(run.id)
     } else {
-      ElMessage.error('取消失败')
+      showToast('取消失败', 'error')
     }
   } catch (e) {
-    ElMessage.error(`取消失败：${e instanceof Error ? e.message : String(e)}`)
+    showFailure('取消 Run', e)
   } finally {
     acting.value = ''
   }

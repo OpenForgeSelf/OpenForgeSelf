@@ -3,14 +3,13 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 /**
- * ClockBadge 插件界面构建配置（照抄 QuickLinks 模板：lib 模式 + 共享依赖 external）。
+ * ClockBadge 插件界面构建配置（形状同 Plugins/QuickLinks/web/vite.config.ts）。
  *
- * 要点：
- * - 产物为标准 ESM（lib 模式），入口固定 dist/index.js。
- * - vue / vue-router / pinia / element-plus 一律 external：产物内保留裸导入，
- *   由宿主页面的 import map 解析到宿主同一份实例。
- * - 不使用 Element Plus 组件（宿主 EP 组件是编译期局部注册，独立预编译产物解析不到），
- *   界面一律原生 HTML + CSS。
+ * - 产物为标准 ESM（lib 模式），入口固定 dist/index.js，样式产物固定 style.css。
+ * - vue / vue-router / pinia / element-plus 一律 external：产物保留裸导入，
+ *   由宿主 import map 解析到宿主**同一份**实例。
+ * - 模板中的 EP 组件须在各 SFC 中显式从 element-plus 导入 ElXxx，
+ *   并在入口 index.ts 按需引入各组件的 style/css；仅限宿主 exposeSharedDeps 已暴露的符号。
  */
 export default defineConfig({
   plugins: [vue()],

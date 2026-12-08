@@ -7,6 +7,7 @@
  *   这些不是脚注，而是必须在界面上说清楚的事实（否则用户会把「部分成本」误读成「全部成本」）。
  */
 import { onMounted, ref } from 'vue'
+import { ElButton } from 'element-plus'
 import DashboardPanel from './components/DashboardPanel.vue'
 import PricePanel from './components/PricePanel.vue'
 import BudgetPanel from './components/BudgetPanel.vue'
@@ -36,7 +37,7 @@ onMounted(async () => {
     <header class="cost-scope__head">
       <h2>成本观测 <span v-if="version" class="cs-version">v{{ version }}</span></h2>
       <nav class="cost-scope__tabs">
-        <el-button
+        <ElButton
           v-for="t in tabs"
           :key="t.key"
           text
@@ -44,7 +45,7 @@ onMounted(async () => {
           @click="active = t.key"
         >
           {{ t.label }}
-        </el-button>
+        </ElButton>
       </nav>
     </header>
 
@@ -80,15 +81,13 @@ onMounted(async () => {
   color: var(--el-text-color-secondary);
   vertical-align: middle;
 }
-.cost-scope__tabs button {
+.cost-scope__tabs :deep(.el-button) {
   border: 1px solid var(--el-border-color);
-  background: transparent;
   border-radius: 4px;
   padding: 4px 12px;
   margin-left: 8px;
-  cursor: pointer;
 }
-.cost-scope__tabs button.is-active {
+.cost-scope__tabs :deep(.el-button.is-active) {
   font-weight: 600;
   border-color: var(--el-color-primary);
   color: var(--el-color-primary);

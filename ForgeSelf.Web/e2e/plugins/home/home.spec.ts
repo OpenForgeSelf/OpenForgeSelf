@@ -40,13 +40,20 @@ test.describe('首页插件（Home）冒烟', () => {
     await expect(page.getByText(/锻造师/).first()).toBeVisible()
     await expect(page.locator('.suggest-chip')).toHaveCount(4)
 
-    // 4) 导航桥：点击「查看全部待办」（aria-label）经 forgeOpenPage 打开 /todo
+    // 4) 待办快捷添加：ElDialog 弹窗可开可关
+    await page.getByRole('button', { name: '新建待办' }).click()
+    const todoDialog = page.locator('.el-dialog.todo-form-dialog').filter({ hasText: '新建待办' })
+    await expect(todoDialog).toBeVisible()
+    await todoDialog.getByRole('button', { name: '取消' }).click()
+    await expect(todoDialog).toBeHidden()
+
+    // 5) 导航桥：点击「查看全部待办」（aria-label）经 forgeOpenPage 打开 /todo
     const link = page.locator('[aria-label="查看全部待办"]').first()
     await expect(link).toBeVisible()
     await link.click()
     await expect(page).toHaveURL(/\/todo/)
 
-    // 5) 回到首页截图（走查对照基准）＋ 无横向滚动（长文本不溢出容器）
+    // 6) 回到首页截图（走查对照基准）＋ 无横向滚动（长文本不溢出容器）
     await page.goBack()
     await expect(page.locator('.hero-card')).toBeVisible()
     await page.screenshot({ path: 'screenshots/e2e/home/walkthrough.png', fullPage: true })
@@ -55,7 +62,7 @@ test.describe('首页插件（Home）冒烟', () => {
     )
     expect(overflow, '首页不应出现横向滚动条').toBe(false)
 
-    // 6) 报错只允许已知的 ScriptRunner `/api/scripts` 500（既有后端缺陷，Home 已 allSettled 优雅降级）
+    // 7) 报错只允许已知的 ScriptRunner `/api/scripts` 500（既有后端缺陷，Home 已 allSettled 优雅降级）
     const unexpected = serverErrors.filter((e) => !e.includes('/api/scripts'))
     expect(unexpected, `非预期的服务端错误: ${unexpected.join(' | ')}`).toHaveLength(0)
     const jsErrors = errors.filter((e) => !e.includes('500 (Internal Server Error)'))

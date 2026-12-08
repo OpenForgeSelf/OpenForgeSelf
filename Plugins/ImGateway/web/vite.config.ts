@@ -9,8 +9,8 @@ import vue from '@vitejs/plugin-vue'
  * - 产物为标准 ESM（lib 模式，formats: ['es']），入口固定 dist/index.js。
  * - 共享依赖（vue / vue-router / pinia / element-plus）一律 external：
  *   由宿主页面 import map 解析到宿主同一份实例，避免 Vue 双实例。
- * - 不使用 Element Plus 组件：插件是独立预编译产物，宿主 unplugin-vue-components 不会处理它，
- *   模板里写 <ElXxx> 在运行时会解析失败。本界面一律用原生 HTML + CSS + --el-* token 变量。
+ * - 模板中的 EP 组件须在各 SFC 中显式从 element-plus 导入 ElXxx，
+ *   并在入口 index.ts 按需引入各组件的 style/css；仅限宿主 exposeSharedDeps 已暴露的符号。
  * - 配置页只读/写后端 /api/im-gateway/config、读 /api/im-gateway/status，
  *   认证从 localStorage['forge_api_token'] 取 token（与宿主 services/request.ts 一致）。
  */

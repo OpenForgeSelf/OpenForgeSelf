@@ -6,21 +6,22 @@
  * - **点即保存**：文本栏失焦即回写（只发变化的那一栏）；
  * - **渐进披露**：基本信息 / 项目 / 工作单元 / 范围权限 / 下发委派 / 执行记录默认收起；
  * - **缺项反馈**：点下发或列表「去补齐」时展开工作单元并点名缺项；
- * - **状态突变要二次确认**：删除/覆盖正文/解除关联走 NotifyHost 确认框；
+ * - **状态突变要二次确认**：删除/覆盖正文/解除关联走 MessageBox；
  * - **可达阶段照服务端 allowedTargets 渲染**，界面不抄流转表。
  */
 import { computed, inject, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import ExecutionTimeline from './ExecutionTimeline.vue'
 import * as store from '../store'
 import { listArtifactSets } from '../http'
-import { confirmAction, showToast } from '../notify'
+import { confirmAction } from '../confirm'
+import { showToast } from '../toast'
 import {
   agentNameOrFallback, agentStatusMeta, copyText, defaultSelectionFor, missingLabels,
   priorityLabel, projectOptionLabel, shortPath, stageLabel, stageTagType, toProjectOptions
 } from '../actions'
 import type { ArtifactSet, TodoItem } from '../types'
 import type { TagType } from '../actions'
-import { ElButton, ElOption, ElSelect } from 'element-plus'
+import { ElButton, ElCheckbox, ElCheckboxGroup, ElInput, ElOption, ElSelect } from 'element-plus'
 
 const props = defineProps<{ task: TodoItem }>()
 const s = store.state
@@ -378,14 +379,14 @@ onMounted(() => {
     <!-- 0 概要条（恒显，非折叠） -->
     <header class="td-head">
       <div class="td-head-title">
-        <input
+        <ElInput
           id="td-title"
           v-model="form.title"
-          class="td-input td-title-input"
+          class="td-title-input"
           maxlength="200"
           aria-label="任务标题"
           @blur="commit"
-        >
+        />
         <span class="td-stage" :class="`tag-${stageTagType(task.stage)}`">{{ task.stageLabel }}</span>
         <span class="td-prio">{{ priorityLabel(form.priority) }}</span>
         <span class="td-tid" data-test="td-tid" title="待办编号（agent 工具引用）">#{{ task.id }}</span>
@@ -393,43 +394,43 @@ onMounted(() => {
       </div>
       <p v-if="missingText" class="td-soft-hint" data-test="detail-soft-hint">
         下发前待补齐：{{ missingText }}
-        <el-button text class="td-link" data-test="go-fill-workunit" @click="expandWorkUnitAndScroll">去补齐</el-button>
+        <ElButton text class="td-link" data-test="go-fill-workunit" @click="expandWorkUnitAndScroll">去补齐</ElButton>
       </p>
       <div class="td-head-actions">
-        <input v-if="task.allowedTargets.includes('Blocked')" v-model="blockReason" class="td-input td-block-reason"
-          aria-label="阻塞原因" placeholder="流转为阻塞时填写原因">
-        <el-button size="small" v-for="target in task.allowedTargets" :key="target"  class="td-btn td-btn-sm"
+        <ElInput v-if="task.allowedTargets.includes('Blocked')" v-model="blockReason" class="td-block-reason"
+          aria-label="阻塞原因" placeholder="流转为阻塞时填写原因" />
+        <ElButton size="small" v-for="target in task.allowedTargets" :key="target"  class="td-btn td-btn-sm"
           :class="{ 'is-primary': target === 'Done', 'is-danger': target === 'Cancelled' }"
-          :data-test="`stage-${target}`" @click="chooseStage(target)">{{ stageLabel(target) }}</el-button>
+          :data-test="`stage-${target}`" @click="chooseStage(target)">{{ stageLabel(target) }}</ElButton>
       </div>
-      <el-button text circle class="td-close" aria-label="关闭详情" data-test="drawer-close" @click="store.closeDetail()">×</el-button>
+      <ElButton text circle class="td-close" aria-label="关闭详情" data-test="drawer-close" @click="store.closeDetail()">×</ElButton>
     </header>
 
     <div class="td-scroll">
       <!-- 1 基本信息 -->
       <section class="td-section" data-test="section-basic">
-        <el-button text class="td-section-head" :aria-expanded="openSections.basic" @click="toggleSection('basic')">
+        <ElButton text class="td-section-head" :aria-expanded="openSections.basic" @click="toggleSection('basic')">
           <span class="td-section-title">基本信息</span>
           <span class="td-section-chevron" :class="{ 'is-open': openSections.basic }">▸</span>
-        </el-button>
+        </ElButton>
         <div v-if="openSections.basic" class="td-section-body">
           <label class="td-label" for="td-remark">备注</label>
-          <textarea id="td-remark" v-model="form.remark" class="td-input td-area" rows="2" maxlength="1000"
-            placeholder="给人看的补充说明（不会进下发正文）" @blur="commit"></textarea>
+          <ElInput id="td-remark" v-model="form.remark" type="textarea" :rows="2" maxlength="1000"
+            placeholder="给人看的补充说明（不会进下发正文）" @blur="commit" />
           <div class="td-row">
             <div>
               <label class="td-label" for="td-prio">优先级</label>
-              <select id="td-prio" v-model.number="form.priority" class="td-input" @change="commit">
-                <option :value="1">P1</option>
-                <option :value="2">P2</option>
-                <option :value="3">P3</option>
-              </select>
+              <ElSelect id="td-prio" v-model="form.priority" class="td-prio-select" @change="commit">
+                <ElOption :value="1" label="P1" />
+                <ElOption :value="2" label="P2" />
+                <ElOption :value="3" label="P3" />
+              </ElSelect>
             </div>
             <div class="td-grow">
               <label class="td-label" for="td-assignee">下发对象</label>
-              <input id="td-assignee" v-model="form.assignee" class="td-input" maxlength="100"
+              <ElInput id="td-assignee" v-model="form.assignee" maxlength="100"
                 :placeholder="task.agentTaskKey ? agentDisplayName || 'agent 名 / manual' : 'agent 名 / manual'"
-                @blur="commit">
+                @blur="commit" />
             </div>
           </div>
           <p v-if="dirty" class="td-dirty">有未保存的改动（失焦即保存）</p>
@@ -438,11 +439,11 @@ onMounted(() => {
 
       <!-- 2 项目关联（下拉选项目档案，选中即关联；无手输路径入口） -->
       <section class="td-section" data-test="section-project">
-        <el-button text class="td-section-head" :aria-expanded="openSections.project" @click="toggleSection('project')">
+        <ElButton text class="td-section-head" :aria-expanded="openSections.project" @click="toggleSection('project')">
           <span class="td-section-title">项目关联</span>
           <span v-if="!task.projectId" class="td-section-badge">建议关联</span>
           <span class="td-section-chevron" :class="{ 'is-open': openSections.project }">▸</span>
-        </el-button>
+        </ElButton>
         <div v-if="openSections.project" class="td-section-body">
           <div class="td-block-head">
             <span class="td-label td-strong">所属项目</span>
@@ -470,7 +471,7 @@ onMounted(() => {
           <template v-if="task.projectId">
             <p class="td-proj-line"><b>{{ projectLabel }}</b></p>
             <p class="td-mono" :title="task.projectRoot">{{ task.projectRoot }}</p>
-            <el-button text class="td-link td-unlink" data-test="unlink-project" @click="removeProject">解除关联</el-button>
+            <ElButton text class="td-link td-unlink" data-test="unlink-project" @click="removeProject">解除关联</ElButton>
           </template>
           <p v-else class="td-empty-line">关联后，下发时 agent 才知道在哪个目录干活。</p>
         </div>
@@ -478,94 +479,94 @@ onMounted(() => {
 
       <!-- 3 工作单元 · 下发必填 -->
       <section class="td-section" data-test="section-workunit">
-        <el-button text class="td-section-head" :aria-expanded="openSections.workunit" @click="toggleSection('workunit')">
+        <ElButton text class="td-section-head" :aria-expanded="openSections.workunit" @click="toggleSection('workunit')">
           <span class="td-section-title">工作单元 · 下发必填</span>
           <span v-if="missingText" class="td-section-badge">待补齐</span>
           <span v-else class="td-section-badge is-ok">齐备</span>
           <span class="td-section-chevron" :class="{ 'is-open': openSections.workunit }">▸</span>
-        </el-button>
+        </ElButton>
         <div v-if="openSections.workunit" class="td-section-body">
           <div class="td-block-head">
             <span v-if="missingText" class="td-soft-inline" data-test="workunit-missing">下发前还缺：{{ missingText }}</span>
             <span v-else class="td-ok">四栏齐备，可下发</span>
           </div>
           <label class="td-label" for="td-obj">Objective（可验证目标）</label>
-          <input id="td-obj" v-model="form.objective" class="td-input" maxlength="500"
-            placeholder="做完后仓库达到的可验证状态，一句话（下发前再填）" @blur="commit">
+          <ElInput id="td-obj" v-model="form.objective" maxlength="500"
+            placeholder="做完后仓库达到的可验证状态，一句话（下发前再填）" @blur="commit" />
           <label class="td-label" for="td-content">任务正文（markdown）</label>
-          <textarea id="td-content" v-model="form.content" class="td-input td-area td-area-tall"
-            placeholder="要做什么、背景与约束；也可从「下发与委派」导入工件（下发前再填）" @blur="commit"></textarea>
+          <ElInput id="td-content" v-model="form.content" type="textarea" :rows="6" class="td-area-tall"
+            placeholder="要做什么、背景与约束；也可从「下发与委派」导入工件（下发前再填）" @blur="commit" />
           <label class="td-label" for="td-accept">验收判据（每行一条）</label>
-          <textarea id="td-accept" v-model="form.acceptance" class="td-input td-area" rows="3"
-            placeholder="- [ ] 可被命令或界面判定的结论（下发前再填）" @blur="commit"></textarea>
+          <ElInput id="td-accept" v-model="form.acceptance" type="textarea" :rows="3"
+            placeholder="- [ ] 可被命令或界面判定的结论（下发前再填）" @blur="commit" />
           <label class="td-label" for="td-verify">验证命令（每行一条）</label>
-          <textarea id="td-verify" v-model="form.verification" class="td-input td-area" rows="2"
-            placeholder="dotnet test --filter ~TodoTracker（下发前再填）" @blur="commit"></textarea>
+          <ElInput id="td-verify" v-model="form.verification" type="textarea" :rows="2"
+            placeholder="dotnet test --filter ~TodoTracker（下发前再填）" @blur="commit" />
         </div>
       </section>
 
       <!-- 4 范围与权限 -->
       <section class="td-section" data-test="section-scope">
-        <el-button text class="td-section-head" :aria-expanded="openSections.scope" @click="toggleSection('scope')">
+        <ElButton text class="td-section-head" :aria-expanded="openSections.scope" @click="toggleSection('scope')">
           <span class="td-section-title">范围与权限</span>
           <span class="td-section-chevron" :class="{ 'is-open': openSections.scope }">▸</span>
-        </el-button>
+        </ElButton>
         <div v-if="openSections.scope" class="td-section-body">
           <div class="td-row">
             <div class="td-grow">
               <label class="td-label" for="td-allow">允许改动范围</label>
-              <textarea id="td-allow" v-model="form.allowedScope" class="td-input td-area" rows="3"
-                placeholder="一行一条，如 Plugins/TodoTracker/**" @blur="commit"></textarea>
+              <ElInput id="td-allow" v-model="form.allowedScope" type="textarea" :rows="3"
+                placeholder="一行一条，如 Plugins/TodoTracker/**" @blur="commit" />
             </div>
             <div class="td-grow">
               <label class="td-label" for="td-forbid">禁止改动范围</label>
-              <textarea id="td-forbid" v-model="form.forbiddenScope" class="td-input td-area" rows="3"
-                placeholder="一行一条，如 宿主实体结构 / 生产环境" @blur="commit"></textarea>
+              <ElInput id="td-forbid" v-model="form.forbiddenScope" type="textarea" :rows="3"
+                placeholder="一行一条，如 宿主实体结构 / 生产环境" @blur="commit" />
             </div>
           </div>
           <label class="td-label" for="td-perm">权限模式</label>
-          <select id="td-perm" v-model="form.permissionMode" class="td-input" title="委派权限模式" @change="commit">
-            <option value="read-only">read-only</option>
-            <option value="workspace-write">workspace-write</option>
-            <option value="accept-edits">accept-edits</option>
-          </select>
+          <ElSelect id="td-perm" v-model="form.permissionMode" title="委派权限模式" @change="commit">
+            <ElOption value="read-only" label="read-only" />
+            <ElOption value="workspace-write" label="workspace-write" />
+            <ElOption value="accept-edits" label="accept-edits" />
+          </ElSelect>
         </div>
       </section>
 
       <!-- 5 下发与委派 -->
       <section class="td-section" data-test="section-dispatch">
-        <el-button text class="td-section-head" :aria-expanded="openSections.dispatch" @click="toggleSection('dispatch')">
+        <ElButton text class="td-section-head" :aria-expanded="openSections.dispatch" @click="toggleSection('dispatch')">
           <span class="td-section-title">下发与委派</span>
           <span class="td-section-chevron" :class="{ 'is-open': openSections.dispatch }">▸</span>
-        </el-button>
+        </ElButton>
         <div v-if="openSections.dispatch" class="td-section-body">
           <div class="td-block-head">
             <span class="td-label td-strong">从工件导入</span>
-            <el-button text class="td-link" :disabled="importBusy" @click="loadSets">
+            <ElButton text class="td-link" :disabled="importBusy" @click="loadSets">
               {{ importBusy ? '读取中…' : '列目录' }}
-            </el-button>
+            </ElButton>
           </div>
           <p v-if="setsError" class="td-empty-line">{{ setsError }}</p>
           <template v-else-if="sets.length">
-            <select class="td-input" :value="chosenDir" @change="selectSet(sets.find(x => x.dir === ($event.target as HTMLSelectElement).value)!)">
-              <option value="">选择工件目录…</option>
-              <option v-for="set in sets" :key="set.dir" :value="set.dir">
-                {{ set.dir }}（{{ set.files.length }} 件{{ set.hasCoreFiles ? ' · 含核心件' : '' }}）
-              </option>
-            </select>
-            <div v-if="chosenSet" class="td-files">
-              <label v-for="f in chosenSet.files" :key="f.name" class="td-file">
-                <input v-model="chosenFiles" type="checkbox" :value="f.name">
-                <span class="td-mono">{{ f.name }}</span>
-                <span v-if="f.isCore" class="td-core">核心</span>
-                <span class="td-dim">{{ (f.size / 1024).toFixed(1) }} KB</span>
-              </label>
-            </div>
+            <ElSelect v-model="chosenDir" placeholder="选择工件目录…" class="td-artifact-select"
+              @change="(dir: string) => { const hit = sets.find(x => x.dir === dir); if (hit) selectSet(hit) }">
+              <ElOption v-for="set in sets" :key="set.dir" :value="set.dir"
+                :label="`${set.dir}（${set.files.length} 件${set.hasCoreFiles ? ' · 含核心件' : ''}）`" />
+            </ElSelect>
+            <ElCheckboxGroup v-if="chosenSet" v-model="chosenFiles" class="td-files">
+              <div v-for="f in chosenSet.files" :key="f.name" class="td-file">
+                <ElCheckbox :label="f.name">
+                  <span class="td-mono">{{ f.name }}</span>
+                  <span v-if="f.isCore" class="td-core">核心</span>
+                  <span class="td-dim">{{ (f.size / 1024).toFixed(1) }} KB</span>
+                </ElCheckbox>
+              </div>
+            </ElCheckboxGroup>
             <div class="td-row td-row-top">
-              <el-button type="primary" class="td-btn is-primary"
+              <ElButton type="primary" class="td-btn is-primary"
                 :disabled="importBusy || !chosenDir || !chosenFiles.length" @click="doImport(false)">
                 导入为正文（默认勾核心四件）
-              </el-button>
+              </ElButton>
               <span class="td-dim">来源：<span class="td-mono">{{ task.artifactRef || '—' }}</span></span>
             </div>
           </template>
@@ -573,47 +574,40 @@ onMounted(() => {
 
           <div class="td-block-head" style="margin-top: 10px">
             <span class="td-label td-strong">下发</span>
-            <el-button text class="td-link" :disabled="previewBusy" @click="openPreview">
+            <ElButton text class="td-link" :disabled="previewBusy" @click="openPreview">
               {{ previewBusy ? '生成中…' : '生成提示词' }}
-            </el-button>
+            </ElButton>
           </div>
           <div class="td-row td-row-top">
-            <el-button type="primary" class="td-btn is-primary" data-test="dispatch-btn" @click="doDispatch">下发</el-button>
+            <ElButton type="primary" class="td-btn is-primary" data-test="dispatch-btn" @click="doDispatch">下发</ElButton>
           </div>
           <div class="td-row td-row-top" data-test="delegate-engine-row">
-            <select v-model="engine" class="td-input" title="委派引擎" data-test="delegate-engine">
-              <option value="agenthub">外部 AgentHub</option>
-              <option value="builtin">本工具 AI Agent</option>
-            </select>
-            <select v-if="engine === 'builtin'" v-model="agentRoleIndex"
-              class="td-input" title="内置角色" data-test="delegate-role">
-              <template v-if="s.preview?.builtInAgents.length">
-                <option :value="undefined">默认（程序员）</option>
-                <option v-for="a in s.preview.builtInAgents" :key="a.id" :value="a.id">{{ a.name }}</option>
-              </template>
-              <option v-else :value="undefined" disabled>
-                {{ s.preview ? '本工具 AI Agent 未就绪（先生成提示词）' : '加载中…' }}
-              </option>
-            </select>
-            <select v-else v-model="agentId" class="td-input" title="执行 agent" data-test="delegate-agent">
-              <template v-if="s.preview?.agents.length">
-                <option :value="undefined">默认 agent</option>
-                <option v-for="a in s.preview.agents" :key="a.id" :value="a.id">{{ a.name }}（{{ a.vendor }}）</option>
-              </template>
-              <option v-else :value="undefined" disabled>
-                {{ s.preview ? '暂无可用 agent（请先登记）' : '加载中…' }}
-              </option>
-            </select>
-            <el-button v-if="engine === 'builtin'"  class="td-btn" :disabled="!canDelegateBuiltIn && !missingText"
-              :title="delegateHintBuiltIn" data-test="delegate-builtin" @click="doDelegate">交给本工具 AI Agent 执行</el-button>
-            <el-button v-else  class="td-btn" :disabled="!canDelegate && !missingText"
-              :title="delegateHint" @click="doDelegate">交给 AgentHub 执行</el-button>
+            <ElSelect v-model="engine" title="委派引擎" data-test="delegate-engine">
+              <ElOption value="agenthub" label="外部 AgentHub" />
+              <ElOption value="builtin" label="本工具 AI Agent" />
+            </ElSelect>
+            <ElSelect v-if="engine === 'builtin'" v-model="agentRoleIndex" title="内置角色" data-test="delegate-role"
+              :placeholder="s.preview?.builtInAgents.length ? '默认（程序员）' : (s.preview ? '本工具 AI Agent 未就绪' : '加载中…')"
+              :disabled="!s.preview?.builtInAgents.length">
+              <ElOption :value="undefined" label="默认（程序员）" />
+              <ElOption v-for="a in s.preview?.builtInAgents ?? []" :key="a.id" :value="a.id" :label="a.name" />
+            </ElSelect>
+            <ElSelect v-else v-model="agentId" title="执行 agent" data-test="delegate-agent"
+              :placeholder="s.preview?.agents.length ? '默认 agent' : (s.preview ? '暂无可用 agent' : '加载中…')"
+              :disabled="!s.preview?.agents.length">
+              <ElOption :value="undefined" label="默认 agent" />
+              <ElOption v-for="a in s.preview?.agents ?? []" :key="a.id" :value="a.id" :label="`${a.name}（${a.vendor}）`" />
+            </ElSelect>
+            <ElButton v-if="engine === 'builtin'"  class="td-btn" :disabled="!canDelegateBuiltIn && !missingText"
+              :title="delegateHintBuiltIn" data-test="delegate-builtin" @click="doDelegate">交给本工具 AI Agent 执行</ElButton>
+            <ElButton v-else  class="td-btn" :disabled="!canDelegate && !missingText"
+              :title="delegateHint" @click="doDelegate">交给 AgentHub 执行</ElButton>
           </div>
           <p v-if="engine === 'agenthub' && !canDelegate" class="td-hint" data-test="delegate-hint">{{ delegateHint }}</p>
           <p v-if="engine === 'builtin' && !canDelegateBuiltIn" class="td-hint" data-test="delegate-hint-builtin">{{ delegateHintBuiltIn }}</p>
           <p v-if="agentsEmpty" class="td-hint">
             AgentHub 已就绪，但还没有可用 agent ——
-            <el-button text class="td-link" data-test="go-register-agent" @click="goRegister">去 Agent 中枢登记本机 agent</el-button>
+            <ElButton text class="td-link" data-test="go-register-agent" @click="goRegister">去 Agent 中枢登记本机 agent</ElButton>
             （opencode / claude 等）。
           </p>
           <p v-if="s.preview && !s.preview.canDispatch" class="td-soft-inline">
@@ -623,10 +617,10 @@ onMounted(() => {
             <li v-for="w in s.preview.warnings" :key="w">{{ w }}</li>
           </ul>
           <template v-if="s.preview">
-            <textarea class="td-input td-area td-area-code" rows="8" readonly :value="s.preview.promptMarkdown"
-              aria-label="下发提示词"></textarea>
+            <ElInput type="textarea" class="td-area-code" :rows="8" readonly :model-value="s.preview.promptMarkdown"
+              aria-label="下发提示词" />
             <div class="td-row td-row-top">
-              <el-button class="td-btn" @click="copyPrompt">复制提示词</el-button>
+              <ElButton class="td-btn" @click="copyPrompt">复制提示词</ElButton>
               <span class="td-dim">回报：POST /api/todos/by-key/{{ task.taskKey }}/records</span>
             </div>
           </template>
@@ -639,15 +633,15 @@ onMounted(() => {
               </span>
               <span class="td-deleg-badge" :class="`tag-${agentBadge.type}`">{{ agentBadge.label || '读取中…' }}</span>
               <span v-if="terminalStatus && s.agent?.ok" class="td-dim">{{ terminalStatus }}</span>
-              <el-button text class="td-link" @click="store.loadAgentStatus()">刷新</el-button>
-              <el-button size="small" class="td-btn td-btn-sm" @click="doRecord">记为执行记录</el-button>
-              <el-button text class="td-link" @click="scrollToRecords">查看执行记录 ↓</el-button>
+              <ElButton text class="td-link" @click="store.loadAgentStatus()">刷新</ElButton>
+              <ElButton size="small" class="td-btn td-btn-sm" @click="doRecord">记为执行记录</ElButton>
+              <ElButton text class="td-link" @click="scrollToRecords">查看执行记录 ↓</ElButton>
             </div>
             <p v-if="s.agent?.error && !s.agent.ok" class="td-missing">{{ s.agent.error }}</p>
             <p v-if="s.agent?.resultSummary" class="td-result" :title="s.agent.resultSummary">{{ summaryPreview }}
-              <el-button text v-if="summaryLong"  class="td-link" @click="summaryOpen = !summaryOpen">
+              <ElButton text v-if="summaryLong"  class="td-link" @click="summaryOpen = !summaryOpen">
                 {{ summaryOpen ? '收起' : '展开全文' }}
-              </el-button>
+              </ElButton>
             </p>
             <p v-if="!s.agent?.ok && !s.agent?.error" class="td-dim">委派状态读取中…（每 15 秒自动刷新，结束会自动提示）</p>
           </template>
@@ -656,13 +650,13 @@ onMounted(() => {
 
       <!-- 6 执行记录 -->
       <section class="td-section" data-test="section-history">
-        <el-button text class="td-section-head" :aria-expanded="openSections.history" @click="toggleSection('history')">
+        <ElButton text class="td-section-head" :aria-expanded="openSections.history" @click="toggleSection('history')">
           <span class="td-section-title">执行记录</span>
           <span class="td-section-chevron" :class="{ 'is-open': openSections.history }">▸</span>
-        </el-button>
+        </ElButton>
         <div v-if="openSections.history" class="td-section-body">
           <div class="td-block-head">
-            <el-button type="danger" size="small" class="td-btn td-btn-sm is-danger" @click="store.removeTodo(task)">删除任务</el-button>
+            <ElButton type="danger" size="small" class="td-btn td-btn-sm is-danger" @click="store.removeTodo(task)">删除任务</ElButton>
           </div>
           <ExecutionTimeline :task="task" />
         </div>

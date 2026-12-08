@@ -9,6 +9,7 @@
  * 项目档案仍沿用原 ProjectEditDialog 经真实 PUT 写回后端。
  */
 import { computed, ref } from 'vue'
+import { ElButton } from 'element-plus'
 import { ic } from '../icons'
 import {
   currentProject, projectConfigs, setProjectConfig, projectLayout, setProjectLayout,

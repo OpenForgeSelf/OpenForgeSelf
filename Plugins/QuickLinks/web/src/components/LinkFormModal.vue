@@ -2,10 +2,9 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 // 插件是独立预编译产物（无 unplugin 编译期注册），模板 <el-dialog> 必须显式导入
 // 才能运行时解析；element-plus 经宿主 index.html import map 共享同一实例。
-import { ElDialog } from 'element-plus'
+import { ElButton, ElDialog, ElInput, ElOption, ElSelect } from 'element-plus'
 import type { QuickLink, QuickLinkCreateRequest } from '../types'
 import { useQuickLinksStore } from '../store'
-import { ElButton } from 'element-plus'
 
 const props = defineProps<{
   visible: boolean
@@ -216,10 +215,9 @@ onUnmounted(() => {
               <label for="link-name" class="form-label">
                 链接名称 <span class="required">*</span>
               </label>
-              <input
+              <ElInput
                 id="link-name"
                 v-model="name"
-                type="text"
                 class="form-input"
                 :class="{ 'has-error': errors.name }"
                 placeholder="输入链接名称"
@@ -232,10 +230,9 @@ onUnmounted(() => {
               <label for="link-url" class="form-label">
                 链接地址 <span class="required">*</span>
               </label>
-              <input
+              <ElInput
                 id="link-url"
                 v-model="url"
-                type="text"
                 class="form-input"
                 :class="{ 'has-error': errors.url }"
                 placeholder="https://example.com"
@@ -247,10 +244,9 @@ onUnmounted(() => {
             <div class="form-row">
               <div class="form-group icon-group">
                 <label for="link-icon" class="form-label">图标</label>
-                <input
+                <ElInput
                   id="link-icon"
                   v-model="icon"
-                  type="text"
                   class="form-input"
                   placeholder="🔗"
                   maxlength="10"
@@ -262,17 +258,20 @@ onUnmounted(() => {
                   分类 <span class="required">*</span>
                 </label>
                 <div class="category-select-row">
-                  <select
+                  <ElSelect
                     id="link-category"
                     v-model="categoryId"
                     class="form-select"
                     :class="{ 'has-error': errors.categoryId }"
+                    placeholder="请选择分类"
                   >
-                    <option value="" disabled>请选择分类</option>
-                    <option v-for="cat in categories" :key="cat.id" :value="cat.id">
-                      {{ cat.icon ? cat.icon + ' ' : '' }}{{ cat.name }}
-                    </option>
-                  </select>
+                    <ElOption
+                      v-for="cat in categories"
+                      :key="cat.id"
+                      :label="`${cat.icon ? cat.icon + ' ' : ''}${cat.name}`"
+                      :value="cat.id"
+                    />
+                  </ElSelect>
                   <el-button text size="small" class="add-cat-btn"
                     title="新增分类"
                     aria-label="新增分类"
@@ -281,9 +280,8 @@ onUnmounted(() => {
                   </el-button>
                 </div>
                 <div v-if="showAddCategory" class="add-cat-inline">
-                  <input
+                  <ElInput
                     v-model="newCategoryName"
-                    type="text"
                     class="form-input"
                     placeholder="输入新分类名称"
                     maxlength="20"
@@ -307,12 +305,13 @@ onUnmounted(() => {
 
             <div class="form-group">
               <label for="link-description" class="form-label">描述</label>
-              <textarea
+              <ElInput
                 id="link-description"
                 v-model="description"
                 class="form-textarea"
+                type="textarea"
                 placeholder="输入链接描述（可选）"
-                rows="3"
+                :rows="3"
                 maxlength="200"
               />
             </div>
@@ -513,6 +512,11 @@ onUnmounted(() => {
 .form-select,
 .form-textarea {
   width: 100%;
+}
+
+.form-input:not(.el-input),
+.form-select:not(.el-select),
+.form-textarea:not(.el-textarea) {
   padding: 10px 12px;
   border: 1px solid var(--el-border-color);
   border-radius: 8px;

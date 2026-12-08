@@ -23,6 +23,7 @@ import type { McpServerDto, McpTestResultDto, McpToolDto } from './types/mcp'
 import type { McpCenterConfigDto, McpCenterConfigUpdateDto } from './types/gateway'
 import type { McpExternalServerStateDto, McpExternalServerUpsertDto, McpExternalToolDto } from './types/external'
 import ToolPlayground from './playground/ToolPlayground.vue'
+import { confirmAction } from './confirm'
 
 /* ── 版本徽标（铁律 13：GET /api/plugin 解包 .data 按 id 过滤） ── */
 const version = ref('')
@@ -305,9 +306,13 @@ async function writeDshConfig(): Promise<void> {
   }
   const target = dshConfig.value?.configPath ?? '~/.dsh/profiles/<profile>/cordis.patch.yml'
   const entry = dshConfig.value?.entryId ?? 'mcp-forgeself'
-  if (!window.confirm(`确认写入 dsh 配置？\n\n目标：${target}\n条目：${entry}\n地址：${url}\n\n已存在同 id 条目时只改其 url，写入前自动备份 .bak。`)) {
-    return
-  }
+  const ok = await confirmAction({
+    title: '写入 dsh 配置',
+    message:
+      `确认写入 dsh 配置？\n\n目标：${target}\n条目：${entry}\n地址：${url}\n\n已存在同 id 条目时只改其 url，写入前自动备份 .bak。`,
+    confirmText: '写入',
+  })
+  if (!ok) return
   dshWriting.value = true
   try {
     const cfg = await writeDshMcpConfig({
@@ -547,7 +552,13 @@ async function saveExternal(): Promise<void> {
 }
 
 async function handleDeleteExternal(s: McpExternalServerStateDto): Promise<void> {
-  if (!window.confirm(`确认删除外部服务器「${s.name}」？其配置将从 external-servers.json 移除。`)) return
+  const ok = await confirmAction({
+    title: '删除确认',
+    message: `确认删除外部服务器「${s.name}」？其配置将从 external-servers.json 移除。`,
+    confirmText: '删除',
+    danger: true,
+  })
+  if (!ok) return
   externalBusy.value = s.id
   try {
     await deleteExternalServer(s.id)
@@ -724,10 +735,10 @@ onMounted(() => {
                   <div class="card-sub">
                     客户端须使用 /mcp 路径（根路径 404）
                   </div>
-                  <el-button text size="small" class="btn-copy" :disabled="!mcpEndpointUrl"
+                  <ElButton text size="small" class="btn-copy" :disabled="!mcpEndpointUrl"
                     @click="copyMcpUrl">
                     {{ configCopyHint ? '已复制 ✓' : '复制地址' }}
-                  </el-button>
+                  </ElButton>
                 </div>
                 <div class="status-card">
                   <div class="card-label">运行状态</div>
@@ -945,15 +956,15 @@ onMounted(() => {
                   >
                     <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
                   </svg>
-                  <input
-                    v-model="keyword" type="text" placeholder="搜索工具..." class="search-input"
+                  <ElInput
+                    v-model="keyword" clearable placeholder="搜索工具..." class="search-input"
                   />
                 </div>
                 <div class="filter-tabs">
-                  <el-button text v-for="cat in categories" :key="cat" class="filter-tab"
+                  <ElButton text v-for="cat in categories" :key="cat" class="filter-tab"
                     :class="{ active: activeCategory === cat }" @click="activeCategory = cat">
                     {{ cat }}
-                  </el-button>
+                  </ElButton>
                 </div>
               </div>
 
@@ -969,7 +980,7 @@ onMounted(() => {
                 <div v-if="loading" class="table-empty">加载中...</div>
                 <div v-else-if="error" class="table-error">
                   {{ error }}
-                  <el-button class="btn-retry" @click="loadServers">重试</el-button>
+                  <ElButton class="btn-retry" @click="loadServers">重试</ElButton>
                 </div>
                 <div v-else-if="filteredTools.length === 0" class="table-empty">
                   暂无工具数据
@@ -997,10 +1008,10 @@ onMounted(() => {
                     />
                   </div>
                   <div class="col-actions">
-                    <el-button class="btn-test" :disabled="testLoading === tool.id"
+                    <ElButton class="btn-test" :disabled="testLoading === tool.id"
                       @click="handleTest(tool.id)">
                       {{ testLoading === tool.id ? '测试中...' : '测试' }}
-                    </el-button>
+                    </ElButton>
                   </div>
                 </div>
               </div>
@@ -1019,7 +1030,7 @@ onMounted(() => {
             <div class="toast-header">
               <span class="toast-icon">{{ testResult.result.success ? '✓' : '✗' }}</span>
               <span class="toast-title">{{ testResult.result.success ? '测试通过' : '测试失败' }}</span>
-              <el-button text circle class="toast-close" @click="dismissTestResult">×</el-button>
+              <ElButton text circle class="toast-close" @click="dismissTestResult">×</ElButton>
             </div>
             <div class="toast-body">
               <p>{{ testResult.result.message }}</p>
@@ -1388,16 +1399,21 @@ export default { name: 'McpCenterView' }
   color: var(--el-text-color-secondary);
 }
 
-.search-input {
-  border: none;
-  background: transparent;
-  outline: none;
-  font-size: 0.8125rem;
-  color: var(--el-text-color-primary);
-  width: 100%;
+.search-box :deep(.search-input) {
+  flex: 1;
+  min-width: 0;
 }
 
-.search-input::placeholder { color: var(--el-text-color-secondary); }
+.search-box :deep(.search-input .el-input__wrapper) {
+  box-shadow: none;
+  background: transparent;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.search-box :deep(.search-input .el-input__inner) {
+  font-size: 0.8125rem;
+}
 
 .filter-tabs {
   display: flex;

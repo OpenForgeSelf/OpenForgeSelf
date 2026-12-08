@@ -7,7 +7,9 @@
  * 删除为破坏性动作，走 runWithConfirm 二次确认（取消 → 一个请求都不发）。
  */
 import { computed, reactive, ref, watch } from 'vue'
-import { ElButton, ElCheckbox, ElInput, ElMessage, ElMessageBox } from 'element-plus'
+import { ElButton, ElCheckbox, ElInput } from 'element-plus'
+import { confirmDialog } from '../../confirm'
+import { showToast } from '../../toast'
 import { ic } from '../icons'
 import { currentProject } from '../workbenchStore'
 import {
@@ -137,11 +139,11 @@ async function create() {
   try {
     data.value = await createGitBranch(project.id, name, checkoutAfter.value)
     resetCommits()
-    ElMessage.success(checkoutAfter.value ? `已创建并切换到分支「${name}」` : `已创建分支「${name}」`)
+    showToast(checkoutAfter.value ? `已创建并切换到分支「${name}」` : `已创建分支「${name}」`, 'success')
     newName.value = ''
   } catch (e) {
     opError.value = errorMessage(e)
-    ElMessage.error(`创建分支失败：${opError.value}`)
+    showToast(`创建分支失败：${opError.value}`, 'error')
   } finally {
     busy.value = ''
   }
@@ -155,10 +157,10 @@ async function switchTo(branch: GitBranchInfo) {
   try {
     data.value = await switchGitBranch(project.id, branch.name)
     resetCommits()
-    ElMessage.success(`已切换到分支「${branch.name}」`)
+    showToast(`已切换到分支「${branch.name}」`, 'success')
   } catch (e) {
     opError.value = errorMessage(e)
-    ElMessage.error(`切换分支失败：${opError.value}`)
+    showToast(`切换分支失败：${opError.value}`, 'error')
   } finally {
     busy.value = ''
   }
@@ -174,28 +176,17 @@ async function removeBranch(branch: GitBranchInfo) {
     const result = await runWithConfirm({
       title: '删除分支',
       message: deleteBranchMessage(branch.name),
-      confirm: async (message, title) => {
-        try {
-          await ElMessageBox.confirm(message, title, {
-            type: 'warning',
-            confirmButtonText: '确认删除',
-            confirmButtonClass: 'el-button--danger sems-confirm-danger',
-            cancelButtonText: '取消',
-          })
-          return true
-        } catch {
-          return false
-        }
-      },
+      confirm: (message, title) =>
+        confirmDialog(message, title, { danger: true, confirmText: '确认删除' }),
       action: () => deleteGitBranch(project.id, branch.name),
     })
     if (result.outcome === 'done') {
       data.value = (result.data as GitBranchListData) ?? data.value
       resetCommits()
-      ElMessage.success(`已删除分支「${branch.name}」`)
+      showToast(`已删除分支「${branch.name}」`, 'success')
     } else if (result.outcome === 'failed') {
       opError.value = result.error ?? '删除分支失败'
-      ElMessage.error(`删除分支失败：${opError.value}`)
+      showToast(`删除分支失败：${opError.value}`, 'error')
     }
     // cancelled：不发请求也不留痕（用户自己的决定）
   } finally {

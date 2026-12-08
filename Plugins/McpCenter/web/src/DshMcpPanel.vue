@@ -5,7 +5,17 @@
  * 参考成熟插件 dsh-mcp-manager 的交互：服务器卡片 + 新增/编辑表单 + 启停开关 + 两步删除。
  */
 import { ref, computed, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  ElMessage,
+  ElButton,
+  ElDialog,
+  ElInput,
+  ElSwitch,
+  ElTag,
+  ElSelect,
+  ElOption,
+} from 'element-plus'
+import { confirmAction } from './confirm'
 import {
   fetchDshMcpConfig,
   addDshServer,
@@ -136,15 +146,13 @@ async function toggle(s: DshMcpServerDto, enabled: boolean | string | number): P
 }
 
 async function remove(s: DshMcpServerDto): Promise<void> {
-  try {
-    await ElMessageBox.confirm(
-      `确认删除 dsh MCP 服务器「${s.serverName || s.id}」？其条目将从 cordis.patch.yml 移除（写入前自动备份 .bak）。`,
-      '删除确认',
-      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
-    )
-  } catch {
-    return
-  }
+  const ok = await confirmAction({
+    title: '删除确认',
+    message: `确认删除 dsh MCP 服务器「${s.serverName || s.id}」？其条目将从 cordis.patch.yml 移除（写入前自动备份 .bak）。`,
+    confirmText: '删除',
+    danger: true,
+  })
+  if (!ok) return
   try {
     const c = await deleteDshServer(profile.value, s.id)
     if (c) cfg.value = c
@@ -155,15 +163,13 @@ async function remove(s: DshMcpServerDto): Promise<void> {
 }
 
 async function dedupe(): Promise<void> {
-  try {
-    await ElMessageBox.confirm(
-      `将删除重复的条目（同一 id 只保留第一条）：${dupes.value.join('、')}。写入前自动备份 .bak。`,
-      '一键去重',
-      { type: 'warning', confirmButtonText: '去重', cancelButtonText: '取消' },
-    )
-  } catch {
-    return
-  }
+  const ok = await confirmAction({
+    title: '一键去重',
+    message: `将删除重复的条目（同一 id 只保留第一条）：${dupes.value.join('、')}。写入前自动备份 .bak。`,
+    confirmText: '去重',
+    danger: true,
+  })
+  if (!ok) return
   try {
     const c = await dedupeDshServers(profile.value)
     if (c) cfg.value = c
@@ -261,11 +267,11 @@ onMounted(load)
 
         <div class="dsh-form-row">
           <label class="dsh-label">传输类型</label>
-          <select v-model="form.transport" class="dsh-select">
-            <option value="streamable-http">streamable-http</option>
-            <option value="http-sse">http-sse</option>
-            <option value="stdio">stdio</option>
-          </select>
+          <ElSelect v-model="form.transport" class="dsh-select">
+            <ElOption label="streamable-http" value="streamable-http" />
+            <ElOption label="http-sse" value="http-sse" />
+            <ElOption label="stdio" value="stdio" />
+          </ElSelect>
         </div>
 
         <template v-if="form.transport === 'stdio'">
@@ -344,10 +350,6 @@ onMounted(load)
 .dsh-form-row { display: flex; flex-direction: column; gap: 6px; }
 .dsh-form-row-inline { flex-direction: row; align-items: center; gap: 12px; }
 .dsh-label { font-size: 12px; opacity: 0.75; }
-.dsh-select {
-  height: 32px; border-radius: 4px; padding: 0 8px; font-size: 13px;
-  background: var(--el-fill-color-light); color: inherit;
-  border: 1px solid var(--el-border-color);
-}
+.dsh-select { width: 100%; }
 .mono-inline { font-family: var(--el-font-family, monospace); font-size: 0.92em; }
 </style>

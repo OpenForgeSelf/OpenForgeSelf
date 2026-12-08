@@ -3,13 +3,11 @@ import { ref, computed } from 'vue'
 import { useFileToolsStore } from '../stores/fileTools'
 import { fileToolsApi } from '../services/fileToolsApi'
 import type { ArchiveFormat, CompressionLevel } from '../types/fileTools'
-import { ElButton } from 'element-plus'
+import { ElButton, ElInput, ElOption, ElSelect, ElUpload } from 'element-plus'
+import type { UploadFile } from 'element-plus'
 
 const store = useFileToolsStore()
 const isDragOver = ref(false)
-const fileInput = ref<HTMLInputElement | null>(null)
-const archiveInput = ref<HTMLInputElement | null>(null)
-const showPassword = ref(false)
 
 const formatOptions: { value: ArchiveFormat; label: string }[] = [
   { value: 'zip', label: 'ZIP' },
@@ -49,31 +47,16 @@ function handleDrop(e: DragEvent): void {
   }
 }
 
-function handleFileSelect(e: Event): void {
-  const target = e.target as HTMLInputElement
-  if (target.files) {
-    const files = Array.from(target.files).map(f => f.name)
-    store.addFiles(files)
-    target.value = ''
+function handleCompressUpload(_file: UploadFile, uploadFiles: UploadFile[]): void {
+  const names = uploadFiles.map((f) => f.name).filter(Boolean)
+  if (names.length) store.addFiles(names)
+}
+
+function handleArchiveUpload(uploadFile: UploadFile): void {
+  if (uploadFile.name) {
+    store.setArchiveInputPath(uploadFile.name)
+    void store.loadArchiveInfo()
   }
-}
-
-function openFileDialog(): void {
-  fileInput.value?.click()
-}
-
-function handleArchiveSelect(e: Event): void {
-  const target = e.target as HTMLInputElement
-  if (target.files && target.files[0]) {
-    const file = target.files[0]
-    store.setArchiveInputPath(file.name)
-    store.loadArchiveInfo()
-    target.value = ''
-  }
-}
-
-function openArchiveDialog(): void {
-  archiveInput.value?.click()
 }
 
 function addDemoFiles(): void {
@@ -94,10 +77,6 @@ function setDemoArchive(): void {
 
 function setDemoOutput(): void {
   store.setArchiveOutputPath('C:/Users/User/Documents/extracted')
-}
-
-function togglePasswordVisibility(): void {
-  showPassword.value = !showPassword.value
 }
 
 async function handleCompress(): Promise<void> {
@@ -140,25 +119,25 @@ async function handleExtract(): Promise<void> {
             </el-button>
           </div>
 
-          <div
-            class="drop-zone"
-            :class="{ 'drag-over': isDragOver }"
-            @dragover="handleDragOver"
-            @dragleave="handleDragLeave"
-            @drop="handleDrop"
-            @click="openFileDialog"
+          <ElUpload
+            class="drop-upload"
+            multiple
+            :auto-upload="false"
+            :show-file-list="false"
+            @change="handleCompressUpload"
           >
-            <div class="drop-icon">📤</div>
-            <div class="drop-text">拖拽文件到此处或点击选择</div>
-            <div class="drop-hint">支持多文件和文件夹</div>
-            <input
-              ref="fileInput"
-              type="file"
-              multiple
-              hidden
-              @change="handleFileSelect"
-            />
-          </div>
+            <div
+              class="drop-zone"
+              :class="{ 'drag-over': isDragOver }"
+              @dragover="handleDragOver"
+              @dragleave="handleDragLeave"
+              @drop="handleDrop"
+            >
+              <div class="drop-icon">📤</div>
+              <div class="drop-text">拖拽文件到此处或点击选择</div>
+              <div class="drop-hint">支持多文件和文件夹</div>
+            </div>
+          </ElUpload>
 
           <div v-if="store.selectedFiles.length > 0" class="file-list">
             <div class="file-list-header">
@@ -194,12 +173,11 @@ async function handleExtract(): Promise<void> {
             <div class="form-group">
               <label class="form-label">输出路径</label>
               <div class="input-group">
-                <input
-                  type="text"
+                <el-input
                   class="form-input"
-                  :value="store.archiveOutputPath"
+                  :model-value="store.archiveOutputPath"
                   placeholder="输入输出路径"
-                  @input="(e) => store.setArchiveOutputPath((e.target as HTMLInputElement).value)"
+                  @update:model-value="store.setArchiveOutputPath"
                 />
                 <el-button size="small" class="btn btn-sm btn-secondary" @click="setDemoOutput">
                   示例
@@ -209,52 +187,41 @@ async function handleExtract(): Promise<void> {
 
             <div class="form-group">
               <label class="form-label">压缩格式</label>
-              <select
+              <el-select
                 class="form-select"
-                :value="store.archiveFormat"
-                @change="(e) => store.setArchiveFormat((e.target as HTMLSelectElement).value as ArchiveFormat)"
+                :model-value="store.archiveFormat"
+                @update:model-value="(v) => store.setArchiveFormat(v as ArchiveFormat)"
               >
-                <option v-for="opt in formatOptions" :key="opt.value" :value="opt.value">
-                  {{ opt.label }}
-                </option>
-              </select>
+                <el-option v-for="opt in formatOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+              </el-select>
             </div>
 
             <div class="form-group">
               <label class="form-label">压缩级别</label>
-              <select
+              <el-select
                 class="form-select"
-                :value="store.compressionLevel"
-                @change="(e) => store.setCompressionLevel((e.target as HTMLSelectElement).value as CompressionLevel)"
+                :model-value="store.compressionLevel"
+                @update:model-value="(v) => store.setCompressionLevel(v as CompressionLevel)"
               >
-                <option v-for="opt in compressionLevelOptions" :key="opt.value" :value="opt.value">
-                  {{ opt.label }}
-                </option>
-              </select>
+                <el-option v-for="opt in compressionLevelOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+              </el-select>
             </div>
 
             <div class="form-group">
               <label class="form-label">密码（可选）</label>
-              <div class="password-input">
-                <input
-                  :type="showPassword ? 'text' : 'password'"
-                  class="form-input"
-                  :value="store.archivePassword"
-                  placeholder="设置密码"
-                  @input="(e) => store.setArchivePassword((e.target as HTMLInputElement).value)"
-                />
-                <el-button text size="small" class="toggle-password"
-                  :aria-label="showPassword ? '隐藏密码' : '显示密码'"
-                  @click="togglePasswordVisibility">
-                  {{ showPassword ? '🙈' : '👁️' }}
-                </el-button>
-              </div>
+              <el-input
+                class="form-input"
+                type="password"
+                show-password
+                :model-value="store.archivePassword"
+                placeholder="设置密码"
+                @update:model-value="store.setArchivePassword"
+              />
             </div>
 
             <div class="form-group">
               <label class="form-label">分卷大小（可选）</label>
-              <input
-                type="text"
+              <el-input
                 class="form-input"
                 placeholder="如: 100MB，留空则不分卷"
               />
@@ -282,23 +249,24 @@ async function handleExtract(): Promise<void> {
             </el-button>
           </div>
 
-          <div class="archive-select" @click="openArchiveDialog">
-            <div class="archive-icon">📦</div>
-            <div v-if="!store.archiveInputPath" class="archive-placeholder">
-              点击选择压缩包文件
+          <ElUpload
+            class="archive-upload"
+            :auto-upload="false"
+            :show-file-list="false"
+            accept=".zip,.7z,.tar,.tar.gz,.rar"
+            @change="handleArchiveUpload"
+          >
+            <div class="archive-select">
+              <div class="archive-icon">📦</div>
+              <div v-if="!store.archiveInputPath" class="archive-placeholder">
+                点击选择压缩包文件
+              </div>
+              <div v-else class="archive-info">
+                <div class="archive-name">{{ store.archiveInputPath }}</div>
+                <div class="archive-hint">点击更换文件</div>
+              </div>
             </div>
-            <div v-else class="archive-info">
-              <div class="archive-name">{{ store.archiveInputPath }}</div>
-              <div class="archive-hint">点击更换文件</div>
-            </div>
-            <input
-              ref="archiveInput"
-              type="file"
-              accept=".zip,.7z,.tar,.tar.gz,.rar"
-              hidden
-              @change="handleArchiveSelect"
-            />
-          </div>
+          </ElUpload>
 
           <div v-if="store.archiveInfo" class="archive-details">
             <h4 class="details-title">压缩包信息</h4>
@@ -340,12 +308,11 @@ async function handleExtract(): Promise<void> {
             <div class="form-group">
               <label class="form-label">输出路径</label>
               <div class="input-group">
-                <input
-                  type="text"
+                <el-input
                   class="form-input"
-                  :value="store.archiveOutputPath"
+                  :model-value="store.archiveOutputPath"
                   placeholder="输入解压路径"
-                  @input="(e) => store.setArchiveOutputPath((e.target as HTMLInputElement).value)"
+                  @update:model-value="store.setArchiveOutputPath"
                 />
                 <el-button size="small" class="btn btn-sm btn-secondary" @click="setDemoOutput">
                   示例
@@ -355,20 +322,14 @@ async function handleExtract(): Promise<void> {
 
             <div class="form-group">
               <label class="form-label">密码（如需要）</label>
-              <div class="password-input">
-                <input
-                  :type="showPassword ? 'text' : 'password'"
-                  class="form-input"
-                  :value="store.archivePassword"
-                  placeholder="输入密码"
-                  @input="(e) => store.setArchivePassword((e.target as HTMLInputElement).value)"
-                />
-                <el-button text size="small" class="toggle-password"
-                  :aria-label="showPassword ? '隐藏密码' : '显示密码'"
-                  @click="togglePasswordVisibility">
-                  {{ showPassword ? '🙈' : '👁️' }}
-                </el-button>
-              </div>
+              <el-input
+                class="form-input"
+                type="password"
+                show-password
+                :model-value="store.archivePassword"
+                placeholder="输入密码"
+                @update:model-value="store.setArchivePassword"
+              />
             </div>
           </div>
         </div>
@@ -596,23 +557,8 @@ async function handleExtract(): Promise<void> {
   color: var(--el-text-color-regular);
 }
 
-.form-input,
 .form-select {
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--el-border-color);
-  border-radius: 6px;
-  font-size: 13px;
-  color: var(--el-text-color-regular);
-  background-color: var(--el-bg-color);
-  box-sizing: border-box;
-}
-
-.form-input:focus,
-.form-select:focus {
-  outline: none;
-  border-color: var(--el-color-primary);
-  box-shadow: 0 0 0 3px var(--gold-tint);
 }
 
 .input-group {
@@ -622,27 +568,6 @@ async function handleExtract(): Promise<void> {
 
 .input-group .form-input {
   flex: 1;
-}
-
-.password-input {
-  position: relative;
-}
-
-.password-input .form-input {
-  padding-right: 40px;
-}
-
-.toggle-password {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: none;
-  border: none;
-  font-size: 18px;
-  cursor: pointer;
-  padding: 4px;
-  line-height: 1;
 }
 
 .archive-select {

@@ -13,60 +13,52 @@
         <div class="aed__row aed__row--inline">
           <div class="aed__field aed__field--grow">
             <label class="aed__label">名称 <span class="aed__req">*</span></label>
-            <input v-model="form.name" class="aed__input" type="text" placeholder="Agent 名称" />
+            <ElInput v-model="form.name" placeholder="Agent 名称" maxlength="120" />
           </div>
           <div class="aed__field aed__field--sm">
             <label class="aed__label">头像 emoji</label>
-            <input v-model="form.avatar" class="aed__input aed__input--avatar" type="text" maxlength="4" />
+            <ElInput v-model="form.avatar" class="aed__input--avatar" maxlength="4" />
           </div>
         </div>
 
         <div class="aed__row">
           <label class="aed__label">描述</label>
-          <input v-model="form.description" class="aed__input" type="text" placeholder="一句话描述该 Agent 的职责" />
+          <ElInput v-model="form.description" placeholder="一句话描述该 Agent 的职责" />
         </div>
 
         <div class="aed__row aed__row--inline">
           <div class="aed__field aed__field--grow">
             <label class="aed__label">类型</label>
-            <select v-model="form.type" class="aed__select">
-              <option v-for="opt in typeOptions" :key="opt.value" :value="opt.value">
-                {{ opt.label }}
-              </option>
-            </select>
+            <ElSelect v-model="form.type" class="aed__field-full">
+              <ElOption v-for="opt in typeOptions" :key="opt.value" :value="opt.value" :label="opt.label" />
+            </ElSelect>
           </div>
           <div class="aed__field aed__field--sm">
             <label class="aed__label">排序</label>
-            <input v-model.number="form.sortOrder" class="aed__input aed__input--num" type="number" />
+            <ElInputNumber v-model="form.sortOrder" class="aed__field-full" :controls="false" />
           </div>
           <div class="aed__field aed__field--sm">
             <label class="aed__label">最大迭代</label>
-            <input v-model.number="form.maxIterations" class="aed__input aed__input--num" type="number" min="1" max="50" />
+            <ElInputNumber v-model="form.maxIterations" class="aed__field-full" :min="1" :max="50" :controls="false" />
           </div>
         </div>
 
         <div class="aed__row aed__row--switch">
-          <label class="aed__switch">
-            <input v-model="form.isEnabled" type="checkbox" />
-            <span class="aed__switch-ui"></span>
-            <span class="aed__switch-label">启用该 Agent</span>
-          </label>
+          <ElSwitch v-model="form.isEnabled" active-text="启用该 Agent" />
         </div>
 
         <div class="aed__row">
           <label class="aed__label">执行模式</label>
-          <div class="aed__mode">
-            <label class="aed__mode-opt" :class="{ 'aed__mode-opt--on': form.executionMode === 'free' }">
-              <input v-model="form.executionMode" type="radio" value="free" />
+          <ElRadioGroup v-model="form.executionMode" class="aed__mode">
+            <ElRadio label="free" class="aed__mode-opt" border>
               <span class="aed__mode-name">开放任务</span>
               <span class="aed__mode-desc">默认：对话入口驱动任务循环与工具调用（执行中枢 MAF Runtime）</span>
-            </label>
-            <label class="aed__mode-opt" :class="{ 'aed__mode-opt--on': form.executionMode === 'plan' }">
-              <input v-model="form.executionMode" type="radio" value="plan" />
-              <span class="aed__mode-name">计划任务</span>
+            </ElRadio>
+            <ElRadio label="plan" class="aed__mode-opt" border>
+              <span class="aed__mode-name">计划任务（计划驱动）</span>
               <span class="aed__mode-desc">先规划后逐步执行（MAF Run），步骤可复盘/卡住可人工介入</span>
-            </label>
-          </div>
+            </ElRadio>
+          </ElRadioGroup>
         </div>
       </div>
 
@@ -76,12 +68,13 @@
           系统提示词
           <span class="aed__hint">（核心行为指令，直接影响回复风格与能力边界）</span>
         </div>
-        <textarea
+        <ElInput
           v-model="form.systemPrompt"
-          class="aed__textarea"
-          rows="10"
+          type="textarea"
+          :rows="10"
           placeholder="在此编辑系统提示词…"
-        ></textarea>
+          resize="vertical"
+        />
       </div>
 
       <!-- 能力画像 -->
@@ -93,13 +86,14 @@
         <div v-for="d in pentadDims" :key="d.key" class="aed__pentad">
           <div class="aed__pentad-row">
             <span class="aed__pentad-label">{{ d.label }}</span>
-            <input
-              v-model.number="(form as Record<string, number>)[d.key]"
-              class="aed__range"
-              type="range"
-              min="0"
-              max="100"
-              step="5"
+            <ElSlider
+              v-model="(form as Record<string, number>)[d.key]"
+              class="aed__slider"
+              :min="0"
+              :max="100"
+              :step="5"
+              show-input
+              :show-input-controls="false"
             />
             <span class="aed__pentad-val">{{ (form as Record<string, number>)[d.key] }}</span>
           </div>
@@ -171,17 +165,26 @@
           </div>
           <div v-else class="aed__wf-empty">未关联工作流</div>
         </div>
-        <select
+        <ElSelect
           v-if="workflowOptions.length"
           v-model="form.workflowIds"
+          class="aed__select-multi aed__multiselect"
           multiple
-          size="5"
-          class="aed__multiselect"
+          filterable
+          collapse-tags
+          collapse-tags-tooltip
+          placeholder="选择要关联的工作流"
         >
-          <option v-for="w in workflowOptions" :key="w.id" :value="w.id">
-            {{ w.name }}{{ w.description ? ` — ${w.description}` : '' }}
-          </option>
-        </select>
+          <ElOption
+            v-for="w in workflowOptions"
+            :key="w.id"
+            :value="w.id"
+            :label="w.name"
+          >
+            <span>{{ w.name }}</span>
+            <span v-if="w.description" class="aed__opt-desc"> — {{ w.description }}</span>
+          </ElOption>
+        </ElSelect>
         <div v-else class="aed__wf-empty">暂无可用工作流（联系工作流引擎）</div>
         <div class="aed__hint">Ctrl / Shift 多选；关联后可多选多个，执行时由 LLM 按任务匹配。</div>
       </div>
@@ -209,7 +212,19 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { ElButton, ElDialog, ElMessageBox, ElOption, ElSelect } from 'element-plus'
+import {
+  ElButton,
+  ElDialog,
+  ElInput,
+  ElInputNumber,
+  ElOption,
+  ElRadio,
+  ElRadioGroup,
+  ElSelect,
+  ElSlider,
+  ElSwitch,
+} from 'element-plus'
+import { confirmAction } from '../confirm'
 import type { AgentDefinition, AgentPersonality, AgentTool, WorkflowItem } from '../types'
 import { mergeToolSelectOptions } from '../defaultUniversalTools'
 import { apiGet, createAgent, deleteAgent, fetchWorkflows, updateAgent } from '../http'
@@ -459,15 +474,14 @@ async function onSave() {
 async function onDelete() {
   const agentId = props.agent?.id
   if (!agentId) return
-  try {
-    await ElMessageBox.confirm(
-      `确定删除 Agent「${props.agent?.name ?? agentId}」吗？此操作不可恢复。`,
-      '删除确认',
-      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
-    )
-  } catch {
-    return // 用户取消
-  }
+  const ok = await confirmAction({
+    title: '删除确认',
+    message: `确定删除 Agent「${props.agent?.name ?? agentId}」吗？此操作不可恢复。`,
+    confirmText: '删除',
+    cancelText: '取消',
+    danger: true,
+  })
+  if (!ok) return
   deleting.value = true
   error.value = ''
   try {
@@ -546,6 +560,37 @@ async function onDelete() {
 
 .aed__field--sm {
   width: 110px;
+}
+
+.aed__field-full {
+  width: 100%;
+}
+
+.aed__input--avatar {
+  max-width: 100px;
+}
+
+.aed__slider {
+  flex: 1;
+  min-width: 0;
+}
+
+.aed__mode:deep(.el-radio) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  height: auto;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  white-space: normal;
+}
+
+.aed__mode:deep(.el-radio__label) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 8px;
 }
 
 .aed__label {

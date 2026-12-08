@@ -510,3 +510,6 @@
 .agent-assistant.is-panel .aa-send { margin-left: auto; }
 .agent-assistant.is-panel .aa-dock { padding-bottom: 8px; }
 .agent-assistant.is-panel .aa-hint { margin-bottom: 0; }
+
+.agent-assistant .aa-select { min-width: 120px; max-width: 200px; }
+.agent-assistant .aa-memory-input { margin-top: 8px; width: 100%; }

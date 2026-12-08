@@ -9,6 +9,7 @@
  *    六个假区域已整体删除（FR-3 不做假能力）。
  */
 import { computed, ref } from 'vue'
+import { ElButton, ElInput } from 'element-plus'
 import { ic } from '../icons'
 import {
   store, go, toast, registerProject, openProject,
@@ -82,8 +83,8 @@ async function next() {
         <div class="form-group">
           <div class="sub-title">第 1 步 · 确认项目目录</div>
           <div class="form-inline">
-            <input :value="root" class="form-control" aria-label="项目目录" readonly
-                   placeholder="尚未选择目录" />
+            <el-input :model-value="root" class="form-control" aria-label="项目目录" readonly
+                      placeholder="尚未选择目录" />
             <el-button text class="btn-icon" aria-label="重选目录" @click="go('/create')">
               <span v-html="ic('pencil', 'sm')"></span>
             </el-button>
@@ -101,23 +102,23 @@ async function next() {
         <div class="form-group">
           <div class="sub-title">第 2 步 · 填写项目档案</div>
           <label class="form-label">项目名称（必填）</label>
-          <input v-model="w.name" class="form-control" aria-label="项目名称"
-                 placeholder="输入项目名称" maxlength="60" />
+          <el-input v-model="w.name" class="form-control" aria-label="项目名称"
+                    placeholder="输入项目名称" maxlength="60" />
           <div class="form-hint">{{ root }}</div>
         </div>
         <div class="form-group">
           <label class="form-label">项目类型</label>
-          <input v-model="w.type" class="form-control" aria-label="项目类型"
-                 placeholder="如 frontend / backend / tool" />
+          <el-input v-model="w.type" class="form-control" aria-label="项目类型"
+                    placeholder="如 frontend / backend / tool" />
         </div>
         <div class="form-group">
           <label class="form-label">标签</label>
-          <input v-model="w.tags" class="form-control" aria-label="项目标签"
-                 placeholder="多个标签用逗号分隔" />
+          <el-input v-model="w.tags" class="form-control" aria-label="项目标签"
+                    placeholder="多个标签用逗号分隔" />
         </div>
         <div class="form-group">
           <label class="form-label">描述</label>
-          <input v-model="w.description" class="form-control" aria-label="项目描述" placeholder="可选" />
+          <el-input v-model="w.description" class="form-control" aria-label="项目描述" placeholder="可选" />
         </div>
         <div class="form-group">
           <div class="summary">

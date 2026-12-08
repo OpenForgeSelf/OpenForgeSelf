@@ -6,12 +6,13 @@
  * 2. **成败可见**：每个动作都落到轻提示，失败把后端 reason 原文端出来且不清空表单；
  * 3. **不闪**：刷新后先比对新旧 JSON，一致就不赋值，避免整块列表重渲染。
  *
- * 提示与确认一律走 `./notify`（插件自带，不依赖宿主 Element Plus 桥）。
+ * 提示与确认走 Element Plus Message / MessageBox（宿主共享桥）。
  */
 import { computed, reactive } from 'vue'
 import * as api from './http'
 import { stageLabel } from './actions'
-import { confirmAction, showFailure, showToast } from './notify'
+import { confirmAction } from './confirm'
+import { showFailure, showToast } from './toast'
 import type {
   AgentStatus,
   DelegateResult,

@@ -161,10 +161,10 @@ function placeholderFor(f: FieldDescriptor): string {
       <div v-else-if="tools.length === 0" class="tp-hint" data-testid="tp-empty">
         该服务器未暴露工具（或未连接）
       </div>
-      <button
+      <ElButton
         v-for="t in tools"
         :key="t.fullName"
-        type="button"
+        text
         class="tp-item"
         :class="{ active: selectedName === t.name }"
         :data-testid="`tp-tool-${t.name}`"
@@ -172,7 +172,7 @@ function placeholderFor(f: FieldDescriptor): string {
       >
         <span class="tp-item-name">{{ t.name }}</span>
         <span class="tp-item-desc">{{ t.description || '（无描述）' }}</span>
-      </button>
+      </ElButton>
     </div>
 
     <!-- 右：参数表单 + 结果 -->
@@ -185,10 +185,10 @@ function placeholderFor(f: FieldDescriptor): string {
       <template v-else>
         <div class="tp-head">
           <span class="tp-title" data-testid="tp-selected">{{ selected.name }}</span>
-          <el-tag size="small" type="info">{{ selected.fullName }}</el-tag>
-          <el-button size="small" text @click="toggleMode">
+          <ElTag size="small" type="info">{{ selected.fullName }}</ElTag>
+          <ElButton size="small" text @click="toggleMode">
             {{ jsonMode ? '切回表单模式' : 'JSON 模式' }}
-          </el-button>
+          </ElButton>
         </div>
         <p v-if="selected.description" class="tp-desc">{{ selected.description }}</p>
 
@@ -204,18 +204,18 @@ function placeholderFor(f: FieldDescriptor): string {
               <span v-if="f.required" class="tp-required" :data-testid="`tp-required-${f.name}`">必填</span>
             </label>
 
-            <el-select
+            <ElSelect
               v-if="f.type === 'enum'"
               v-model="values[f.name]"
               size="small"
               :placeholder="f.description || '请选择'"
             >
-              <el-option v-for="v in f.enumValues ?? []" :key="String(v)" :label="String(v)" :value="v" />
-            </el-select>
+              <ElOption v-for="v in f.enumValues ?? []" :key="String(v)" :label="String(v)" :value="v" />
+            </ElSelect>
 
-            <el-switch v-else-if="f.type === 'boolean'" v-model="values[f.name] as boolean" size="small" />
+            <ElSwitch v-else-if="f.type === 'boolean'" v-model="values[f.name] as boolean" size="small" />
 
-            <el-input-number
+            <ElInputNumber
               v-else-if="f.type === 'number' || f.type === 'integer'"
               v-model="values[f.name] as number"
               size="small"
@@ -223,7 +223,7 @@ function placeholderFor(f: FieldDescriptor): string {
               :placeholder="f.description || f.name"
             />
 
-            <el-input
+            <ElInput
               v-else
               v-model="values[f.name] as string"
               size="small"
@@ -237,7 +237,7 @@ function placeholderFor(f: FieldDescriptor): string {
 
         <!-- JSON 模式 -->
         <div v-else class="tp-json">
-          <el-input v-model="jsonText" type="textarea" :rows="6" placeholder='{"key":"value"}' />
+          <ElInput v-model="jsonText" type="textarea" :rows="6" placeholder='{"key":"value"}' />
         </div>
 
         <div class="tp-preview">
@@ -246,7 +246,7 @@ function placeholderFor(f: FieldDescriptor): string {
         </div>
 
         <div class="tp-actions">
-          <el-button
+          <ElButton
             type="primary"
             size="small"
             :loading="invoking"
@@ -254,7 +254,7 @@ function placeholderFor(f: FieldDescriptor): string {
             @click="invoke"
           >
             发起调用
-          </el-button>
+          </ElButton>
           <span v-if="!jsonMode && missing.length > 0" class="tp-warn">
             必填未填：{{ missing.join('、') }}
           </span>
@@ -264,13 +264,13 @@ function placeholderFor(f: FieldDescriptor): string {
         <div v-if="errorText" class="tp-error" data-testid="tp-error">{{ errorText }}</div>
         <div v-if="result" class="tp-result" data-testid="tp-result">
           <div class="tp-result-head">
-            <el-tag size="small" :type="result.ok ? 'success' : 'danger'">
+            <ElTag size="small" :type="result.ok ? 'success' : 'danger'">
               {{ result.isError ? '工具返回 isError' : result.ok ? '成功' : '失败' }}
-            </el-tag>
+            </ElTag>
             <span class="tp-elapsed" data-testid="tp-elapsed">{{ result.elapsedMs }} ms</span>
-            <el-button size="small" text @click="showRaw = !showRaw">
+            <ElButton size="small" text @click="showRaw = !showRaw">
               {{ showRaw ? '隐藏原始 JSON' : '查看原始 JSON' }}
-            </el-button>
+            </ElButton>
           </div>
           <pre class="tp-result-text" data-testid="tp-result-text">{{ result.text || '（无文本内容）' }}</pre>
           <pre v-if="showRaw" class="tp-result-raw" data-testid="tp-result-raw">{{ result.rawJson }}</pre>
@@ -300,16 +300,27 @@ function placeholderFor(f: FieldDescriptor): string {
 .tp-item {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 2px;
   width: 100%;
+  height: auto;
   text-align: left;
   padding: 6px 8px;
   margin-bottom: 4px;
+  margin-left: 0;
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
   color: inherit;
   cursor: pointer;
+}
+
+.tp-item :deep(.el-button__content) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
 }
 
 .tp-item:hover {

@@ -6,6 +6,7 @@
  * 环形缓冲会自动回放尾部输出。自动重试有限次，之后转为手动「重新连接」。
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ElButton } from 'element-plus'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'

@@ -10,7 +10,7 @@ import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { renderMarkdown } from '../../utils/markdown'
 import { renderChart } from '../../utils/charts'
 import { getAuth } from '../../utils/auth'
-import { ElButton } from 'element-plus'
+import { ElButton, ElInput } from 'element-plus'
 import DisclosureHead from '../DisclosureHead.vue'
 
 const props = defineProps({
@@ -405,7 +405,7 @@ const inputId = 'aiw-blk-cf-' + uid
       <template v-if="isPending">
         <div v-if="needTyping" class="aiw-appr__confirm">
           <label :for="inputId">请输入 <code>{{ block.requireConfirmText }}</code> 以确认：</label>
-          <input :id="inputId" v-model="typed" type="text" spellcheck="false" :placeholder="String(block.requireConfirmText)" :aria-describedby="whyId" />
+          <ElInput :id="inputId" v-model="typed" spellcheck="false" :placeholder="String(block.requireConfirmText)" :aria-describedby="whyId" />
           <span :id="whyId" class="aiw-sr-only">未输入确认词 <code>{{ block.requireConfirmText }}</code> 前，批准按钮不可用</span>
         </div>
         <div class="aiw-appr__btns">

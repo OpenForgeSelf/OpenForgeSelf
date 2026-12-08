@@ -25,6 +25,9 @@ import { test, expect } from '../../fixtures/e2e'
  *  5. 快照：保存 → 列表出现 → 明细可看 → 删除（只删数据库行）；
  *  6. 截图读图 + 无横向溢出 + 零控制台错误。
  *
+ * 注意：确认/提示走 Element Plus MessageBox / Message；取消扫描、保存/删除快照等操作
+ * 应点击 `.el-message-box` 内按钮（与 quick-links / todo-tracker EP 迁移后一致）。
+ *
  * 运行（统一 globalSetup 全新宿主，前后端真起）：
  *   pnpm exec playwright test --config=playwright.config.ts e2e/plugins/file-tools --output=../.pw-out-filetools
  * 已运行的 publish 实例走查：

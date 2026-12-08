@@ -6,6 +6,8 @@
  * 观测类信息不该打断用户，通知权留给业务事件。
  */
 import { onMounted, ref } from 'vue'
+import { ElButton, ElInput, ElInputNumber, ElOption, ElSelect } from 'element-plus'
+import { confirmAction } from '../confirm'
 import { costApi, type BudgetItem } from '../http'
 
 interface Achievement {
@@ -41,6 +43,14 @@ async function load() {
 }
 
 async function submit() {
+  if (!draft.value.name.trim()) {
+    error.value = '请填写规则名'
+    return
+  }
+  if (draft.value.scope !== 'global' && !draft.value.target.trim()) {
+    error.value = '非全局规则须填写目标'
+    return
+  }
   error.value = ''
   try {
     if (editing.value) await costApi.updateBudget({ ...draft.value, name: editing.value })
@@ -54,7 +64,13 @@ async function submit() {
 }
 
 async function remove(name: string) {
-  if (!window.confirm(`删除预算「${name}」？`)) return
+  const ok = await confirmAction({
+    title: '删除预算',
+    message: `删除预算「${name}」？`,
+    confirmText: '删除',
+    danger: true,
+  })
+  if (!ok) return
   error.value = ''
   try {
     await costApi.deleteBudget(name)
@@ -84,24 +100,29 @@ onMounted(load)
     </aside>
 
     <form class="panel__form" @submit.prevent="submit">
-      <input v-model="draft.name" placeholder="规则名" :disabled="!!editing" required />
-      <select v-model="draft.scope">
-        <option value="global">全局</option>
-        <option value="model">按模型</option>
-        <option value="provider">按供应商</option>
-      </select>
-      <input v-if="draft.scope !== 'global'" v-model="draft.target" placeholder="目标（模型/供应商名）" required />
-      <input v-model.number="draft.limitAmount" type="number" min="0" step="0.01" placeholder="限额" required />
-      <select v-model="draft.period">
-        <option value="day">日</option>
-        <option value="month">月</option>
-        <option value="quarter">季</option>
-        <option value="year">年</option>
-        <option value="all">全部</option>
-      </select>
-      <input v-model.number="draft.alertThreshold" type="number" min="0.01" max="1" step="0.05" placeholder="预警比例" required />
-      <el-button type="primary" native-type="submit">{{ editing ? '更新' : '新增' }}</el-button>
-      <el-button v-if="editing" text @click="editing = null">取消</el-button>
+      <ElInput v-model="draft.name" class="panel__field panel__field--name" placeholder="规则名" :disabled="!!editing" />
+      <ElSelect v-model="draft.scope" class="panel__field" placeholder="作用域">
+        <ElOption label="全局" value="global" />
+        <ElOption label="按模型" value="model" />
+        <ElOption label="按供应商" value="provider" />
+      </ElSelect>
+      <ElInput
+        v-if="draft.scope !== 'global'"
+        v-model="draft.target"
+        class="panel__field panel__field--target"
+        placeholder="目标（模型/供应商名）"
+      />
+      <ElInputNumber v-model="draft.limitAmount" class="panel__field" :min="0" :step="0.01" placeholder="限额" />
+      <ElSelect v-model="draft.period" class="panel__field" placeholder="周期">
+        <ElOption label="日" value="day" />
+        <ElOption label="月" value="month" />
+        <ElOption label="季" value="quarter" />
+        <ElOption label="年" value="year" />
+        <ElOption label="全部" value="all" />
+      </ElSelect>
+      <ElInputNumber v-model="draft.alertThreshold" class="panel__field" :min="0.01" :max="1" :step="0.05" placeholder="预警比例" />
+      <ElButton type="primary" native-type="submit">{{ editing ? '更新' : '新增' }}</ElButton>
+      <ElButton v-if="editing" text @click="editing = null">取消</ElButton>
     </form>
 
     <table>
@@ -123,10 +144,10 @@ onMounted(load)
             <template v-else>—</template>
           </td>
           <td>
-            <el-button text size="small" @click="editing = b.name; draft = {
+            <ElButton text size="small" @click="editing = b.name; draft = {
               name: b.name, scope: b.scope, target: b.target,
-              limitAmount: b.limitAmount, period: b.period, alertThreshold: b.alertThreshold }">编辑</el-button>
-            <el-button type="danger" text size="small" @click="remove(b.name)">删除</el-button>
+              limitAmount: b.limitAmount, period: b.period, alertThreshold: b.alertThreshold }">编辑</ElButton>
+            <ElButton type="danger" text size="small" @click="remove(b.name)">删除</ElButton>
           </td>
         </tr>
         <tr v-if="!rows.length"><td colspan="8">尚无预算规则</td></tr>
@@ -138,7 +159,10 @@ onMounted(load)
 <style scoped>
 .panel { display: flex; flex-direction: column; gap: 10px; }
 .panel__error { color: var(--el-color-danger); }
-.panel__form { display: flex; gap: 8px; flex-wrap: wrap; }
+.panel__form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.panel__field { width: 120px; }
+.panel__field--name { width: 140px; }
+.panel__field--target { width: 180px; }
 .banner { border-radius: 4px; padding: 8px 12px; font-size: 13px; border: 1px solid transparent; }
 .banner--warn { background: var(--el-color-warning-light-9); color: var(--el-color-warning); }
 .banner--over { background: var(--el-color-danger-light-9); color: var(--el-color-danger); }

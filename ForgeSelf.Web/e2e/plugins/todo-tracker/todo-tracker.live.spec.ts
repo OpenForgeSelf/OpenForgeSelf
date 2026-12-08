@@ -9,6 +9,8 @@ import { backendUrl, frontendUrl } from '../../helpers/e2e-env'
  * 起源码（dev-stack）走查：TodoTracker 抽屉渐进披露 AC-UI-1…6。
  * 运行：E2E_API_TOKEN + E2E_FRONTEND_URL + E2E_BACKEND_URL
  *   pnpm exec playwright test --config=playwright.live.config.ts e2e/plugins/todo-tracker/todo-tracker.live.spec.ts
+ *
+ * 注意：确认/提示走 Element Plus MessageBox / Message；删除等操作点击 `.el-message-box` 内按钮。
  */
 
 const PORT = process.env.E2E_FRONTEND_PORT ?? 'live-dev'

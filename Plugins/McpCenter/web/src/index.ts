@@ -28,6 +28,7 @@ import 'element-plus/es/components/switch/style/css'
 import 'element-plus/es/components/input/style/css'
 import 'element-plus/es/components/input-number/style/css'
 import 'element-plus/es/components/checkbox/style/css'
+import 'element-plus/es/components/select/style/css'
 import 'element-plus/es/components/loading/style/css'
 
 export { McpCenterView }

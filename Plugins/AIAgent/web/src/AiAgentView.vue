@@ -134,8 +134,8 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, unref, watch, watchEffect } from 'vue'
 // 深链（T9）：任务中心跳转带 query（runId/session）；插件视图渲染在宿主组件树内，useRoute 可用
 import { useRoute } from 'vue-router'
-// ElMessageBox：归档前的二次确认弹窗（宿主已全局引入 el-message-box.css，无需插件另引样式）。
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { confirmDialog } from './confirm'
+import { showFailure, showToast } from './toast'
 import {
   apiGet,
   apiPost,
@@ -729,7 +729,7 @@ function composerActions() {
     runBuiltin: (id: string) => {
       if (id === 'clear') startNewSession()
       else if (id === 'export') void exportCurrentSession()
-      else ElMessage.info('可用命令：/clear 新会话 · /export 导出会话 · 输入 / 可浏览工具、技能、脚本')
+      else showToast('可用命令：/clear 新会话 · /export 导出会话 · 输入 / 可浏览工具、技能、脚本', 'info')
     },
   }
 }
@@ -738,7 +738,7 @@ function composerActions() {
 async function exportCurrentSession() {
   const md = chatRef.value?.exportSession?.(sessionId.value)
   if (!md) {
-    ElMessage.warning('当前会话没有可导出的内容')
+    showToast('当前会话没有可导出的内容', 'warning')
     return
   }
   const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' })
@@ -747,7 +747,7 @@ async function exportCurrentSession() {
   a.download = `session-${sessionId.value}.md`
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-  ElMessage.success('已导出当前会话')
+  showToast('已导出当前会话', 'success')
 }
 
 /**
@@ -871,9 +871,9 @@ async function onApprovalResolve(e: { id: string; decision: string }) {
     await submitApprovalDecision(e.id, e.decision, apiPost)
     approvalMuted.add(e.id)
     askItems.value = askItems.value.filter((item) => item.id !== e.id)
-    ElMessage.success(approvalFeedback(e.decision))
+    showToast(approvalFeedback(e.decision), 'success')
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : String(err))
+    showFailure('审批', err)
   } finally {
     approvalDeciding.delete(e.id)
   }
@@ -910,7 +910,7 @@ function setAccessMode(mode: AccessMode) {
   accessMode.value = mode
   localStorage.setItem(LS_KEY_ACCESS, mode)
   const meta = ACCESS_MODE_LABEL[mode] ?? mode
-  ElMessage.success(`权限已切到「${meta}」，下一条消息生效`)
+  showToast(`权限已切到「${meta}」，下一条消息生效`, 'success')
 }
 
 /** 图标行点选分派：单选类直接切，多选类取反（与 `/` 面板 pickItem 同语义）。 */
@@ -1139,17 +1139,11 @@ async function selectSession(id: string) {
  * 取消 / 关闭弹窗统一返回 false，由编排层短路为 cancelled——**不发起任何请求**。
  */
 async function confirmArchive(sessionIdFull: string, title?: string): Promise<boolean> {
-  try {
-    await ElMessageBox.confirm(
-      `归档后「${title?.trim() || sessionIdFull}」将从历史会话列表移除。消息会完整保留，` +
-        '可在会话管理页取消归档。',
-      '归档确认',
-      { type: 'warning', confirmButtonText: '归档', cancelButtonText: '取消' },
-    )
-    return true
-  } catch {
-    return false // 用户取消 / 关闭弹窗
-  }
+  return confirmDialog(
+    `归档后「${title?.trim() || sessionIdFull}」将从历史会话列表移除。消息会完整保留，可在会话管理页取消归档。`,
+    '归档确认',
+    { confirmText: '归档', cancelText: '取消', danger: true },
+  )
 }
 
 /**
@@ -1164,10 +1158,10 @@ async function onArchiveSession(id: string) {
 
   if (res.outcome === 'cancelled') return
   if (res.outcome === 'archived') {
-    ElMessage.success('会话已归档，可在会话管理页查看')
+    showToast('会话已归档，可在会话管理页查看', 'success')
     if (id === sessionId.value) startNewSession()
   } else {
-    ElMessage.error(`归档失败：${res.error ?? '未知错误'}`)
+    showToast(`归档失败：${res.error ?? '未知错误'}`, 'error')
   }
   // 无论成功或失败都按后端真实状态刷新列表（失败时也回到真实状态，不留幻象）
   await loadSessions()

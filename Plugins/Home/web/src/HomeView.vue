@@ -12,8 +12,7 @@ import {
   type UsageSnapshot,
 } from './homeEntries'
 import { lucideIconSvg } from './featureIcons'
-import type { TodoCreateRequest } from './types'
-import { ElButton } from 'element-plus'
+import { ElButton, ElDatePicker, ElDialog, ElInput } from 'element-plus'
 
 // 导航桥（四级降级，契约优先、兜底兜住）：
 //   ① inject('forgeOpenPage')      —— 宿主组件级契约主路（唯一保证开 tab + 记 usage 的通道）
@@ -240,8 +239,9 @@ onUnmounted(() => {
         </div>
 
         <div class="composer">
-          <input
+          <ElInput
             v-model="quickAskText"
+            class="composer-input"
             placeholder="想做什么？例如：整理周报，运行健康检查…"
             @keydown.enter="submitQuickAsk"
           />
@@ -426,40 +426,55 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- 首页快速添加待办弹窗（内联原生 modal） -->
-    <div v-if="todoDialogVisible" class="todo-modal-mask" @click.self="todoDialogVisible = false">
-      <div class="todo-modal" role="dialog" aria-modal="true" aria-label="新建待办">
-        <div class="todo-modal-header">
-          <h3 class="todo-modal-title">新建待办</h3>
-          <el-button text circle class="todo-modal-close" aria-label="关闭" @click="todoDialogVisible = false">×</el-button>
-        </div>
-        <div class="todo-modal-body">
-          <label class="todo-field">
-            <span class="todo-field-label">标题<span class="req">*</span></span>
-            <input
-              v-model="todoForm.title"
-              class="todo-input"
-              placeholder="待办标题"
-              @keydown.enter="submitTodoDialog"
-            />
-          </label>
-          <label class="todo-field">
-            <span class="todo-field-label">备注</span>
-            <textarea v-model="todoForm.remark" class="todo-textarea" rows="2" placeholder="可选" />
-          </label>
-          <label class="todo-field">
-            <span class="todo-field-label">截止日期</span>
-            <input v-model="todoForm.dueDate" type="date" class="todo-input" />
-          </label>
-        </div>
-        <div class="todo-modal-footer">
-          <el-button text class="todo-btn todo-btn--ghost" @click="todoDialogVisible = false">取消</el-button>
-          <el-button type="primary" class="todo-btn todo-btn--primary" :disabled="!todoForm.title.trim()" @click="submitTodoDialog">
-            保存
-          </el-button>
-        </div>
+    <!-- 首页快速添加待办 -->
+    <el-dialog
+      v-model="todoDialogVisible"
+      title="新建待办"
+      append-to-body
+      class="todo-form-dialog"
+      :show-close="true"
+      @closed="todoForm = { title: '', remark: '', dueDate: '' }"
+    >
+      <div class="todo-dialog-body">
+        <label class="todo-field">
+          <span class="todo-field-label">标题<span class="req">*</span></span>
+          <ElInput
+            v-model="todoForm.title"
+            class="todo-ep-input"
+            placeholder="待办标题"
+            maxlength="200"
+            @keydown.enter="submitTodoDialog"
+          />
+        </label>
+        <label class="todo-field">
+          <span class="todo-field-label">备注</span>
+          <ElInput
+            v-model="todoForm.remark"
+            class="todo-ep-textarea"
+            type="textarea"
+            :rows="2"
+            placeholder="可选"
+            maxlength="500"
+          />
+        </label>
+        <label class="todo-field">
+          <span class="todo-field-label">截止日期</span>
+          <ElDatePicker
+            v-model="todoForm.dueDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="选择日期"
+            class="todo-date-input"
+          />
+        </label>
       </div>
-    </div>
+      <template #footer>
+        <el-button @click="todoDialogVisible = false">取消</el-button>
+        <el-button type="primary" :disabled="!todoForm.title.trim()" @click="submitTodoDialog">
+          保存
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -620,18 +635,25 @@ onUnmounted(() => {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--el-color-primary) 12%, transparent);
 }
 
-.composer input {
+.composer-input {
   flex: 1;
   min-width: 0;
+}
+
+.composer-input :deep(.el-input__wrapper) {
   background: transparent;
-  border: 0;
-  outline: none;
+  box-shadow: none !important;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.composer-input :deep(.el-input__inner) {
   font-family: var(--el-font-family, sans-serif);
   font-size: 13.5px;
   color: var(--el-text-color-primary);
 }
 
-.composer input::placeholder {
+.composer-input :deep(.el-input__inner::placeholder) {
   color: var(--el-text-color-secondary);
 }
 
@@ -998,69 +1020,11 @@ onUnmounted(() => {
 .activity-dot--chat { background: var(--el-color-success); }
 .activity-dot--system { background: var(--el-color-error); }
 
-/* ========== 内联待办弹窗 ========== */
-.todo-modal-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: color-mix(in srgb, var(--el-bg-color-page) 45%, transparent);
-}
-
-.todo-modal {
-  width: 420px;
-  max-width: calc(100vw - 32px);
-  background: var(--el-bg-color-overlay, var(--el-bg-color));
-  border: 1px solid var(--el-border-color);
-  border-radius: 12px;
-  box-shadow: var(--el-box-shadow-dark);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.todo-modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--el-border-color);
-}
-
-.todo-modal-title {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-  margin: 0;
-}
-
-.todo-modal-close {
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  border-radius: 4px;
-  color: var(--el-text-color-secondary);
-  font-size: 1.25rem;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.todo-modal-close:hover {
-  color: var(--el-text-color-primary);
-  background: var(--el-fill-color-light);
-}
-
-.todo-modal-body {
+/* ========== 待办弹窗表单项（壳层为 el-dialog，见文件末全局样式） ========== */
+.todo-dialog-body {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 16px;
 }
 
 .todo-field {
@@ -1079,8 +1043,12 @@ onUnmounted(() => {
   margin-left: 2px;
 }
 
-.todo-input,
-.todo-textarea {
+.todo-ep-input,
+.todo-ep-textarea {
+  width: 100%;
+}
+
+.todo-date-input {
   width: 100%;
   padding: 8px 10px;
   background: var(--el-bg-color-page);
@@ -1093,58 +1061,10 @@ onUnmounted(() => {
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.todo-input:focus,
-.todo-textarea:focus {
+.todo-date-input:focus {
   outline: none;
   border-color: var(--el-color-primary);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--el-color-primary) 15%, transparent);
-}
-
-.todo-textarea {
-  resize: vertical;
-}
-
-.todo-modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--el-border-color);
-}
-
-.todo-btn {
-  padding: 6px 16px;
-  border-radius: var(--el-border-radius-base);
-  font-size: 0.8125rem;
-  font-family: inherit;
-  cursor: pointer;
-  border: 1px solid transparent;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
-}
-
-.todo-btn--ghost {
-  background: transparent;
-  border-color: var(--el-border-color);
-  color: var(--el-text-color-regular);
-}
-
-.todo-btn--ghost:hover {
-  color: var(--el-text-color-primary);
-  border-color: var(--el-color-primary);
-}
-
-.todo-btn--primary {
-  background: var(--el-color-primary);
-  color: var(--el-color-white);
-}
-
-.todo-btn--primary:hover {
-  background: var(--el-color-primary-light-3);
-}
-
-.todo-btn--primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 /* ========== 响应式：小屏单列 ========== */
@@ -1171,5 +1091,19 @@ onUnmounted(() => {
   .board-row {
     grid-template-columns: 1fr;
   }
+}
+</style>
+
+<style>
+/* el-dialog 壳层（append-to-body 后须在组件外选择器覆盖） */
+.el-dialog.todo-form-dialog {
+  --el-dialog-margin-top: 12vh;
+  width: min(420px, calc(100vw - 32px));
+  border-radius: 12px;
+}
+
+.todo-form-dialog .el-dialog__body {
+  padding-top: 8px;
+  padding-bottom: 4px;
 }
 </style>

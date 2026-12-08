@@ -4,6 +4,7 @@
  * 连续文本分片合并成一段；思考/工具/原始内容默认折叠；运行中带光标并自动跟底。
  */
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { ElButton } from 'element-plus'
 import type { SessionRecordDto, TaskEventDto } from './http'
 import { buildConversationBlocks, renderMarkdownLite, type ConversationBlock } from './friendlyStream'
 
@@ -212,9 +213,9 @@ onMounted(async () => {
       </div>
     </div>
 
-    <button v-if="unseen > 0" class="ok-btn ok-btn--sm ok-conv__jump" @click="jumpToBottom">
+    <ElButton v-if="unseen > 0" size="small" class="ok-btn ok-btn--sm ok-conv__jump" @click="jumpToBottom">
       有 {{ unseen }} 条新输出 · 回到底部
-    </button>
+    </ElButton>
   </div>
 </template>
 

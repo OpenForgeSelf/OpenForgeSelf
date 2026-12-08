@@ -46,6 +46,14 @@ import {
   ElCheckbox,
   ElSelect,
   ElOption,
+  ElRadio,
+  ElRadioGroup,
+  ElSlider,
+  ElDatePicker,
+  ElDrawer,
+  ElAlert,
+  ElCard,
+  ElUpload,
 } from 'element-plus'
 import * as ElementPlusIcons from '@element-plus/icons-vue'
 /* eslint-enable @typescript-eslint/no-restricted-imports */
@@ -123,6 +131,14 @@ export function exposeSharedDeps(): void {
       ElCheckbox,
       ElSelect,
       ElOption,
+      ElRadio,
+      ElRadioGroup,
+      ElSlider,
+      ElDatePicker,
+      ElDrawer,
+      ElAlert,
+      ElCard,
+      ElUpload,
     } as unknown as Record<string, unknown>,
     // Element Plus 图标命名空间（shim：public/shared/element-plus-icons.js 具名再导出）
     elementPlusIcons: ElementPlusIcons as unknown as Record<string, unknown>,

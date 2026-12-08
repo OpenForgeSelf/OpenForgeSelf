@@ -22,6 +22,17 @@ const HOST_FIX_MIN = '2.4.23'
 /** 路径分隔符（源码面不写反斜杠串，过提交卫生守卫） */
 const BS = String.fromCharCode(92)
 
+/** 新建会话弹窗内选外壳（ElSelect；EP 半迁移后无原生 select） */
+async function pickShell(page: import('@playwright/test').Page, dialog: import('@playwright/test').Locator, labelMatch: RegExp) {
+  const shell = dialog.getByTestId('st-new-shell')
+  await shell.click()
+  const item = page.locator('.el-select-dropdown__item').filter({ hasText: labelMatch }).first()
+  await expect(item, `外壳下拉应含匹配 ${labelMatch} 的项`).toBeVisible({ timeout: 10_000 })
+  const picked = (await item.innerText()).trim()
+  await item.click()
+  return picked
+}
+
 test.describe.configure({ timeout: 240_000 })
 
 /** 等命令执行完（输入框恢复可用）后，轮询块文本直到包含期望串 */
@@ -94,13 +105,9 @@ test('51888 smart-terminal 2.0.2 三缺陷复验（起始目录 ~ / 中文无乱
 
   // 3) PowerShell 5.1 会话：起始目录留默认 ~ 直接创建（PC-035 修复实证）
   await page.getByTestId('st-new-session').click()
-  const dialog = page.locator('[role="dialog"]')
-  const shellSelect = dialog.locator('select').first()
-  const shellOptions = (await shellSelect.locator('option').allTextContents()).map((t) => t.trim())
-  const psOption = shellOptions.find((t) => /^powershell/i.test(t))
-  expect(psOption, `外壳下拉应含 Windows PowerShell 5.1 选项，实际：${shellOptions.join(' | ')}`).toBeTruthy()
-  await shellSelect.selectOption({ label: psOption! })
-  const cwdInput = dialog.locator('input').first()
+  const dialog = page.getByTestId('st-new-session-dialog')
+  await pickShell(page, dialog, /^powershell/i)
+  const cwdInput = dialog.getByTestId('st-new-cwd').locator('input')
   await expect(cwdInput).toHaveValue('~')
   await page.screenshot({ path: path.join(SHOTS, 'live-st-202-dialog-tilde.png') })
   await page.getByTestId('st-new-session-submit').click()
@@ -131,14 +138,9 @@ test('51888 smart-terminal 2.0.2 三缺陷复验（起始目录 ~ / 中文无乱
 
   // 6) PC-036（cmd 两行采集协议）：cmd 会话 cd 后提示符当前目录更新
   await page.getByTestId('st-new-session').click()
-  const dialog2 = page.locator('[role="dialog"]')
-  const shellSelect2 = dialog2.locator('select').first()
-  const cmdOption = (await shellSelect2.locator('option').allTextContents())
-    .map((t) => t.trim())
-    .find((t) => /^cmd/i.test(t) || /command prompt/i.test(t))
-  expect(cmdOption, '外壳下拉应含 cmd 选项').toBeTruthy()
-  await shellSelect2.selectOption({ label: cmdOption! })
-  await expect(dialog2.locator('input').first()).toHaveValue('~') // 默认 ~ 对 cmd 同样直接可建
+  const dialog2 = page.getByTestId('st-new-session-dialog')
+  await pickShell(page, dialog2, /^cmd/i)
+  await expect(dialog2.getByTestId('st-new-cwd').locator('input')).toHaveValue('~') // 默认 ~ 对 cmd 同样直接可建
   await page.getByTestId('st-new-session-submit').click()
   await expect(dialog2).toHaveCount(0)
   await expect(page.locator('.stab.on')).toBeVisible({ timeout: 30000 })

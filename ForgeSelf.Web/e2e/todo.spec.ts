@@ -120,7 +120,7 @@ test.describe('首页 / 待办面板（真实后端）', () => {
     trackApiRequests(page, seen)
     try {
       await page.goto('/')
-      const todoPanel = page.locator('.todo-panel')
+      const todoPanel = page.locator('.todo-list')
       await expect(todoPanel.getByText('待办', { exact: true })).toBeVisible()
 
       // 首页面板只显示 Pending 项
@@ -137,14 +137,11 @@ test.describe('首页 / 待办面板（真实后端）', () => {
     const seen: string[] = []
     trackApiRequests(page, seen)
     await page.goto('/')
-    const todoPanel = page.locator('.todo-panel')
+    const todoPanel = page.locator('.todo-list')
     await expect(todoPanel.getByText('待办', { exact: true })).toBeVisible()
 
     await todoPanel.getByRole('button', { name: '新建待办' }).click()
-    // 弹窗是 Home 插件自带的 `.todo-modal`（role=dialog，占位符「待办标题」，提交按钮「保存」）；
-    // 本用例原先按**宿主旧版**写死 `.el-dialog` + 「请输入待办标题」+「创建」，Home 界面迁到插件 web 后就一直是陈旧红
-    // （证据：`Plugins/Home/web/src/HomeView.vue:569-597` 的文案与旧选择器不一致，且本批未改 `Plugins/Home/**`）。
-    const dialog = page.getByRole('dialog', { name: '新建待办' })
+    const dialog = page.locator('.el-dialog.todo-form-dialog').filter({ hasText: '新建待办' })
     await expect(dialog).toBeVisible()
 
     const title = `E2E-Real-H2-${Date.now()}`
@@ -169,7 +166,7 @@ test.describe('首页 / 待办面板（真实后端）', () => {
 
   test('H3: 点击「查看全部」跳转到 /todo', async ({ page }) => {
     await page.goto('/')
-    const todoPanel = page.locator('.todo-panel')
+    const todoPanel = page.locator('.todo-list')
     await expect(todoPanel.getByText('待办', { exact: true })).toBeVisible()
 
     await todoPanel.getByRole('button', { name: '查看全部待办' }).click()
@@ -185,15 +182,15 @@ test.describe('首页 / 待办面板（真实后端）', () => {
     trackApiRequests(page, seen)
     try {
       await page.goto('/')
-      const todoPanel = page.locator('.todo-panel')
+      const todoPanel = page.locator('.todo-list')
       const item = todoPanel.locator('.todo-item').filter({ hasText: title })
       await expect(item, `面板没有这条待办；浏览器实际响应：${todosOnly(seen)}`).toBeVisible()
 
       const completeResponse = page.waitForResponse(
         (r) => r.url().includes('/complete') && r.request().method() === 'POST' && r.status() === 200
       )
-      // 首页面板 checkbox 是原生 input（无 aria-label），按类型定位
-      await item.locator('input[type="checkbox"]').click()
+      // 首页面板待办行是 role=checkbox 的自定义勾选项（整行点击切换）
+      await item.click()
       await completeResponse
 
       // 标记完成后，该 Pending 项不再出现在首页（首页只显示 Pending）
@@ -210,7 +207,7 @@ test.describe('首页 / 待办面板（真实后端）', () => {
     })
 
     await page.goto('/')
-    await expect(page.locator('.todo-panel')).toBeVisible()
+    await expect(page.locator('.todo-list')).toBeVisible()
 
     await page.screenshot({
       path: `test-results/todo-${browserName}-home.png`,

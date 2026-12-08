@@ -4,7 +4,7 @@ import type { QuickLinkCategory } from '../types'
 import { useQuickLinksStore } from '../store'
 import { showToast } from '../toast'
 import { confirmAction } from '../confirm'
-import { ElButton } from 'element-plus'
+import { ElButton, ElInput } from 'element-plus'
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -226,17 +226,15 @@ function handleDragEnd(): void {
       >
         <template v-if="editingCategoryId === category.id">
           <div class="edit-form">
-            <input
+            <ElInput
               v-model="editingIcon"
               class="icon-input"
-              type="text"
               placeholder="图标"
               maxlength="2"
             />
-            <input
+            <ElInput
               v-model="editingName"
               class="name-input"
-              type="text"
               placeholder="分类名称"
               @keyup.enter="handleEdit"
               @keyup.esc="cancelEdit"
@@ -281,17 +279,15 @@ function handleDragEnd(): void {
     </div>
 
     <div v-if="isAdding" class="add-category-form">
-      <input
+      <ElInput
         v-model="newCategoryIcon"
         class="icon-input"
-        type="text"
         placeholder="图标"
         maxlength="2"
       />
-      <input
+      <ElInput
         v-model="newCategoryName"
         class="name-input"
-        type="text"
         placeholder="输入分类名称"
         @keyup.enter="handleAdd"
         @keyup.esc="cancelAdd"

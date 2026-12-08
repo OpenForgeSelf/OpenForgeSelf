@@ -1,17 +1,26 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-// 插件是独立预编译产物（无 unplugin 编译期注册），模板 <el-dialog> 必须显式导入
-// 才能运行时解析；element-plus 经宿主 index.html import map 共享同一实例。
-import { ElDialog } from 'element-plus'
+// 插件是独立预编译产物（无 unplugin 编译期注册），模板 EP 组件须显式导入；
+// element-plus 经宿主 index.html import map 共享同一实例。
+import {
+  ElButton,
+  ElCheckbox,
+  ElDialog,
+  ElInput,
+  ElInputNumber,
+  ElOption,
+  ElSelect,
+  ElUpload,
+} from 'element-plus'
+import type { UploadFile } from 'element-plus'
 import AppLogo from './AppLogo.vue'
 import { useFileToolsStore } from '../stores/fileTools'
 import type { RenameRuleType } from '../types/fileTools'
-import { ElButton } from 'element-plus'
 
 const store = useFileToolsStore()
 const isDragOver = ref(false)
 const showConfirmDialog = ref(false)
-const fileInput = ref<HTMLInputElement | null>(null)
+const addRuleType = ref<RenameRuleType | ''>('')
 
 const ruleTypeOptions: { type: RenameRuleType; label: string; icon: string }[] = [
   { type: 'sequence', label: '序号', icon: '🔢' },
@@ -42,17 +51,9 @@ function handleDrop(e: DragEvent): void {
   }
 }
 
-function handleFileSelect(e: Event): void {
-  const target = e.target as HTMLInputElement
-  if (target.files) {
-    const files = Array.from(target.files).map(f => f.name)
-    store.addFiles(files)
-    target.value = ''
-  }
-}
-
-function openFileDialog(): void {
-  fileInput.value?.click()
+function handleUploadFiles(_file: UploadFile, uploadFiles: UploadFile[]): void {
+  const names = uploadFiles.map((f) => f.name).filter(Boolean)
+  if (names.length) store.addFiles(names)
 }
 
 function addDemoFiles(): void {
@@ -64,6 +65,12 @@ function addDemoFiles(): void {
     'report.docx'
   ]
   store.addFiles(demoFiles)
+}
+
+function onAddRenameRule(type: RenameRuleType | ''): void {
+  if (!type) return
+  store.addRenameRule(type)
+  addRuleType.value = ''
 }
 
 function getRuleLabel(ruleType: RenameRuleType): string {
@@ -99,25 +106,25 @@ function cancelExecute(): void {
           </el-button>
         </div>
 
-        <div
-          class="drop-zone"
-          :class="{ 'drag-over': isDragOver }"
-          @dragover="handleDragOver"
-          @dragleave="handleDragLeave"
-          @drop="handleDrop"
-          @click="openFileDialog"
+        <ElUpload
+          class="drop-upload"
+          multiple
+          :auto-upload="false"
+          :show-file-list="false"
+          @change="handleUploadFiles"
         >
-          <div class="drop-icon">📤</div>
-          <div class="drop-text">拖拽文件到此处或点击选择</div>
-          <div class="drop-hint">支持批量选择</div>
-          <input
-            ref="fileInput"
-            type="file"
-            multiple
-            hidden
-            @change="handleFileSelect"
-          />
-        </div>
+          <div
+            class="drop-zone"
+            :class="{ 'drag-over': isDragOver }"
+            @dragover="handleDragOver"
+            @dragleave="handleDragLeave"
+            @drop="handleDrop"
+          >
+            <div class="drop-icon">📤</div>
+            <div class="drop-text">拖拽文件到此处或点击选择</div>
+            <div class="drop-hint">支持批量选择</div>
+          </div>
+        </ElUpload>
 
         <div v-if="store.selectedFiles.length > 0" class="file-list">
           <div class="file-list-header">
@@ -150,21 +157,19 @@ function cancelExecute(): void {
         </div>
 
         <div class="add-rule-bar">
-          <select
+          <el-select
+            v-model="addRuleType"
             class="rule-type-select"
-            @change="(e) => {
-              const target = e.target as HTMLSelectElement
-              if (target.value) {
-                store.addRenameRule(target.value as RenameRuleType)
-                target.value = ''
-              }
-            }"
+            placeholder="+ 添加规则..."
+            @change="onAddRenameRule"
           >
-            <option value="">+ 添加规则...</option>
-            <option v-for="opt in ruleTypeOptions" :key="opt.type" :value="opt.type">
-              {{ opt.icon }} {{ opt.label }}
-            </option>
-          </select>
+            <el-option
+              v-for="opt in ruleTypeOptions"
+              :key="opt.type"
+              :label="`${opt.icon} ${opt.label}`"
+              :value="opt.type"
+            />
+          </el-select>
         </div>
 
         <div v-if="store.renameRules.length === 0" class="empty-rules">
@@ -215,52 +220,51 @@ function cancelExecute(): void {
               <template v-if="rule.ruleType === 'sequence'">
                 <div class="form-row">
                   <label class="form-label">起始值</label>
-                  <input
-                    type="number"
+                  <el-input-number
                     class="form-input"
-                    :value="(rule.params as any).startValue"
-                    @input="(e) => store.updateRenameRule(rule.id, { startValue: Number((e.target as HTMLInputElement).value) })"
+                    :model-value="(rule.params as any).startValue"
+                    controls-position="right"
+                    @update:model-value="(v) => store.updateRenameRule(rule.id, { startValue: v ?? 0 })"
                   />
                 </div>
                 <div class="form-row">
                   <label class="form-label">步长</label>
-                  <input
-                    type="number"
+                  <el-input-number
                     class="form-input"
-                    :value="(rule.params as any).step"
-                    @input="(e) => store.updateRenameRule(rule.id, { step: Number((e.target as HTMLInputElement).value) })"
+                    :model-value="(rule.params as any).step"
+                    controls-position="right"
+                    @update:model-value="(v) => store.updateRenameRule(rule.id, { step: v ?? 1 })"
                   />
                 </div>
                 <div class="form-row">
                   <label class="form-label">位数</label>
-                  <input
-                    type="number"
+                  <el-input-number
                     class="form-input"
-                    min="1"
-                    max="10"
-                    :value="(rule.params as any).digits"
-                    @input="(e) => store.updateRenameRule(rule.id, { digits: Number((e.target as HTMLInputElement).value) })"
+                    :min="1"
+                    :max="10"
+                    :model-value="(rule.params as any).digits"
+                    controls-position="right"
+                    @update:model-value="(v) => store.updateRenameRule(rule.id, { digits: v ?? 1 })"
                   />
                 </div>
                 <div class="form-row">
                   <label class="form-label">位置</label>
-                  <select
+                  <el-select
                     class="form-select"
-                    :value="(rule.params as any).position"
-                    @change="(e) => store.updateRenameRule(rule.id, { position: (e.target as HTMLSelectElement).value })"
+                    :model-value="(rule.params as any).position"
+                    @update:model-value="(v) => store.updateRenameRule(rule.id, { position: v })"
                   >
-                    <option value="prefix">前缀</option>
-                    <option value="suffix">后缀</option>
-                    <option value="replace">替换</option>
-                  </select>
+                    <el-option label="前缀" value="prefix" />
+                    <el-option label="后缀" value="suffix" />
+                    <el-option label="替换" value="replace" />
+                  </el-select>
                 </div>
                 <div class="form-row">
                   <label class="form-label">分隔符</label>
-                  <input
-                    type="text"
+                  <el-input
                     class="form-input"
-                    :value="(rule.params as any).separator"
-                    @input="(e) => store.updateRenameRule(rule.id, { separator: (e.target as HTMLInputElement).value })"
+                    :model-value="(rule.params as any).separator"
+                    @update:model-value="(v) => store.updateRenameRule(rule.id, { separator: v })"
                   />
                 </div>
               </template>
@@ -268,32 +272,30 @@ function cancelExecute(): void {
               <template v-else-if="rule.ruleType === 'date'">
                 <div class="form-row">
                   <label class="form-label">日期格式</label>
-                  <input
-                    type="text"
+                  <el-input
                     class="form-input"
-                    :value="(rule.params as any).format"
+                    :model-value="(rule.params as any).format"
                     placeholder="YYYYMMDD"
-                    @input="(e) => store.updateRenameRule(rule.id, { format: (e.target as HTMLInputElement).value })"
+                    @update:model-value="(v) => store.updateRenameRule(rule.id, { format: v })"
                   />
                 </div>
                 <div class="form-row">
                   <label class="form-label">位置</label>
-                  <select
+                  <el-select
                     class="form-select"
-                    :value="(rule.params as any).position"
-                    @change="(e) => store.updateRenameRule(rule.id, { position: (e.target as HTMLSelectElement).value })"
+                    :model-value="(rule.params as any).position"
+                    @update:model-value="(v) => store.updateRenameRule(rule.id, { position: v })"
                   >
-                    <option value="prefix">前缀</option>
-                    <option value="suffix">后缀</option>
-                  </select>
+                    <el-option label="前缀" value="prefix" />
+                    <el-option label="后缀" value="suffix" />
+                  </el-select>
                 </div>
                 <div class="form-row">
                   <label class="form-label">分隔符</label>
-                  <input
-                    type="text"
+                  <el-input
                     class="form-input"
-                    :value="(rule.params as any).separator"
-                    @input="(e) => store.updateRenameRule(rule.id, { separator: (e.target as HTMLInputElement).value })"
+                    :model-value="(rule.params as any).separator"
+                    @update:model-value="(v) => store.updateRenameRule(rule.id, { separator: v })"
                   />
                 </div>
                 <div class="format-hint">
@@ -304,65 +306,59 @@ function cancelExecute(): void {
               <template v-else-if="rule.ruleType === 'replace'">
                 <div class="form-row">
                   <label class="form-label">查找内容</label>
-                  <input
-                    type="text"
+                  <el-input
                     class="form-input"
-                    :value="(rule.params as any).find"
+                    :model-value="(rule.params as any).find"
                     placeholder="要查找的文本"
-                    @input="(e) => store.updateRenameRule(rule.id, { find: (e.target as HTMLInputElement).value })"
+                    @update:model-value="(v) => store.updateRenameRule(rule.id, { find: v })"
                   />
                 </div>
                 <div class="form-row">
                   <label class="form-label">替换为</label>
-                  <input
-                    type="text"
+                  <el-input
                     class="form-input"
-                    :value="(rule.params as any).replace"
+                    :model-value="(rule.params as any).replace"
                     placeholder="替换后的文本"
-                    @input="(e) => store.updateRenameRule(rule.id, { replace: (e.target as HTMLInputElement).value })"
+                    @update:model-value="(v) => store.updateRenameRule(rule.id, { replace: v })"
                   />
                 </div>
                 <div class="form-row">
-                  <label class="form-checkbox">
-                    <input
-                      type="checkbox"
-                      :checked="(rule.params as any).caseSensitive"
-                      @change="(e) => store.updateRenameRule(rule.id, { caseSensitive: (e.target as HTMLInputElement).checked })"
-                    />
+                  <el-checkbox
+                    class="form-checkbox"
+                    :model-value="(rule.params as any).caseSensitive"
+                    @update:model-value="(v) => store.updateRenameRule(rule.id, { caseSensitive: v })"
+                  >
                     区分大小写
-                  </label>
+                  </el-checkbox>
                 </div>
               </template>
 
               <template v-else-if="rule.ruleType === 'regex'">
                 <div class="form-row">
                   <label class="form-label">正则模式</label>
-                  <input
-                    type="text"
+                  <el-input
                     class="form-input"
-                    :value="(rule.params as any).pattern"
+                    :model-value="(rule.params as any).pattern"
                     placeholder="正则表达式"
-                    @input="(e) => store.updateRenameRule(rule.id, { pattern: (e.target as HTMLInputElement).value })"
+                    @update:model-value="(v) => store.updateRenameRule(rule.id, { pattern: v })"
                   />
                 </div>
                 <div class="form-row">
                   <label class="form-label">替换为</label>
-                  <input
-                    type="text"
+                  <el-input
                     class="form-input"
-                    :value="(rule.params as any).replace"
+                    :model-value="(rule.params as any).replace"
                     placeholder="替换文本"
-                    @input="(e) => store.updateRenameRule(rule.id, { replace: (e.target as HTMLInputElement).value })"
+                    @update:model-value="(v) => store.updateRenameRule(rule.id, { replace: v })"
                   />
                 </div>
                 <div class="form-row">
                   <label class="form-label">标志位</label>
-                  <input
-                    type="text"
+                  <el-input
                     class="form-input"
-                    :value="(rule.params as any).flags"
+                    :model-value="(rule.params as any).flags"
                     placeholder="g, i, m"
-                    @input="(e) => store.updateRenameRule(rule.id, { flags: (e.target as HTMLInputElement).value })"
+                    @update:model-value="(v) => store.updateRenameRule(rule.id, { flags: v })"
                   />
                 </div>
               </template>
@@ -370,12 +366,11 @@ function cancelExecute(): void {
               <template v-else-if="rule.ruleType === 'prefix'">
                 <div class="form-row">
                   <label class="form-label">前缀文本</label>
-                  <input
-                    type="text"
+                  <el-input
                     class="form-input"
-                    :value="(rule.params as any).text"
+                    :model-value="(rule.params as any).text"
                     placeholder="输入前缀"
-                    @input="(e) => store.updateRenameRule(rule.id, { text: (e.target as HTMLInputElement).value })"
+                    @update:model-value="(v) => store.updateRenameRule(rule.id, { text: v })"
                   />
                 </div>
               </template>
@@ -383,12 +378,11 @@ function cancelExecute(): void {
               <template v-else-if="rule.ruleType === 'suffix'">
                 <div class="form-row">
                   <label class="form-label">后缀文本</label>
-                  <input
-                    type="text"
+                  <el-input
                     class="form-input"
-                    :value="(rule.params as any).text"
+                    :model-value="(rule.params as any).text"
                     placeholder="输入后缀"
-                    @input="(e) => store.updateRenameRule(rule.id, { text: (e.target as HTMLInputElement).value })"
+                    @update:model-value="(v) => store.updateRenameRule(rule.id, { text: v })"
                   />
                 </div>
               </template>
@@ -396,12 +390,11 @@ function cancelExecute(): void {
               <template v-else-if="rule.ruleType === 'extension'">
                 <div class="form-row">
                   <label class="form-label">新扩展名</label>
-                  <input
-                    type="text"
+                  <el-input
                     class="form-input"
-                    :value="(rule.params as any).newExtension"
+                    :model-value="(rule.params as any).newExtension"
                     placeholder="如: jpg"
-                    @input="(e) => store.updateRenameRule(rule.id, { newExtension: (e.target as HTMLInputElement).value })"
+                    @update:model-value="(v) => store.updateRenameRule(rule.id, { newExtension: v })"
                   />
                 </div>
               </template>
@@ -647,19 +640,6 @@ function cancelExecute(): void {
 
 .rule-type-select {
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--el-border-color);
-  border-radius: 6px;
-  font-size: 14px;
-  color: var(--el-text-color-regular);
-  background-color: var(--el-bg-color);
-  cursor: pointer;
-}
-
-.rule-type-select:focus {
-  outline: none;
-  border-color: var(--el-color-primary);
-  box-shadow: 0 0 0 3px var(--gold-tint);
 }
 
 .empty-rules {
@@ -792,34 +772,18 @@ function cancelExecute(): void {
   color: var(--el-text-color-secondary);
 }
 
-.form-input,
-.form-select {
-  padding: 6px 10px;
-  border: 1px solid var(--el-border-color);
-  border-radius: 4px;
-  font-size: 13px;
-  color: var(--el-text-color-regular);
-  background-color: var(--el-bg-color);
+.form-select,
+.form-input {
+  width: 100%;
 }
 
-.form-input:focus,
-.form-select:focus {
-  outline: none;
-  border-color: var(--el-color-primary);
-  box-shadow: 0 0 0 3px var(--gold-tint);
+.rule-body :deep(.el-input-number) {
+  width: 100%;
 }
 
 .form-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   font-size: 13px;
   color: var(--el-text-color-regular);
-  cursor: pointer;
-}
-
-.form-checkbox input[type="checkbox"] {
-  cursor: pointer;
 }
 
 .format-hint {

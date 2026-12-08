@@ -7,6 +7,7 @@
  * `correlationNote`，绝不把推断呈现成事实。
  */
 import { computed, onMounted, ref } from 'vue'
+import { ElButton, ElInput } from 'element-plus'
 import { costApi, type TraceWaterfall } from '../http'
 
 const wf = ref<TraceWaterfall | null>(null)
@@ -47,8 +48,14 @@ onMounted(load)
     <p v-if="error" class="panel__error">{{ error }}</p>
 
     <div class="panel__bar">
-      <input v-model="agentRunId" placeholder="AgentRun ID（留空则取关联最多的运行）" />
-      <el-button type="primary" size="small" @click="load">查询</el-button>
+      <ElInput
+        v-model="agentRunId"
+        class="panel__run-id"
+        placeholder="AgentRun ID（留空则取关联最多的运行）"
+        clearable
+        @keyup.enter="load"
+      />
+      <ElButton type="primary" size="small" @click="load">查询</ElButton>
     </div>
 
     <aside v-if="wf" class="notice">
@@ -84,7 +91,8 @@ onMounted(load)
 <style scoped>
 .panel { display: flex; flex-direction: column; gap: 10px; }
 .panel__error { color: var(--el-color-danger); }
-.panel__bar { display: flex; gap: 8px; }
+.panel__bar { display: flex; gap: 8px; align-items: center; }
+.panel__run-id { flex: 1; max-width: 480px; }
 .notice { border: 1px solid var(--el-border-color); border-left: 3px solid var(--el-color-warning); border-radius: 4px; padding: 8px 12px; font-size: 13px; }
 .notice__note { color: var(--el-color-warning); }
 .tl { display: flex; flex-direction: column; gap: 6px; }

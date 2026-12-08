@@ -1,20 +1,20 @@
 <script setup lang="ts">
 /** 待办主界面：阶段流水线、关注项和可切换的列表/看板；详情走右侧抽屉。 */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import NotifyHost from './NotifyHost.vue'
 import TaskDetail from './components/TaskDetail.vue'
 import TaskDrawer from './components/TaskDrawer.vue'
 import { todoIdFromSearch } from './deepLink'
 import * as store from './store'
 import { changeStage, fetchPluginVersion } from './http'
-import { confirmAction, showToast } from './notify'
+import { confirmAction, promptBlockReason } from './confirm'
+import { showToast } from './toast'
 import {
   agentFallbackByStage, agentNameOrFallback, agentStatusMeta, missingLabels, priorityLabel,
   projectOptionLabel, relativeTime, shortPath, sortTasks, stageLabel, stageTagType, toProjectOptions
 } from './actions'
 import type { TagType } from './actions'
 import type { TodoItem, TodoStage } from './types'
-import { ElOption, ElSelect } from 'element-plus'
+import { ElButton, ElCheckbox, ElInput, ElOption, ElSelect } from 'element-plus'
 
 const STAGES: TodoStage[] = ['Draft', 'Ready', 'Dispatched', 'Running', 'Blocked', 'Review', 'Done', 'Cancelled']
 const STAGE_LABELS: Record<string, string> = Object.fromEntries(STAGES.map(s => [s, stageLabel(s)]))
@@ -116,8 +116,9 @@ const drawerOpen = computed({
 async function moveStage(task: TodoItem, target: TodoStage): Promise<void> {
   let reason: string | undefined
   if (target === 'Blocked') {
-    reason = window.prompt('请填写阻塞原因')?.trim()
-    if (!reason) return
+    const block = await promptBlockReason()
+    if (!block) return
+    reason = block
   }
   if (target === 'Done' || target === 'Cancelled') {
     const accepted = await confirmAction({
@@ -170,8 +171,6 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
 
 <template>
   <div class="tt-root">
-    <NotifyHost />
-
     <header class="tt-head">
       <div class="tt-head-left">
         <h1 class="tt-title">待办任务</h1>
@@ -186,9 +185,9 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
             <span class="tt-proj-opt-root">{{ p.root }}</span>
           </ElOption>
         </ElSelect>
-        <input v-model="newTitle" class="tt-input tt-create-input" maxlength="200"
-          placeholder="新任务标题（回车创建）" @keyup.enter="create">
-        <el-button type="primary" class="tt-btn is-primary" :disabled="!newTitle.trim()" @click="create">新建</el-button>
+        <ElInput v-model="newTitle" class="tt-create-input" maxlength="200"
+          placeholder="新任务标题（回车创建）" @keyup.enter="create" />
+        <ElButton type="primary" :disabled="!newTitle.trim()" @click="create">新建</ElButton>
       </div>
     </header>
 
@@ -212,19 +211,22 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
             <span class="tt-proj-opt-root">{{ p.root }}</span>
           </ElOption>
         </ElSelect>
-        <select v-model="s.statusFilter" class="tt-input tt-select" aria-label="完成状态过滤">
-          <option value="">不限完成态</option>
-          <option value="Pending">未完成</option>
-          <option value="Completed">已完成</option>
-        </select>
-        <select v-model.number="s.priorityFilter" class="tt-input tt-select" aria-label="优先级过滤">
-          <option :value="0">全部优先级</option><option :value="1">P1</option><option :value="2">P2</option><option :value="3">P3</option>
-        </select>
-        <label class="tt-gap-filter"><input v-model="s.missingFilter" type="checkbox"> 只看待补齐</label>
-        <input v-model="s.keyword" class="tt-input tt-search" placeholder="搜索标题/备注/目标">
+        <ElSelect v-model="s.statusFilter" class="tt-filter-select" aria-label="完成状态过滤" placeholder="不限完成态">
+          <ElOption value="" label="不限完成态" />
+          <ElOption value="Pending" label="未完成" />
+          <ElOption value="Completed" label="已完成" />
+        </ElSelect>
+        <ElSelect v-model="s.priorityFilter" class="tt-filter-select" aria-label="优先级过滤" placeholder="全部优先级">
+          <ElOption :value="0" label="全部优先级" />
+          <ElOption :value="1" label="P1" />
+          <ElOption :value="2" label="P2" />
+          <ElOption :value="3" label="P3" />
+        </ElSelect>
+        <ElCheckbox v-model="s.missingFilter" class="tt-gap-filter">只看待补齐</ElCheckbox>
+        <ElInput v-model="s.keyword" class="tt-search" placeholder="搜索标题/备注/目标" clearable />
         <div class="tt-view-switch" role="group" aria-label="视图切换">
-          <el-button text type="button" :class="{ 'is-on': s.view === 'list' }" @click="s.view = 'list'; void store.refreshViews()">列表</el-button>
-          <el-button text type="button" :class="{ 'is-on': s.view === 'board' }" @click="s.view = 'board'; void store.refreshViews()">看板</el-button>
+          <ElButton text :class="{ 'is-on': s.view === 'list' }" @click="s.view = 'list'; void store.refreshViews()">列表</ElButton>
+          <ElButton text :class="{ 'is-on': s.view === 'board' }" @click="s.view = 'board'; void store.refreshViews()">看板</ElButton>
         </div>
       </div>
     </section>
@@ -250,9 +252,9 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
       <span>共 <b>{{ s.total }}</b> 条</span>
       <span v-if="s.stageFilter">阶段「{{ STAGE_LABELS[s.stageFilter] }}」</span>
       <span v-if="filtered" class="tt-dim">（筛选中）</span>
-      <el-button size="small" class="tt-btn tt-btn-sm" :disabled="s.loading" @click="reload">
+      <ElButton size="small" :disabled="s.loading" @click="reload">
         {{ s.loading ? '加载中…' : '刷新' }}
-      </el-button>
+      </ElButton>
     </section>
 
     <main class="tt-body">
@@ -298,21 +300,22 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
             </div>
             <div v-if="task.missing?.length" class="tt-item-gap" data-test="list-soft-hint">
               下发前待补齐：{{ missingLabels(task.missing) }}
-              <el-button text class="tt-gap-link" @click="openWorkUnit(task, $event)">去补齐</el-button>
+              <ElButton text class="tt-gap-link" @click="openWorkUnit(task, $event)">去补齐</ElButton>
             </div>
             <div v-if="task.objective" class="tt-item-obj" :title="task.objective">{{ task.objective }}</div>
             <div class="tt-item-actions" @click.stop>
-              <select class="tt-input tt-select" aria-label="流转阶段" :value="''" @change="moveStage(task, ($event.target as HTMLSelectElement).value as TodoStage)">
-                <option value="">流转到…</option><option v-for="target in task.allowedTargets" :key="target" :value="target">{{ stageLabel(target) }}</option>
-              </select>
+              <ElSelect class="tt-stage-select" aria-label="流转阶段" placeholder="流转到…" :model-value="''"
+                @change="(v: string) => v && moveStage(task, v as TodoStage)">
+                <ElOption v-for="target in task.allowedTargets" :key="target" :value="target" :label="stageLabel(target)" />
+              </ElSelect>
             </div>
           </li>
         </ul>
 
         <nav v-if="pageCount > 1" class="tt-pager" aria-label="分页">
-          <el-button size="small" class="tt-btn tt-btn-sm" :disabled="s.page <= 1" @click="page(s.page - 1)">上一页</el-button>
+          <ElButton size="small" :disabled="s.page <= 1" @click="page(s.page - 1)">上一页</ElButton>
           <span class="tt-dim">{{ s.page }} / {{ pageCount }}</span>
-          <el-button size="small" class="tt-btn tt-btn-sm" :disabled="s.page >= pageCount" @click="page(s.page + 1)">下一页</el-button>
+          <ElButton size="small" :disabled="s.page >= pageCount" @click="page(s.page + 1)">下一页</ElButton>
         </nav>
       </div>
 
@@ -330,10 +333,10 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
               下发前待补齐 · 去补齐
             </span>
           </button>
-          <el-button size="small" v-if="(s.boardBuckets[stage]?.items.length ?? 0) < (s.boardBuckets[stage]?.total ?? 0)"
-            class="tt-btn tt-btn-sm" :disabled="s.boardBuckets[stage]?.loading" @click="store.loadBoardStage(stage)">
+          <ElButton size="small" v-if="(s.boardBuckets[stage]?.items.length ?? 0) < (s.boardBuckets[stage]?.total ?? 0)"
+            :disabled="s.boardBuckets[stage]?.loading" @click="store.loadBoardStage(stage)">
             {{ s.boardBuckets[stage]?.loading ? '加载中…' : '加载更多' }}
-          </el-button>
+          </ElButton>
         </section>
       </div>
 
@@ -380,8 +383,6 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
   color: var(--el-text-color-secondary);
 }
 .tt-create { display: flex; gap: 8px; align-items: center; }
-.tt-create-input { width: min(360px, 40vw); }
-
 .tt-filters {
   display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
   padding: 10px 12px; margin-bottom: 8px; flex-shrink: 0;
@@ -400,7 +401,11 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
 .tt-focus-card.is-gap { color: var(--el-color-warning); }
 .tt-focus-list { display: flex; gap: 6px; overflow: hidden; }
 .tt-focus-list button { border: 0; background: transparent; color: var(--el-color-primary); cursor: pointer; white-space: nowrap; }
-.tt-gap-filter { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--el-text-color-regular); white-space: nowrap; }
+.tt-gap-filter { font-size: 12px; color: var(--el-text-color-regular); white-space: nowrap; }
+.tt-filter-select { width: 160px; max-width: 40vw; }
+.tt-stage-select { max-width: 190px; }
+.tt-create-input { width: min(360px, 40vw); }
+.tt-search { width: 190px; }
 .tt-view-switch { display: inline-flex; border: 1px solid var(--el-border-color); border-radius: var(--el-border-radius-base, 4px); overflow: hidden; }
 .tt-view-switch button { border: 0; padding: 6px 10px; background: var(--el-bg-color); color: var(--el-text-color-regular); cursor: pointer; }
 .tt-view-switch button.is-on { background: var(--el-color-primary); color: var(--el-color-white); }
@@ -475,8 +480,6 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
   color: var(--el-text-color-primary); border-radius: var(--el-border-radius-base, 4px);
   padding: 5px 9px; font-size: 13px; line-height: 1.5;
 }
-.tt-select { max-width: 190px; }
-.tt-search { width: 190px; }
 .tt-btn {
   border: 1px solid var(--el-border-color); background: var(--el-bg-color);
   color: var(--el-text-color-regular); border-radius: var(--el-border-radius-base, 4px);

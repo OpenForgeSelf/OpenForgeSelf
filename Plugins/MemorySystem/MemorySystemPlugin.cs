@@ -323,7 +323,61 @@ public class MemorySystemPlugin : IPlugin
 }"
         });
 
+        RegisterThreadToolExtensions(pluginId, services);
+
         XTrace.Log.Debug("[MemorySystem] AI工具函数扩展点注册完成，共 {0} 个工具函数", ToolExtensions.Count);
+    }
+
+    private void RegisterThreadToolExtensions(string pluginId, IServiceProvider services)
+    {
+        ToolExtensions.Add(new MemoryThreadOpenToolFunction(services)
+        {
+            Id = "memorysystem.tool.thread_open",
+            Name = "memory_thread_open",
+            PluginId = pluginId,
+            Description = "打开一条工作脉络（内置第二大脑）。必填 title。可选 subjectKey、workspacePath、hypothesis。用于串起终端/Git/监控/待办等多轮取证。",
+            ParametersJsonSchema = """{"type":"object","properties":{"title":{"type":"string"},"subjectKey":{"type":"string"},"workspacePath":{"type":"string"},"hypothesis":{"type":"string"}},"required":["title"]}"""
+        });
+        ToolExtensions.Add(new MemoryThreadSearchToolFunction(services)
+        {
+            Id = "memorysystem.tool.thread_search",
+            Name = "memory_thread_search",
+            PluginId = pluginId,
+            Description = "检索工作脉络。可选 keyword/query、subjectKey、workspacePath、status（Open/Active/Settled/Archived）、page、pageSize。",
+            ParametersJsonSchema = """{"type":"object","properties":{"keyword":{"type":"string"},"query":{"type":"string"},"subjectKey":{"type":"string"},"workspacePath":{"type":"string"},"status":{"type":"string"},"page":{"type":"integer"},"pageSize":{"type":"integer"}}}"""
+        });
+        ToolExtensions.Add(new MemoryThreadGetToolFunction(services)
+        {
+            Id = "memorysystem.tool.thread_get",
+            Name = "memory_thread_get",
+            PluginId = pluginId,
+            Description = "读取脉络详情（含片段列表，不含对话全文）。必填 threadId。",
+            ParametersJsonSchema = """{"type":"object","properties":{"threadId":{"type":"integer"}},"required":["threadId"]}"""
+        });
+        ToolExtensions.Add(new MemoryThreadAddClipToolFunction(services)
+        {
+            Id = "memorysystem.tool.thread_add_clip",
+            Name = "memory_thread_add_clip",
+            PluginId = pluginId,
+            Description = "向脉络追加脱敏片段。必填 threadId、sourceKind（terminal|git|monitor|todo|note|chat）、excerpt。可选 ref、note。",
+            ParametersJsonSchema = """{"type":"object","properties":{"threadId":{"type":"integer"},"sourceKind":{"type":"string"},"excerpt":{"type":"string"},"ref":{"type":"string"},"note":{"type":"string"}},"required":["threadId","sourceKind","excerpt"]}"""
+        });
+        ToolExtensions.Add(new MemoryThreadSettleToolFunction(services)
+        {
+            Id = "memorysystem.tool.thread_settle",
+            Name = "memory_thread_settle",
+            PluginId = pluginId,
+            Description = "收束脉络：写入结论并可选沉淀为长期事实（同库）。必填 threadId、conclusion。可选 writeToMemory（默认 true）、botId、projectId、workspacePath。",
+            ParametersJsonSchema = """{"type":"object","properties":{"threadId":{"type":"integer"},"conclusion":{"type":"string"},"writeToMemory":{"type":"boolean"},"botId":{"type":"string"},"projectId":{"type":"string"},"workspacePath":{"type":"string"}},"required":["threadId","conclusion"]}"""
+        });
+        ToolExtensions.Add(new MemoryThreadLinkToolFunction(services)
+        {
+            Id = "memorysystem.tool.thread_link",
+            Name = "memory_thread_link",
+            PluginId = pluginId,
+            Description = "关联外部键到脉络。必填 threadId。可选 memoryId、todoTaskKey。",
+            ParametersJsonSchema = """{"type":"object","properties":{"threadId":{"type":"integer"},"memoryId":{"type":"integer"},"todoTaskKey":{"type":"string"}},"required":["threadId"]}"""
+        });
     }
 
     private void EnsureDatabaseCreated(string dataDirectory)
@@ -366,7 +420,7 @@ public class MemorySystemPlugin : IPlugin
             XTrace.Log.Warn("[MemorySystem] 连接初始化失败: {0}", ex.Message);
         }
 
-        foreach (var entityType in new[] { typeof(Memory), typeof(MemoryCategory) })
+        foreach (var entityType in new[] { typeof(Memory), typeof(MemoryCategory), typeof(ContextThread), typeof(ThreadClip) })
         {
             try
             {

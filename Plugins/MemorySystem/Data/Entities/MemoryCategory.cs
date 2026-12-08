@@ -1,4 +1,5 @@
-﻿using System;
+﻿#nullable disable
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.Serialization;
@@ -109,9 +110,9 @@ public partial class MemoryCategory
             switch (name)
             {
                 case "Id": _Id = value.ToLong(); break;
-                case "Name": _Name = Convert.ToString(value); break;
-                case "Description": _Description = Convert.ToString(value); break;
-                case "Icon": _Icon = Convert.ToString(value); break;
+                case "Name": _Name = value?.ToString() ?? ""; break;
+                case "Description": _Description = value?.ToString() ?? ""; break;
+                case "Icon": _Icon = value?.ToString() ?? ""; break;
                 case "SortOrder": _SortOrder = value.ToInt(); break;
                 case "MemoryCount": _MemoryCount = value.ToInt(); break;
                 case "CreatedAt": _CreatedAt = value.ToDateTime(); break;
@@ -134,7 +135,7 @@ public partial class MemoryCategory
         if (id < 0) return null;
 
         // 实体缓存
-        if (Meta.Session.Count < 1000) return Meta.Cache.Find(e => e.Id == id);
+        if (Meta.Session.Count < MaxCacheCount) return Meta.Cache.Find(e => e.Id == id);
 
         // 单对象缓存
         return Meta.SingleCache[id];

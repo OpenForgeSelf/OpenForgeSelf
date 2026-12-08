@@ -4,6 +4,7 @@ import AppLogo from '@/components/AppLogo.vue'
 import PageHead from '@/components/PageHead.vue'
 import ForgeCard from '@/components/ForgeCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import MemoryThreadsPanel from '@/components/MemoryThreadsPanel.vue'
 import { storeToRefs } from 'pinia'
 import { useMemoryStore } from '@/stores/memory'
 import {
@@ -54,6 +55,8 @@ const {
   setFilterImportance,
   setPage
 } = store
+
+const activeMainTab = ref<'facts' | 'threads'>('facts')
 
 const showAddMemory = ref(false)
 const showAddCategory = ref(false)
@@ -173,21 +176,44 @@ const brainIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
   <div class="memory-view">
     <div class="page-content">
       <PageHead
-        eyebrow="Memory · 记忆"
-        title="记忆管理"
+        eyebrow="Memory · 第二大脑"
+        title="记忆与脉络"
       >
         <template #actions>
-          <span class="stat-chip">总计 <strong>{{ total }}</strong></span>
-          <span class="stat-chip">今日 <strong>{{ stats?.todayAccessed || 0 }}</strong></span>
-          <span class="stat-chip">本周 <strong>{{ stats?.weekAccessed || 0 }}</strong></span>
-          <el-button type="primary" class="btn btn-primary" @click="showAddMemory = true">
-            <i class="fa-solid fa-plus" />
-            新建记忆
-          </el-button>
+          <template v-if="activeMainTab === 'facts'">
+            <span class="stat-chip">总计 <strong>{{ total }}</strong></span>
+            <span class="stat-chip">今日 <strong>{{ stats?.todayAccessed || 0 }}</strong></span>
+            <span class="stat-chip">本周 <strong>{{ stats?.weekAccessed || 0 }}</strong></span>
+            <el-button type="primary" class="btn btn-primary" @click="showAddMemory = true">
+              <i class="fa-solid fa-plus" />
+              新建记忆
+            </el-button>
+          </template>
         </template>
       </PageHead>
 
-      <div class="memory-layout">
+      <div class="memory-main-tabs">
+        <button
+          type="button"
+          class="main-tab"
+          :class="{ active: activeMainTab === 'facts' }"
+          @click="activeMainTab = 'facts'"
+        >
+          长期事实
+        </button>
+        <button
+          type="button"
+          class="main-tab"
+          :class="{ active: activeMainTab === 'threads' }"
+          @click="activeMainTab = 'threads'"
+        >
+          工作脉络
+        </button>
+      </div>
+
+      <MemoryThreadsPanel v-if="activeMainTab === 'threads'" />
+
+      <div v-show="activeMainTab === 'facts'" class="memory-layout">
         <!-- ===== Sidebar: categories + filters ===== -->
         <ForgeCard class="memory-sidebar" :padding="16">
           <div class="sidebar-section">
@@ -533,6 +559,29 @@ const brainIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height=
 .page-content {
   max-width: 1200px;
   margin: 0 auto;
+}
+
+.memory-main-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.main-tab {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-default);
+  background: var(--glass-bg);
+  color: var(--el-text-color-regular);
+  cursor: pointer;
+  font-size: 14px;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.main-tab.active {
+  background: var(--gold-tint-strong);
+  color: var(--el-color-primary);
+  border-color: var(--el-color-primary);
 }
 
 /* ===== Layout ===== */

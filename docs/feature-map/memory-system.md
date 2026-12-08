@@ -2,7 +2,7 @@
 
 ## 功能是什么
 
-查看和检索已保存的记忆。
+查看长期事实与工作脉络（内置第二大脑）：事实 CRUD、脉络开/片段/收束。
 
 ## 如何进入
 
@@ -10,7 +10,7 @@
 
 ## 如何使用
 
-从侧栏打开「记忆」。当前仓库没有该插件的界面源码，也没有冒烟规格，所以这里不写点击步骤。
+从侧栏打开「记忆」。主包 `ForgeSelf.Web/src/views/MemoryView.vue`：页签「长期事实」「工作脉络」并列；脉络支持打开、追加片段、收束并沉淀为事实。
 
 出处文件没有快捷键。
 
@@ -28,4 +28,4 @@ selector-sources:
 
 ## 校验
 
-当前没有该插件的冒烟规格。改界面时补规格，不要写一份未运行的通过记录。
+阶段 0 脉络页签暂无 Playwright 冒烟；改 `MemoryView` / `MemoryThreadsPanel` 时应补 e2e 并更新本页步骤。需求与 REST 见 [`02-features/014-second-brain-handoff.md`](../02-features/014-second-brain-handoff.md)。

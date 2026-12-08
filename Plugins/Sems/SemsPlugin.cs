@@ -66,6 +66,7 @@ public class SemsPlugin : IPlugin
         ToolExtensions.Add(new SemsGetSpecCoverageToolFunction(pluginId, services));
         // Git 状态（需求 03-git-panel，第 23 个）：只读，root 必填，委托 IGitStatusService
         ToolExtensions.Add(new SemsGitStatusToolFunction(pluginId, services));
+        ToolExtensions.Add(new SemsGitLogToolFunction(pluginId, services));
 
         XTrace.Log.Debug("[SemsPlugin] 已注册 {0} 个对外工具（sems_*）", ToolExtensions.Count);
     }

@@ -580,3 +580,65 @@ public class SemsGitStatusToolFunction : SemsToolFunctionBase
         return From(git.GetStatusByRoot(root));
     }
 }
+
+/// <summary>
+/// sems_git_log（只读）：读取已登记项目的 Git 提交历史（与 HTTP commits 端点同服务层）。
+/// </summary>
+public class SemsGitLogToolFunction : SemsToolFunctionBase
+{
+    public SemsGitLogToolFunction(string pluginId, IServiceProvider? services)
+        : base(pluginId, "sems_git_log",
+            "只读查看 sems 已登记项目的 Git 提交历史（从新到旧分页）。" +
+            "入参 root 必填且须已 sems_register_project；branch 默认 HEAD；skip/limit 分页，limit 封顶 200。" +
+            "返回 {success,data:{commits,hasMore}}，字段与项目工作台 Git 提交列表一致。只读。",
+            @"{
+  ""type"": ""object"",
+  ""properties"": {
+    ""root"": { ""type"": ""string"", ""description"": ""项目根目录绝对路径，必须已登记"" },
+    ""branch"": { ""type"": ""string"", ""description"": ""分支名，默认 HEAD"" },
+    ""skip"": { ""type"": ""integer"", ""description"": ""偏移，默认 0"" },
+    ""limit"": { ""type"": ""integer"", ""description"": ""条数，默认 20，最大 200"" }
+  },
+  ""required"": [""root""]
+}", services) { }
+
+    protected override string Handle(IServiceProvider services, JsonElement args)
+    {
+        var projects = Projects(services);
+        if (projects == null) return ServiceMissing(nameof(IProjectService));
+        var branches = services.GetService<IGitBranchService>();
+        if (branches == null) return ServiceMissing(nameof(IGitBranchService));
+
+        var root = GetStr(args, "root");
+        if (string.IsNullOrWhiteSpace(root))
+            return Fail("参数 root（项目根目录绝对路径）必填，请先 sems_list_projects 取得已登记项目的 root");
+
+        string normalized;
+        try
+        {
+            normalized = System.IO.Path.GetFullPath(root.Trim().Trim('"'));
+        }
+        catch (Exception)
+        {
+            return Fail("root 不是合法的目录绝对路径");
+        }
+
+        var project = projects.GetProjects()
+            .FirstOrDefault(p => string.Equals(p.Root, normalized, StringComparison.OrdinalIgnoreCase));
+        if (project == null)
+            return Fail("目录未登记为项目，请先 sems_register_project");
+
+        var branch = GetStr(args, "branch");
+        if (string.IsNullOrWhiteSpace(branch)) branch = "HEAD";
+
+        var skip = 0;
+        TryGetInt(args, "skip", out skip);
+        var take = 20;
+        if (TryGetInt(args, "limit", out var limit)) take = limit;
+        else TryGetInt(args, "take", out take);
+        take = Math.Clamp(take, 1, GitBranchService.MaxCommitPageSize);
+        skip = Math.Max(skip, 0);
+
+        return From(branches.ListCommits(project.Id, branch, skip, take));
+    }
+}

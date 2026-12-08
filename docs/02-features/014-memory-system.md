@@ -2,18 +2,18 @@
 feature_key: F014
 feature_no: 014
 status: implemented
-last_updated: 2026-12-07
+last_updated: 2026-12-08
 aliases: ["014-memory-system"]
 ---
 
 # 014 · 记忆系统（Memory System）
 
-> 状态：事实层 + **阶段 0 脉络 MVP**（工具 / REST / `/memory` 页签 / 开场召回）已落地；整理队列见 [`01-architecture/second-brain.md`](../01-architecture/second-brain.md) 阶段 2  
-> 最后更新：2026-12-07
+> 状态：事实层 + **阶段 0 脉络 MVP** 已落地；阶段 1–3 与整理队列见 [`014-second-brain-handoff.md`](014-second-brain-handoff.md)  
+> 最后更新：2026-12-08
 
 ## 概述
 
-**记忆系统 = 长期事实 + 工作脉络（内置第二大脑）**，同一插件 `memory-system`、同一库（MemorySystem）。事实：CRUD、分类、`memory_*` 工具。脉络（规划/落地中）：`memory_thread_*` 管理在途工作与片段，收束后写入事实表。不保存整段聊天记录（`LongTermMemoryGuard`）。
+**记忆系统 = 长期事实 + 工作脉络（内置第二大脑）**，同一插件 `memory-system`、同一库（MemorySystem）。事实：CRUD、分类、`memory_*` 工具。脉络：**阶段 0 已落地** `memory_thread_*`、REST、`/memory` 页签；收束写入事实表。不保存整段聊天记录（`LongTermMemoryGuard`）。完整需求与待办：[交接文档](014-second-brain-handoff.md)。
 
 ## 范围维度（召回用）
 
@@ -30,7 +30,7 @@ aliases: ["014-memory-system"]
 
 | 工具名 | 说明 |
 |--------|------|
-| `memory_relevant` | 按 query 检索相关记忆（规划：与脉络简报统一开场注入） |
+| `memory_relevant` | 按 query 检索相关记忆（开场已与脉络简报合并，见 `BuildContextPromptAsync`） |
 | `memory_add` / `memory_search` / `memory_update` / `memory_correct` / `memory_delete` / `memory_stats` | 事实 CRUD 与统计 |
 | `memory_thread_*`（MVP） | `open` / `search` / `get` / `add_clip` / `settle` / `link`：工作脉络与片段，收束写 `Memory` |
 | `memory_consolidate`（阶段 2） | 主动触发会话事实整理入队 |
@@ -48,10 +48,12 @@ aliases: ["014-memory-system"]
 
 | 层 | 文件 |
 |----|------|
-| 契约 | `ForgeSelf.Abstractions/IMemoryService.cs`、`MemoryDtos.cs` |
-| 控制器 | `Plugins/MemorySystem/Controllers/MemoryController.cs` |
-| 服务 | `MemoryServiceXCode.cs`、`MemoryIntegrationService.cs` |
+| 契约 | `IMemoryService.cs`、`MemoryDtos.cs`、**`MemoryThreadDtos.cs`** |
+| 控制器 | `MemoryController.cs`（含 `threads/*`） |
+| 服务 | `MemoryServiceXCode.cs`（partial）、**`MemoryServiceThreads.cs`**、`MemoryIntegrationService.cs` |
+| 工具 | **`MemoryThreadToolFunctions.cs`**、`MemoryThreadClipGuard.cs` |
 | 插件入口 | `MemorySystemPlugin.cs` |
+| 前端 | `ForgeSelf.Web` → `MemoryView.vue`、`MemoryThreadsPanel.vue` |
 
 ## 核心 API（`api/memory`）
 
@@ -66,6 +68,18 @@ aliases: ["014-memory-system"]
 ## 脉络（内置第二大脑）
 
 - **不另开插件**；表 `ContextThread` / `ThreadClip` 与 `Memory` 共用 ConnName **MemorySystem**。
-- 收束：`memory_thread_settle` 内部 `CreateAsync` / `CorrectAsync`，`Source = memory:thread:{threadId}`。
-- UI：扩展 `/memory`（页签或分区），与事实列表同级。
-- API（MVP 规划）：`api/memory/threads` 系列 REST，与现有 `api/memory` 同控制器或子路由。
+- 收束：`memory_thread_settle` → `CreateAsync` / `CorrectAsync`，`Source = memory:thread:{threadId}`。
+- UI：`/memory` 页签「工作脉络」（已实现）。
+- REST（已实现，封套 `{ success, data }`）：
+
+| 方法 | 路由 |
+|------|------|
+| POST | `api/memory/threads/open` |
+| POST | `api/memory/threads/search` |
+| GET | `api/memory/threads/{id}` |
+| POST | `api/memory/threads/clips` |
+| POST | `api/memory/threads/settle` |
+| POST | `api/memory/threads/link` |
+| POST | `api/memory/threads/{id}/archive` |
+
+明细与阶段 1–3 需求见 [014-second-brain-handoff.md](014-second-brain-handoff.md)。

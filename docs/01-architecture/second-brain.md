@@ -1,8 +1,9 @@
 # 第二大脑愿景
 
-> 状态：阶段 0 MVP 已落地（2026-12-07）；阶段 1+ 见 §7  
+> 状态：阶段 0 MVP 已落地（2026-12-08）；阶段 1+ 见 §7  
 > **唯一落点**：[`memory-system`](../02-features/014-memory-system.md) 插件（事实与脉络同一库、同一菜单、同一助手工具域）。  
-> 施工清单见工作区计划「记忆内置第二大脑」；本文只讲「要什么、为什么、边界在哪」。
+> **需求 / API / 实现对照 / 待办**：[`014-second-brain-handoff.md`](../02-features/014-second-brain-handoff.md)（仓库真源，可脱离分支接续）。  
+> 本文：要什么、为什么、边界。
 
 ## 1. 一句话
 
@@ -82,14 +83,14 @@ flowchart LR
 
 ## 7. 交付阶段
 
-| 阶段 | 用户可感知能力 |
-|------|----------------|
-| **0（MVP）** | 脉络表与 `memory_thread_*`；收束写事实；开场统一召回；`/memory` 上脉络与事实并列 |
-| **1** | Scope 与对象键落库；按现场分段召回 |
-| **2** | 整理队列 + `memory_consolidate` |
-| **3** | 与会话、待办的轻量挂接（不自动灌全文日志） |
+| 阶段 | 用户可感知能力 | 实现 |
+|------|----------------|------|
+| **0（MVP）** | 脉络表与 `memory_thread_*`；收束写事实；开场统一召回；`/memory` 上脉络与事实并列 | **已落地** |
+| **1** | Scope 与对象键落库；按现场分段召回 | 未做 |
+| **2** | 整理队列 + `memory_consolidate` | 未做 |
+| **3** | 与会话、待办的轻量挂接（不自动灌全文日志） | 未做 |
 
-周边：**SEMS** 只读 `sems_git_log` 仍属取证增强，实现留在 sems 插件，不属于记忆域职责膨胀。
+周边：**SEMS** 只读 `sems_git_log`（**已实现**，2026-12-08）属取证增强，留在 sems 插件，不属于记忆域职责膨胀。
 
 ## 8. 明确不做
 
@@ -100,5 +101,6 @@ flowchart LR
 
 ## 9. 文档索引
 
-- 功能与 API 细节：[`014-memory-system.md`](../02-features/014-memory-system.md)  
+- 功能索引：[`014-memory-system.md`](../02-features/014-memory-system.md)  
+- **交接与阶段需求**：[`014-second-brain-handoff.md`](../02-features/014-second-brain-handoff.md)  
 - 能力接缝原则：[`host-capability-seams.md`](host-capability-seams.md)（脉络契约扩展 `IMemoryService`，仍在 Abstractions）

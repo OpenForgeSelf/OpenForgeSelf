@@ -28,4 +28,4 @@ selector-sources:
 
 ## 校验
 
-当前没有该插件的冒烟规格。改界面时补规格，不要写一份未运行的通过记录。
+阶段 0 脉络页签暂无 Playwright 冒烟；改 `MemoryView` / `MemoryThreadsPanel` 时应补 e2e 并更新本页步骤。需求与 REST 见 [`02-features/014-second-brain-handoff.md`](../02-features/014-second-brain-handoff.md)。

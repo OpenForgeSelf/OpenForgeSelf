@@ -80,6 +80,7 @@ declare module 'vue' {
     JsonTool: typeof import('./src/components/devtools/JsonTool.vue')['default']
     JsonTreeView: typeof import('./src/components/chatrecords/JsonTreeView.vue')['default']
     JwtTool: typeof import('./src/components/devtools/JwtTool.vue')['default']
+    MemoryThreadsPanel: typeof import('./src/components/MemoryThreadsPanel.vue')['default']
     MessageInput: typeof import('./src/components/MessageInput.vue')['default']
     MessageItem: typeof import('./src/components/MessageItem.vue')['default']
     MessageList: typeof import('./src/components/MessageList.vue')['default']

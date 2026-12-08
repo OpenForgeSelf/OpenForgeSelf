@@ -13,6 +13,7 @@ import { ApiError } from '../http'
 import { currentProject, effective, effectiveState, invalidate, lastError, loadEffective, meta, themeCode, themes, unauthorized } from '../state'
 import { aliasTarget, groupByRoot, matchesKeyword, ratioText, severityClass, tierRank, valueSummary, wcagBadge } from '../design/derive'
 import PanelState from '../components/PanelState.vue'
+import { confirmAction } from '../confirm'
 import { ElButton } from 'element-plus'
 
 const keyword = ref('')
@@ -103,7 +104,12 @@ async function save(): Promise<void> {
 async function retire(t: EffectiveToken): Promise<void> {
   const p = currentProject.value
   if (!p) return
-  if (!window.confirm(`退役 ${t.path}？（软删：保留记录，仅从发布快照中消失）`)) return
+  const ok = await confirmAction({
+    message: `退役 ${t.path}？（软删：保留记录，仅从发布快照中消失）`,
+    confirmText: '确认退役',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await api.retireToken(p.id, rowOf(t.path)?.themeId ?? 0, t.path)
     await Promise.all([invalidate(), loadRows()])

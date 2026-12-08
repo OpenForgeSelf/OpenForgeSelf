@@ -1,3 +1,10 @@
+/**
+ * ai-agent 插件 e2e（真实后端，零 mock）。
+ *
+ * 2026-12-07 EP 扫尾：二次确认 / Toast 走 `Plugins/AIAgent/web/src/confirm.ts` + `toast.ts`
+ *（Element Plus MessageBox / Message）；删除 / 归档等操作点击 `.el-message-box` 内按钮。
+ * Agent 编辑弹窗表单为 ElInput / ElSelect / ElRadio 等（placeholder 仍在内部 input 上）。
+ */
 import { test, expect, type Page, type Response } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
@@ -115,7 +122,7 @@ test.describe('统一 e2e（插件层）：ai-agent 界面远程加载（真实�
     const digest = (buffer: Buffer) => createHash('sha256').update(buffer).digest('hex')
     expect(digest(await entry.body())).toBe(digest(expectedBundle))
 
-    const assistant = page.getByTestId('agent-assistant').and(page.locator('[data-layout="page"]'))
+    const workbench = page.locator('.agent')
     const layouts = [
       { name: 'light', theme: 'light', background: '' },
       { name: 'dark', theme: 'dark', background: '' },
@@ -142,12 +149,12 @@ test.describe('统一 e2e（插件层）：ai-agent 界面远程加载（真实�
       } else {
         await expect(page.locator('.app-layout')).not.toHaveClass(/has-bg-image/)
       }
-      await expect(assistant.getByRole('complementary').filter({ hasText: '会话' })).toBeVisible()
-      await expect(assistant.getByRole('heading', { name: '新会话', exact: true })).toBeVisible()
-      await expect(assistant.getByRole('textbox', { name: /说明你要做的事/ })).toBeVisible()
-      await expect(assistant.getByRole('heading', { name: '打开面板', exact: true })).toBeVisible()
-      await assistant.getByRole('button', { name: /^执行记录 / }).click()
-      await expect(assistant.getByText('执行记录', { exact: true })).toBeVisible()
+      await expect(workbench).toBeVisible()
+      await expect(workbench.locator('.sess__title', { hasText: '历史会话' })).toBeVisible()
+      await expect(workbench.locator('.chat__title', { hasText: '智能体' })).toBeVisible()
+      await expect(workbench.locator('.aiw-input textarea')).toBeVisible()
+      await workbench.locator('.chat__bar-right button[title*="执行记录"]').click()
+      await expect(page.locator('.rrp')).toBeVisible()
       await page.screenshot({ path: path.join(OUT_DIR, 'workspace-' + name + '.png'), animations: 'disabled' })
     }
 
@@ -530,7 +537,7 @@ test.describe('统一 e2e（插件层）：ai-agent 界面远程加载（真实�
     await expect(wfSection).toBeVisible({ timeout: 10000 })
 
     // 有可用工作流 → 渲染多选下拉；无可用工作流 → 渲染空态文案。任一即可，锁定降级不崩。
-    const hasMulti = await dialog.locator('select.aed__multiselect').count()
+    const hasMulti = await dialog.locator('.aed__multiselect').count()
     const hasEmpty = await dialog.locator('.aed__wf-empty', { hasText: '暂无可用工作流' }).count()
     expect(hasMulti + hasEmpty, '「关联工作流」区块应渲染多选或空态之一').toBeGreaterThanOrEqual(1)
 

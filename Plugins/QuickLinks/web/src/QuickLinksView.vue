@@ -2,7 +2,8 @@
 import { ref, computed, onMounted } from 'vue'
 // 插件是独立预编译产物（无 unplugin 编译期注册），模板 <el-dialog> 必须显式导入
 // 才能运行时解析；element-plus 经宿主 index.html import map 共享同一实例。
-import { ElDialog } from 'element-plus'
+import { ElButton, ElDialog, ElInput, ElRadio, ElRadioGroup, ElUpload } from 'element-plus'
+import type { UploadFile } from 'element-plus'
 import type { QuickLink, QuickLinkCreateRequest, ImportMode } from './types'
 import { useQuickLinksStore } from './store'
 import { showToast } from './toast'
@@ -10,10 +11,7 @@ import { confirmAction } from './confirm'
 import LinkCard from './components/LinkCard.vue'
 import CategoryManager from './components/CategoryManager.vue'
 import LinkFormModal from './components/LinkFormModal.vue'
-import ToastHost from './components/ToastHost.vue'
-import ConfirmHost from './components/ConfirmHost.vue'
 import { apiGet } from './http'
-import { ElButton } from 'element-plus'
 
 const quickLinksStore = useQuickLinksStore()
 
@@ -46,7 +44,6 @@ onMounted(() => {
 })
 const draggedLinkId = ref<string | null>(null)
 const dragOverIndex = ref<number | null>(null)
-const fileInputRef = ref<HTMLInputElement | null>(null)
 const importMode = ref<ImportMode>('append')
 const showImportModal = ref(false)
 
@@ -57,11 +54,6 @@ async function loadData(): Promise<void> {
     quickLinksStore.loadLinks(),
     quickLinksStore.loadCategories()
   ])
-}
-
-function handleSearch(event: Event): void {
-  const target = event.target as HTMLInputElement
-  quickLinksStore.setSearchKeyword(target.value)
 }
 
 function openAddModal(): void {
@@ -149,11 +141,7 @@ function triggerImport(): void {
   showImportModal.value = true
 }
 
-function handleFileSelect(event: Event): void {
-  const target = event.target as HTMLInputElement
-  const file = target.files?.[0]
-  if (!file) return
-
+function readImportFile(file: File): void {
   const reader = new FileReader()
   reader.onload = async (e) => {
     try {
@@ -180,10 +168,11 @@ function handleFileSelect(event: Event): void {
     }
   }
   reader.readAsText(file)
+}
 
-  if (fileInputRef.value) {
-    fileInputRef.value.value = ''
-  }
+function handleUploadChange(uploadFile: UploadFile): void {
+  const file = uploadFile.raw
+  if (file) readImportFile(file)
 }
 
 async function handleExport(): Promise<void> {
@@ -250,12 +239,12 @@ onMounted(() => {
               <path d="M10.5 10.5 14 14" />
             </svg>
           </span>
-          <input
-            type="text"
+          <ElInput
             class="search-input"
             placeholder="搜索链接..."
-            :value="quickLinksStore.searchKeyword"
-            @input="handleSearch"
+            clearable
+            :model-value="quickLinksStore.searchKeyword"
+            @update:model-value="quickLinksStore.setSearchKeyword"
           />
         </div>
       </div>
@@ -345,9 +334,6 @@ onMounted(() => {
       @saved="closeFormModal"
     />
 
-    <ToastHost />
-    <ConfirmHost />
-
     <el-dialog
       :model-value="showImportModal"
       :show-close="false"
@@ -373,36 +359,29 @@ onMounted(() => {
       <div class="modal-body">
               <div class="import-options">
                 <h4>导入方式</h4>
-                <div class="mode-selector">
-                  <label class="mode-option">
-                    <input
-                      v-model="importMode"
-                      type="radio"
-                      value="append"
-                    />
-                    <span class="mode-label">追加模式</span>
-                    <span class="mode-desc">添加到现有链接之后</span>
-                  </label>
-                  <label class="mode-option">
-                    <input
-                      v-model="importMode"
-                      type="radio"
-                      value="replace"
-                    />
-                    <span class="mode-label">替换模式</span>
-                    <span class="mode-desc">替换所有现有链接</span>
-                  </label>
-                </div>
+                <ElRadioGroup v-model="importMode" class="mode-selector">
+                  <div class="mode-option">
+                    <ElRadio value="append">
+                      <span class="mode-label">追加模式</span>
+                      <span class="mode-desc">添加到现有链接之后</span>
+                    </ElRadio>
+                  </div>
+                  <div class="mode-option">
+                    <ElRadio value="replace">
+                      <span class="mode-label">替换模式</span>
+                      <span class="mode-desc">替换所有现有链接</span>
+                    </ElRadio>
+                  </div>
+                </ElRadioGroup>
               </div>
 
-              <div class="file-upload-area">
-                <input
-                  ref="fileInputRef"
-                  type="file"
-                  accept=".json"
-                  class="file-input"
-                  @change="handleFileSelect"
-                />
+              <ElUpload
+                class="file-upload-area"
+                :auto-upload="false"
+                :show-file-list="false"
+                accept=".json"
+                @change="handleUploadChange"
+              >
                 <div class="upload-placeholder">
                   <span class="upload-icon">
                     <svg viewBox="0 0 16 16" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
@@ -412,7 +391,7 @@ onMounted(() => {
                   <p>点击选择 JSON 文件</p>
                   <p class="upload-hint">支持 .json 格式的链接数据</p>
                 </div>
-              </div>
+              </ElUpload>
             </div>
   </el-dialog>
   </div>

@@ -12,7 +12,19 @@
 import { createApp, h } from 'vue'
 import { createPinia } from 'pinia'
 import QuickLinksView from './QuickLinksView.vue'
+
+// Element Plus 界面组件样式（组件经 import map 从宿主共享桥取同一份实例，样式由插件自备）
 import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/dialog/style/css'
+import 'element-plus/es/components/overlay/style/css'
+import 'element-plus/es/components/input/style/css'
+import 'element-plus/es/components/select/style/css'
+import 'element-plus/es/components/option/style/css'
+import 'element-plus/es/components/message/style/css'
+import 'element-plus/es/components/message-box/style/css'
+import 'element-plus/es/components/radio/style/css'
+import 'element-plus/es/components/radio-group/style/css'
+import 'element-plus/es/components/upload/style/css'
 
 export { QuickLinksView }
 export default QuickLinksView

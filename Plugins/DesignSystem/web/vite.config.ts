@@ -9,9 +9,9 @@ import vue from '@vitejs/plugin-vue'
  * - 产物为标准 ESM（lib 模式，formats: ['es']），入口固定 dist/index.js。
  * - 共享依赖（vue / vue-router / pinia / element-plus）一律 external：
  *   由宿主页面 import map 解析到宿主同一份实例，避免 Vue 双实例。
- * - 不使用 Element Plus 组件：插件是独立预编译产物，宿主 unplugin-vue-components 不会处理它，
- *   模板里写 <ElXxx> 在运行时会解析失败。本设计系统一律用原生 HTML + CSS + token 变量。
- * - 组件库刻意用原生实现，也正是「设计系统」本身的职责：定义并演示 Stardust token。
+ * - 交互控件（按钮 / 表单 / 确认）走 Element Plus：各 SFC 须显式 `import { ElXxx } from 'element-plus'`，
+ *   运行时经宿主 import map 解析到同一份实例；样式在 `src/index.ts` 自备 CSS 侧车。
+ * - 工作台表格与 token 演示仍大量用 `--ds-*` 原生皮肤类（`ds-input` 等），与 EP 表单并存。
  */
 export default defineConfig({
   plugins: [vue()],

@@ -1,14 +1,14 @@
 <script setup lang="ts">
 /** 待办主界面：阶段流水线、关注项和可切换的列表/看板。新建与详情都走右侧抽屉。 */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import NotifyHost from './NotifyHost.vue'
 import TaskComposer from './components/TaskComposer.vue'
 import TaskDetail from './components/TaskDetail.vue'
 import TaskDrawer from './components/TaskDrawer.vue'
 import { todoIdFromSearch } from './deepLink'
 import * as store from './store'
 import { changeStage, fetchPluginVersion } from './http'
-import { confirmAction, showToast } from './notify'
+import { confirmAction, promptBlockReason } from './confirm'
+import { showToast } from './toast'
 import {
   agentFallbackByStage, agentNameOrFallback, agentStatusMeta, missingLabels, priorityLabel,
   projectOptionLabel, relativeTime, shortPath, sortTasks, stageLabel, stageTagType, toProjectOptions
@@ -122,8 +122,9 @@ const drawerOpen = computed({
 async function moveStage(task: TodoItem, target: TodoStage): Promise<void> {
   let reason: string | undefined
   if (target === 'Blocked') {
-    reason = window.prompt('请填写阻塞原因')?.trim()
-    if (!reason) return
+    const block = await promptBlockReason()
+    if (!block) return
+    reason = block
   }
   if (target === 'Done' || target === 'Cancelled') {
     const accepted = await confirmAction({
@@ -177,8 +178,6 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut))
 
 <template>
   <div class="tt-root">
-    <NotifyHost />
-
     <header class="tt-head">
       <div class="tt-head-left">
         <h1 class="tt-title">待办任务</h1>

@@ -8,6 +8,7 @@ import { injectRealApiKey } from '../../helpers/real-auth'
  * 智能终端「真终端 (PTY)」冒烟 e2e（真实浏览器全链路）：
  * 新建 PTY 会话 → xterm 双向交互（回显+命令输出）→ 视口 resize 端到端同步（浏览器 WS → vite 代理 → ConPTY）
  * → exit 帧 → 关标签。终端内容经 PtyTerminal 的只读观测口（window.__ST_PTY_DEBUG__）断言。
+ * 新建会话浮层为 ElDialog（st-new-session-dialog / st-new-kind-pty）。
  */
 const manifest = JSON.parse(
   readFileSync(fileURLToPath(new URL('../../../../Plugins/SmartTerminal/plugin.json', import.meta.url)), 'utf-8'),

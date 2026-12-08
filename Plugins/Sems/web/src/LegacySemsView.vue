@@ -94,10 +94,10 @@
  *   编辑档案、移除项目（二次确认 → DELETE /api/projects/{id}），不依赖任何其他插件的动作
  * - 运行面板（RunPanel）：启动全部 = 遍历所有项目命令逐个调起
  * - 版本徽标（铁律 13）：GET /api/plugin 解包后按 id=sems 取 version
- * 独立构建的插件界面：原生 HTML + CSS + --el-* 变量；element-plus 经宿主 import map 解析到同一实例。
+ * EP 组件经宿主 exposeSharedDeps / import map 解析；样式与 Message/MessageBox 见 `src/index.ts`、`confirm.ts`、`toast.ts`。
  */
 import { computed, onMounted, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElButton } from 'element-plus'
 import {
   apiGet,
   apiPost,
@@ -105,7 +105,9 @@ import {
   registerProject,
   removeProject as removeProjectApi,
 } from './http'
+import { confirmDialog } from './confirm'
 import { errorMessage, removeProjectMessage, runWithConfirm } from './confirmOps'
+import { showFailure, showToast } from './toast'
 import type { ProjectInfo, ProjectsResp } from './types'
 import ProjectCard from './ProjectCard.vue'
 import ProjectEditDialog from './ProjectEditDialog.vue'
@@ -190,11 +192,11 @@ async function onPick(payload: { root: string; name?: string }) {
   try {
     const project = await registerProject({ root: payload.root, name: payload.name })
     picking.value = false
-    ElMessage.success(`已添加项目「${project.name}」`)
+    showToast(`已添加项目「${project.name}」`, 'success')
     await reloadProjects()
   } catch (e) {
     // 失败保留弹层并打印原因，用户可改路径重试（§3.4-2 操作成败可见）
-    ElMessage.error(`添加项目失败：${errorMessage(e)}`)
+    showFailure('添加项目', e)
   } finally {
     registering.value = false
   }
@@ -205,27 +207,16 @@ async function removeProject(p: ProjectInfo) {
   const result = await runWithConfirm({
     title: '移除项目',
     message: removeProjectMessage(p.name, p.commands?.length ?? 0),
-    confirm: async (message, title) => {
-      try {
-        await ElMessageBox.confirm(message, title, {
-          type: 'warning',
-          confirmButtonText: '确认移除',
-          confirmButtonClass: 'el-button--danger sems-confirm-danger',
-          cancelButtonText: '取消',
-        })
-        return true
-      } catch {
-        return false
-      }
-    },
+    confirm: (message, title) =>
+      confirmDialog(message, title, { danger: true, confirmText: '确认移除' }),
     action: () => removeProjectApi(p.id),
   })
 
   if (result.outcome === 'done') {
-    ElMessage.success(`已移除项目「${p.name}」的档案（磁盘文件未改动）`)
+    showToast(`已移除项目「${p.name}」的档案（磁盘文件未改动）`, 'success')
     await reloadProjects()
   } else if (result.outcome === 'failed') {
-    ElMessage.error(`移除失败：${result.error}`)
+    showToast(`移除失败：${result.error}`, 'error')
   }
 }
 
@@ -252,7 +243,7 @@ async function runAll() {
     }
   }
   await reloadProjects()
-  ElMessage[started > 0 ? 'success' : 'warning'](`启动完成：新起 ${started} 个，其余已在运行或不可启动`)
+  showToast(`启动完成：新起 ${started} 个，其余已在运行或不可启动`, started > 0 ? 'success' : 'warning')
 }
 </script>
 

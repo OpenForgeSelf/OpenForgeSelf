@@ -19,6 +19,9 @@ import 'element-plus/es/components/checkbox/style/css'
 import 'element-plus/es/components/switch/style/css'
 import 'element-plus/es/components/dialog/style/css'
 import 'element-plus/es/components/overlay/style/css'
+import 'element-plus/es/components/checkbox-group/style/css'
+import 'element-plus/es/components/message/style/css'
+import 'element-plus/es/components/message-box/style/css'
 
 export { AgentHubView }
 export default AgentHubView

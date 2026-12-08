@@ -1,6 +1,12 @@
 <script setup lang="ts">
+/**
+ * EP 半迁移（对齐 quick-links / db-admin）：浮层 ElDialog、表单 ElInput/ElSelect、提示 ElMessage、按钮 ElButton。
+ * 保留原生：命令提示符、命令面板、侧栏列表与标签栏、聊天 composer textarea、PTY（PtyTerminal）。
+ */
 import { computed, inject, markRaw, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { Component } from 'vue'
+import { ElButton, ElDialog, ElInput, ElInputNumber, ElOption, ElSelect } from 'element-plus'
+import { showToast } from './toast'
 // 版本徽标数据源 = 构建期 vite define 注入（../plugin.json 的 Version），禁止硬编码
 // （2026-11-15 live 走查实证：清单 bump 后硬编码字面量滞后报旧版）
 const pluginVersion = __PLUGIN_VERSION__
@@ -75,8 +81,6 @@ const selectedBlockId = ref<string | null>(null)
 const chats = ref<Record<string, ChatMessage[]>>({})
 const chatDrafts = ref<Record<string, string>>({})
 const thinkingIds = ref<Record<string, boolean>>({})
-const toastText = ref('')
-const toastTestId = ref<string | undefined>()
 const profileQuery = ref('')
 const historyQuery = ref('')
 const profileFilter = ref<'all' | 'local' | 'ssh'>('all')
@@ -103,7 +107,6 @@ const newIdentityFile = ref('')
 const newError = ref('')
 const passwordOpen = ref(false)
 const passwordValue = ref('')
-const passwordReveal = ref(false)
 const passwordError = ref('')
 const passwordCtx = ref<{
   mode: 'create' | 'reconnect'
@@ -118,7 +121,6 @@ const approvalSource = ref<CommandSource>('prompt')
 const pendingLaunchCommands = ref<string[]>([])
 let bootstrapped = false
 const queuedOpens: string[] = []
-let toastTimer: ReturnType<typeof setTimeout> | undefined
 const pollTimers = new Map<string, ReturnType<typeof setInterval>>()
 let seq = 100
 let persistReady = false
@@ -250,16 +252,6 @@ function ps1(s: ViewSession): string {
   const host = s.kind === 'ssh' ? s.host || 'host' : 'localhost'
   const cwd = s.cwd || '~'
   return `${user}@${host}:${cwd}$`
-}
-
-function showToast(text: string, testId?: string) {
-  toastText.value = text
-  toastTestId.value = testId
-  if (toastTimer) clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => {
-    toastText.value = ''
-    toastTestId.value = undefined
-  }, 2800)
 }
 
 function bumpPage() {
@@ -577,14 +569,12 @@ function closeModals() {
   paletteOpen.value = false
   permMenu.value = false
   passwordValue.value = ''
-  passwordReveal.value = false
   passwordError.value = ''
 }
 
 function openPassword(ctx: NonNullable<typeof passwordCtx.value>) {
   passwordCtx.value = ctx
   passwordValue.value = ''
-  passwordReveal.value = false
   passwordError.value = ''
   passwordOpen.value = true
   showNew.value = false
@@ -1529,7 +1519,6 @@ onUnmounted(() => {
   window.removeEventListener('keydown', onGlobalKey)
   window.removeEventListener('forgeself-terminal-open', onExternalOpen)
   document.removeEventListener('click', closeQuickMenuOnOutside)
-  if (toastTimer) clearTimeout(toastTimer)
   for (const id of [...pollTimers.keys()]) stopPoll(id)
   stopAssistantWatch()
 })
@@ -1591,7 +1580,13 @@ function approvalTitle(ap: Approval) {
 
       <div :class="layoutClass">
         <aside v-if="pageState === 'ready' || pageState === 'empty'" class="glass side">
-          <input data-testid="st-profile-search" placeholder="搜索配置、主机或标签" v-model="profileQuery" />
+          <el-input
+            v-model="profileQuery"
+            class="st-ep-input"
+            data-testid="st-profile-search"
+            placeholder="搜索配置、主机或标签"
+            clearable
+          />
           <div class="types">
             <el-button text :class="{ on: profileFilter === 'all' }" data-testid="st-filter-all" @click="profileFilter = 'all'">全部</el-button>
             <el-button text :class="{ on: profileFilter === 'local' }" data-testid="st-filter-local" @click="profileFilter = 'local'">本机</el-button>
@@ -1730,7 +1725,7 @@ function approvalTitle(ap: Approval) {
                   </div>
                   <div class="prompt-line" data-testid="st-prompt-line" @click.stop="focusPrompt">
                     <span class="prompt-ps1" data-testid="st-prompt-ps1">{{ ps1(active) }}</span>
-                    <input
+                    <ElInput
                       class="prompt-input"
                       data-testid="st-command-input"
                       spellcheck="false"
@@ -1844,7 +1839,13 @@ function approvalTitle(ap: Approval) {
               </div>
             </template>
             <template v-else>
-              <input data-testid="st-history-search" v-model="historyQuery" placeholder="搜索历史" />
+              <el-input
+                v-model="historyQuery"
+                class="st-ep-input"
+                data-testid="st-history-search"
+                placeholder="搜索历史"
+                clearable
+              />
               <button
                 v-for="(c, i) in (active?.history ?? []).filter((x: string) => !historyQuery || x.includes(historyQuery)).slice().reverse()"
                 :key="i + c"
@@ -1862,10 +1863,19 @@ function approvalTitle(ap: Approval) {
       </div>
     </main>
 
-    <div v-if="showNew || passwordOpen || visibleApproval || paletteOpen" class="mask show" @click="visibleApproval ? cancelApproval() : passwordOpen ? cancelPassword() : closeModals()" />
+    <div v-if="paletteOpen" class="mask show" @click="paletteOpen = false" />
 
-    <div v-if="showNew" class="glass-strong modal show" role="dialog">
-      <div class="sec-title">新建会话</div>
+    <el-dialog
+      v-model="showNew"
+      title="新建会话"
+      append-to-body
+      align-center
+      class="st-dialog"
+      data-testid="st-new-session-dialog"
+      :close-on-click-modal="false"
+      width="520px"
+      @closed="closeModals"
+    >
       <div class="types">
         <el-button text :class="{ on: newKind === 'local' }" @click="newKind = 'local'">本机壳</el-button>
         <el-button text :class="{ on: newKind === 'ssh' }" @click="newKind = 'ssh'">SSH</el-button>
@@ -1874,15 +1884,19 @@ function approvalTitle(ap: Approval) {
       <template v-if="newKind !== 'ssh'">
         <div class="field">
           <label>外壳</label>
-          <select v-model="newShellId">
-            <option v-for="sh in (shells.length ? shells : [{ id: 'bash', displayName: 'bash', available: true }])" :key="sh.id" :value="sh.id" :disabled="!sh.available">
-              {{ sh.displayName }}{{ sh.available ? '' : '（不可用）' }}
-            </option>
-          </select>
+          <el-select v-model="newShellId" class="st-ep-input grow" data-testid="st-new-shell">
+            <el-option
+              v-for="sh in (shells.length ? shells : [{ id: 'bash', displayName: 'bash', available: true }])"
+              :key="sh.id"
+              :value="sh.id"
+              :label="`${sh.displayName}${sh.available ? '' : '（不可用）'}`"
+              :disabled="!sh.available"
+            />
+          </el-select>
         </div>
         <div class="field">
           <label>起始目录</label>
-          <input v-model="newCwd" placeholder="用户主目录" />
+          <el-input v-model="newCwd" class="st-ep-input" data-testid="st-new-cwd" placeholder="用户主目录" />
         </div>
         <div v-if="newKind === 'pty'" class="key-hint" data-testid="st-pty-hint">
           真终端（ConPTY）：ANSI 直渲、双向键入、窗口随面板自适应。关闭标签或断线仅脱离会话，进程保留，重开可回放并继续。
@@ -1891,80 +1905,127 @@ function approvalTitle(ap: Approval) {
       <template v-else>
         <div class="field">
           <label>主机</label>
-          <input data-testid="st-ssh-host" v-model="newHost" placeholder="host.example" />
+          <el-input v-model="newHost" class="st-ep-input" data-testid="st-ssh-host" placeholder="host.example" />
         </div>
         <div class="grid2">
           <div class="field">
             <label>端口</label>
-            <input type="number" v-model.number="newPort" />
+            <el-input-number v-model="newPort" class="st-ep-input-number" data-testid="st-ssh-port" :controls="false" />
           </div>
           <div class="field">
             <label>用户</label>
-            <input v-model="newUser" />
+            <el-input v-model="newUser" class="st-ep-input" data-testid="st-ssh-user" />
           </div>
         </div>
         <div class="field">
           <label>认证</label>
-          <select v-model="newAuth">
-            <option value="key">私钥（推荐，存宿主凭据库）</option>
-            <option value="interactive">交互式密码</option>
-          </select>
+          <el-select v-model="newAuth" class="st-ep-input grow" data-testid="st-ssh-auth">
+            <el-option value="key" label="私钥（推荐，存宿主凭据库）" />
+            <el-option value="interactive" label="交互式密码" />
+          </el-select>
         </div>
         <div v-if="newAuth === 'key'" class="field">
           <label>凭据句柄或本机私钥路径</label>
-          <select v-model="newSecretId">
-            <option value="">选择已导入的宿主凭据…</option>
-            <option v-for="sec in secrets" :key="sec.id" :value="sec.id">{{ sec.label }} · {{ sec.fingerprint }}</option>
-          </select>
-          <input v-model="newIdentityFile" placeholder="或填写本机 identityFile，例如 ~/.ssh/id_ed25519" style="margin-top:6px" />
+          <el-select v-model="newSecretId" class="st-ep-input grow" data-testid="st-ssh-secret" clearable placeholder="选择已导入的宿主凭据…">
+            <el-option v-for="sec in secrets" :key="sec.id" :value="sec.id" :label="`${sec.label} · ${sec.fingerprint}`" />
+          </el-select>
+          <el-input v-model="newIdentityFile" class="st-ep-input" data-testid="st-ssh-identity" placeholder="或填写本机 identityFile，例如 ~/.ssh/id_ed25519" style="margin-top:6px" />
           <div class="key-hint">密钥由宿主凭据库保管。不会提供「记住密码」。缺材料时无法创建（credential_required）。</div>
         </div>
         <div v-else class="key-hint">交互式密码确认后再创建标签，取消不建标签。不会记住密码。</div>
       </template>
       <div class="field">
         <label>可选标题</label>
-        <input v-model="newTitle" :placeholder="newKind === 'local' ? newShellId : (newUser && newHost ? `${newUser}@${newHost}` : 'user@host')" />
+        <el-input
+          v-model="newTitle"
+          class="st-ep-input"
+          data-testid="st-new-title"
+          :placeholder="newKind === 'local' ? newShellId : (newUser && newHost ? `${newUser}@${newHost}` : 'user@host')"
+        />
       </div>
       <div v-if="newError" class="err-text">{{ newError }}</div>
-      <div class="row" style="justify-content:flex-end;margin-top:12px">
-        <el-button class="btn"  @click="showNew = false">取消</el-button>
-        <el-button type="primary" class="btn primary"  data-testid="st-new-session-submit" @click="submitNew">打开</el-button>
-      </div>
-    </div>
+      <template #footer>
+        <div class="row" style="justify-content:flex-end;margin-top:0">
+          <el-button class="btn" @click="showNew = false">取消</el-button>
+          <el-button type="primary" class="btn primary" data-testid="st-new-session-submit" @click="submitNew">打开</el-button>
+        </div>
+      </template>
+    </el-dialog>
 
-    <div v-if="passwordOpen && passwordCtx" class="glass-strong modal show" role="dialog">
-      <div class="sec-title">输入 SSH 密码</div>
+    <el-dialog
+      v-if="passwordCtx"
+      :model-value="passwordOpen"
+      title="输入 SSH 密码"
+      append-to-body
+      align-center
+      class="st-dialog"
+      data-testid="st-ssh-password-dialog"
+      :close-on-click-modal="false"
+      width="520px"
+      @update:model-value="(open: boolean) => { if (!open) cancelPassword() }"
+    >
       <div class="muted mono">{{ passwordCtx.user }}@{{ passwordCtx.host }}:{{ passwordCtx.port }}</div>
       <div class="key-hint">推荐改用密钥登录，由宿主凭据库保管。不会记住密码，关闭后即焚。</div>
       <div class="field">
         <label>密码</label>
-        <input data-testid="st-ssh-password" :type="passwordReveal ? 'text' : 'password'" v-model="passwordValue" autocomplete="off" />
-        <label class="muted"><input type="checkbox" v-model="passwordReveal" /> 显示密码</label>
+        <el-input
+          v-model="passwordValue"
+          class="st-ep-input"
+          data-testid="st-ssh-password"
+          type="password"
+          show-password
+          autocomplete="off"
+        />
       </div>
       <div v-if="passwordError" class="err-text">{{ passwordError }}</div>
-      <div class="row" style="justify-content:flex-end;margin-top:12px">
-        <el-button class="btn"  data-testid="st-ssh-cancel" @click="cancelPassword">取消</el-button>
-        <el-button type="primary" class="btn primary"  data-testid="st-ssh-connect" @click="confirmPassword">连接</el-button>
-      </div>
-    </div>
+      <template #footer>
+        <div class="row" style="justify-content:flex-end;margin-top:0">
+          <el-button class="btn" data-testid="st-ssh-cancel" @click="cancelPassword">取消</el-button>
+          <el-button type="primary" class="btn primary" data-testid="st-ssh-connect" @click="confirmPassword">连接</el-button>
+        </div>
+      </template>
+    </el-dialog>
 
-    <div v-if="visibleApproval" class="glass-strong modal show" role="dialog">
-      <div class="sec-title">{{ approvalTitle(visibleApproval) }}</div>
+    <el-dialog
+      v-if="visibleApproval"
+      :model-value="true"
+      :title="approvalTitle(visibleApproval)"
+      append-to-body
+      align-center
+      class="st-dialog"
+      data-testid="st-approval-dialog"
+      :close-on-click-modal="false"
+      width="520px"
+      @update:model-value="(open: boolean) => { if (!open) void cancelApproval() }"
+    >
       <pre class="mono" data-testid="st-approval-cmd">{{ visibleApproval.command }}</pre>
       <div class="key-hint">默认权限闸为 AskWrite。取消不执行，草稿可留在提示符。</div>
-      <div class="row" style="justify-content:flex-end;margin-top:12px">
-        <el-button class="btn"  data-testid="st-approval-cancel" @click="cancelApproval">取消</el-button>
-        <el-button type="primary" class="btn primary"  data-testid="st-approval-confirm" @click="confirmApproval">批准并运行</el-button>
-      </div>
-    </div>
+      <template #footer>
+        <div class="row" style="justify-content:flex-end;margin-top:0">
+          <el-button class="btn" data-testid="st-approval-cancel" @click="cancelApproval">取消</el-button>
+          <el-button type="primary" class="btn primary" data-testid="st-approval-confirm" @click="confirmApproval">批准并运行</el-button>
+        </div>
+      </template>
+    </el-dialog>
 
     <div v-if="paletteOpen" class="glass-strong palette show">
-      <input data-testid="st-palette-input" v-model="paletteQuery" placeholder="搜索命令…" @keydown.enter.prevent="runPalette()" @keydown.esc.prevent="paletteOpen = false" />
-      <button v-for="(it, i) in paletteItems" :key="it.id" type="button" class="pal-item" :class="{ on: i === paletteIndex }" @click="runPalette(i)">
+      <ElInput
+        data-testid="st-palette-input"
+        v-model="paletteQuery"
+        placeholder="搜索命令…"
+        @keydown.enter.prevent="runPalette()"
+        @keydown.esc.prevent="paletteOpen = false"
+      />
+      <ElButton
+        v-for="(it, i) in paletteItems"
+        :key="it.id"
+        text
+        class="pal-item"
+        :class="{ on: i === paletteIndex }"
+        @click="runPalette(i)"
+      >
         {{ it.label }}
-      </button>
+      </ElButton>
     </div>
-
-    <div v-if="toastText" class="glass-strong toast show" :data-testid="toastTestId">{{ toastText }}</div>
   </div>
 </template>

@@ -139,7 +139,10 @@ interface ProjectsBody {
 // （实测 500：System.Data.SQLite.SQLiteException "database is locked"）
 test.describe.configure({ mode: 'serial' })
 
-/** ElMessageBox 点按钮（按文案）。 */
+/**
+ * ElMessageBox 点按钮（按文案）。
+ * 二次确认统一走 `Plugins/Sems/web/src/confirm.ts`（与 quick-links / file-tools EP 迁移一致，禁 window.confirm）。
+ */
 async function clickMessageBoxButton(page: Page, label: string): Promise<void> {
   const box = page.locator('.el-message-box')
   await expect(box).toBeVisible({ timeout: 10_000 })

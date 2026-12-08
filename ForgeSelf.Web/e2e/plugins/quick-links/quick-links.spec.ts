@@ -18,8 +18,7 @@ import { test, expect, type Page } from '@playwright/test'
  *       新增链接时弹窗内动态新增分类（回归 #3）、
  *       删除分类确认框级联提示其下链接数量（回归 #4）。
  *
- * 注意：本插件已移除原生 confirm()/alert()，改用统一自定义 ConfirmHost/ToastHost，
- *       e2e 中删除动作须点击自定义确认框 `.confirm-box .ok`，不再监听原生 dialog。
+ * 注意：确认/提示走 Element Plus MessageBox / Message；e2e 删除等操作点击 `.el-message-box` 内按钮。
  */
 
 const BACKEND = 'http://localhost:51888/api/quicklinks'
@@ -129,7 +128,7 @@ test.describe('快捷链接插件（真实运行宿主 51888）', () => {
 
       // 添加
       await page.locator('.action-btn.add-btn').click()
-      const addModal = page.locator('.modal-container').filter({ hasText: '添加链接' })
+      const addModal = page.locator('.el-dialog.link-form-dialog').filter({ hasText: '添加链接' })
       await expect(addModal).toBeVisible()
       await addModal.locator('input').nth(0).fill(name)
       await addModal.locator('input').nth(1).fill('https://example.com')
@@ -150,7 +149,7 @@ test.describe('快捷链接插件（真实运行宿主 51888）', () => {
       const card = page.locator('.link-card').filter({ hasText: name })
       await card.hover()
       await page.getByRole('button', { name: `编辑 ${name}` }).click()
-      const editModal = page.locator('.modal-container').filter({ hasText: '编辑链接' })
+      const editModal = page.locator('.el-dialog.link-form-dialog').filter({ hasText: '编辑链接' })
       await expect(editModal).toBeVisible()
       await editModal.locator('input').nth(0).fill(edited)
       const updateResp = page.waitForResponse(
@@ -165,12 +164,12 @@ test.describe('快捷链接插件（真实运行宿主 51888）', () => {
       const card2 = page.locator('.link-card').filter({ hasText: edited })
       await card2.hover()
       await page.getByRole('button', { name: `删除 ${edited}` }).click()
-      const confirmBox = page.locator('.confirm-box')
+      const confirmBox = page.locator('.el-message-box')
       await expect(confirmBox).toBeVisible()
       const delResp = page.waitForResponse(
         (r) => r.request().method() === 'DELETE' && new RegExp(`/api/quicklinks/${linkId}`).test(r.url()),
       )
-      await confirmBox.locator('.ok').click()
+      await confirmBox.getByRole('button', { name: '删除' }).click()
       await delResp
       await expect(confirmBox).toBeHidden()
       await expect(page.getByText(edited, { exact: true })).toBeHidden({ timeout: 10000 })
@@ -195,7 +194,7 @@ test.describe('快捷链接插件（真实运行宿主 51888）', () => {
     try {
       await openQuickLinks(page)
       await page.locator('.action-btn.add-btn').click()
-      const addModal = page.locator('.modal-container').filter({ hasText: '添加链接' })
+      const addModal = page.locator('.el-dialog.link-form-dialog').filter({ hasText: '添加链接' })
       await expect(addModal).toBeVisible()
 
       // 点击「+」新增分类按钮 → 内联输入框出现
@@ -219,8 +218,8 @@ test.describe('快捷链接插件（真实运行宿主 51888）', () => {
 
       // 确认后内联输入消失、下拉自动选中新分类
       await expect(addModal.locator('.add-cat-inline')).toBeHidden()
-      const sel = addModal.locator('select.form-select')
-      await expect(sel).toHaveValue(String(createdCatId))
+      const sel = addModal.locator('#link-category')
+      await expect(sel).toContainText(catName)
 
       // 取消关闭弹窗（不真正创建链接）
       await addModal.getByRole('button', { name: '取消' }).click()
@@ -252,11 +251,11 @@ test.describe('快捷链接插件（真实运行宿主 51888）', () => {
       await catItem.hover()
       await catItem.getByRole('button', { name: '删除分类' }).click()
       // 自定义确认框出现，并提示将连带删除其下的 2 条链接
-      const confirmBox = page.locator('.confirm-box')
+      const confirmBox = page.locator('.el-message-box')
       await expect(confirmBox).toBeVisible()
-      await expect(confirmBox.locator('.confirm-message')).toContainText('2 条链接')
+      await expect(confirmBox.locator('.el-message-box__message')).toContainText('2 条链接')
       // 取消，不真正删除
-      await confirmBox.locator('.cancel').click()
+      await confirmBox.getByRole('button', { name: '取消' }).click()
       await expect(confirmBox).toBeHidden()
       expect(errors, `页面出现错误: ${errors.join(' | ')}`).toHaveLength(0)
     } finally {

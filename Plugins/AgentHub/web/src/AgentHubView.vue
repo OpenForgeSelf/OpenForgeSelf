@@ -85,6 +85,7 @@ import AgentHubConversation from './AgentHubConversation.vue'
 import AgentHubEventStream from './AgentHubEventStream.vue'
 import RuntimeBrandIcon from './RuntimeBrandIcon.vue'
 import { flattenMarkdown, previewText } from './friendlyStream'
+import { confirmAction } from './confirm'
 
 /** 当前页签。会话不再单独成页，随任务详情展示。 */
 type TabKey = 'delegate' | 'tasks' | 'runtimes'
@@ -180,6 +181,13 @@ async function submitForm(body: AgentSaveRequest, id: number | null) {
 
 async function removeAgent(a: AgentDto) {
   if (a.id == null) return
+  const ok = await confirmAction({
+    title: '删除 Agent',
+    message: `确定删除「${a.name}」？登记与授信信息将一并移除，且不可恢复。`,
+    confirmText: '删除',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await deleteAgent(a.id)
     await loadAgents()
@@ -227,6 +235,13 @@ async function submitTrust() {
 
 async function revokeTrust(a: AgentDto) {
   if (a.id == null) return
+  const ok = await confirmAction({
+    title: '取消授信',
+    message: `取消「${a.name}」的授信后，权限申请将重新走人工审批。确定继续？`,
+    confirmText: '取消授信',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await setTrust(a.id, false, [])
     await loadAgents()
@@ -726,6 +741,13 @@ async function refreshPending(id: number) {
 
 async function doCancel(t: TaskDto) {
   if (t.id == null) return
+  const ok = await confirmAction({
+    title: '取消任务',
+    message: `确定请求取消任务 ${t.taskKey}？运行中的 Agent 将尽快退出。`,
+    confirmText: '取消任务',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await cancelTask(t.id)
     setMsg(`已请求取消 ${t.taskKey}`)
@@ -1078,6 +1100,13 @@ async function runSessionAbort() {
 async function runSessionClose() {
   const key = activeSessionKey.value
   if (!key || sessionClosed(activeSession.value)) return
+  const ok = await confirmAction({
+    title: '关闭会话',
+    message: `关闭会话 ${key} 后将无法 Steer 续接。确定关闭？`,
+    confirmText: '关闭',
+    danger: true,
+  })
+  if (!ok) return
   const requestId = ++sessionActionSeq
   sessionBusy.value = true
   try {

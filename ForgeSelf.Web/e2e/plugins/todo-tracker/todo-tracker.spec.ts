@@ -1,3 +1,9 @@
+/**
+ * TodoTracker 插件 e2e（globalSetup 环境）。
+ *
+ * 注意：确认/提示走 Element Plus MessageBox / Message；需要点确认的用例应点击
+ * `.el-message-box` 内按钮（勿再依赖已删除的 NotifyHost `data-test=confirm-*`）。
+ */
 import { test, expect, type Page } from '@playwright/test'
 import { mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -76,7 +82,9 @@ test.describe('TodoTracker 插件主链路冒烟', () => {
       await expect(page.locator('.tt-item', { hasText: title }).locator('[data-test="list-soft-hint"]')).not.toContainText(/^还缺/)
 
       await page.locator('.tt-view-switch').getByRole('button', { name: '列表' }).click()
-      await page.locator('.tt-item', { hasText: title }).locator('select[aria-label="流转阶段"]').selectOption('Ready')
+      const stageSelect = page.locator('.tt-item', { hasText: title }).locator('.tt-stage-select')
+      await stageSelect.click()
+      await page.getByRole('option', { name: '就绪' }).click()
       await expect.poll(async () => (await api<{ stage: string }>(`/api/todos/${task.id}`)).stage).toBe('Ready')
       await page.locator('.tt-pipeline-step', { hasText: '草稿' }).click()
 

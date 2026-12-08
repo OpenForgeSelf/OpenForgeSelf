@@ -6,6 +6,7 @@
  * 内嵌原 CommandList 组件保留命令增删改与启动（sems 原有能力）。
  */
 import { computed } from 'vue'
+import { ElInput } from 'element-plus'
 import { ic } from '../icons'
 import {
   store, currentProject, projectDeps, loadProjects, toast, go,
@@ -37,7 +38,7 @@ function onRun() {
     <div class="proj-tools">
       <label class="search">
         <span v-html="ic('search', 'sm')"></span>
-        <input v-model="store.depFilter" placeholder="搜索命令 / 脚本" aria-label="搜索依赖" />
+        <el-input v-model="store.depFilter" placeholder="搜索命令 / 脚本" aria-label="搜索依赖" />
       </label>
     </div>
   </div>

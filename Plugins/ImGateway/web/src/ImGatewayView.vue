@@ -5,8 +5,8 @@
  *   右栏消息线程（in=左气泡 / out=右气泡 / error 失败标记 + ErrorText 摘要 / beforeId 加载更多 / 12s 增量轮询）。
  * - 配置视图：v2.0.0 既有通道卡 + 扫码模态 + 保存逻辑原样迁移（功能一条不减）。
  *
- * 约束（plugin-development 铁律 §4）：插件是独立预编译产物，不能用 <ElXxx>，
- * 一律原生 HTML + --el-* / design token 变量（零裸色值）；滚动容器子区块 flex-shrink:0。
+ * 约束：插件是独立预编译产物，EP 组件须 SFC 显式 import（宿主 exposeSharedDeps 已暴露清单内）；
+ * 样式一律 --el-* / design token（零裸色值）；滚动容器子区块 flex-shrink:0。
  */
 
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
@@ -18,7 +18,8 @@ import {
 import ChatList from './components/ChatList.vue'
 import ChatThread from './components/ChatThread.vue'
 import TagListInput from './components/TagListInput.vue'
-import { ElButton } from 'element-plus'
+import { ElButton, ElDialog, ElInput, ElInputNumber, ElOption, ElSelect, ElSwitch } from 'element-plus'
+import { showToast } from './toast'
 
 /** 企微单通道配置（camelCase 与后端 STJ 命名一致）。 */
 interface WeComConfigDto {
@@ -91,8 +92,6 @@ const config = reactive<GatewayConfigDto>({
 })
 const statuses = ref<StatusDto[]>([])
 const saving = ref(false)
-const message = ref('')
-const messageType = ref<'ok' | 'err'>('ok')
 /** 本插件运行版本（从宿主 /api/plugin 读，界面展示「自身版本」，便于排查版本错位）。 */
 const pluginVersion = ref('')
 /** 智能体名册（FR-7 默认 Agent 下拉数据源：GET /api/agents，仅列 IsEnabled）。 */
@@ -196,7 +195,6 @@ function clearScanTimer() {
 
 function closeScanAuth() {
   clearScanTimer()
-  scanOpen.value = false
   scan.value = null
 }
 
@@ -246,8 +244,7 @@ async function load() {
 }
 
 function setMsg(text: string, type: 'ok' | 'err' = 'ok') {
-  message.value = text
-  messageType.value = type
+  showToast(text, type === 'err' ? 'error' : 'success')
 }
 
 /** 轮询间隔行内校验（FR-7 规格 §2：整数 3–3600；输入即时红字反馈 + 保存阻断）。 */
@@ -281,7 +278,6 @@ async function save() {
     return
   }
   saving.value = true
-  message.value = ''
   try {
     await saveConfig(config)
     await load()
@@ -458,10 +454,6 @@ async function pollThread(): Promise<void> {
       <div class="ig-subtitle">企业微信「智能机器人」WebSocket 长连接，统一接入 AI Agent。</div>
     </header>
 
-    <div v-if="message" class="ig-alert" :class="messageType === 'err' ? 'ig-alert--err' : 'ig-alert--ok'">
-      {{ message }}
-    </div>
-
     <!-- ============ 会话视图（默认） ============ -->
     <div v-show="viewMode === 'chats'" class="ig-chat">
       <aside class="ig-chat__side">
@@ -529,17 +521,29 @@ async function pollThread(): Promise<void> {
             </div>
             <div class="ig-channel__desc">长连接形态：本端主动外连 wss，无需公网 IP / 回调域名</div>
          </div>
-          <label class="ig-switch">
-            <input type="checkbox" v-model="config.weCom.enabled" />
-            <span class="ig-switch__track"></span>
-          </label>
+          <el-switch
+            v-model="config.weCom.enabled"
+            class="ig-switch"
+            data-test="wecom-enabled-switch"
+          />
         </div>
 
         <div class="ig-field">
           <label>BotId（智能机器人 ID）</label>
-          <input v-model="config.weCom.botId" placeholder="在企微后台开启「API 模式-长连接」后获得" />
+          <el-input
+            v-model="config.weCom.botId"
+            class="ig-ep-control"
+            data-test="wecom-bot-id"
+            placeholder="在企微后台开启「API 模式-长连接」后获得"
+          />
           <label>Secret（长连接专用密钥）</label>
-          <input v-model="config.weCom.secret" type="password" placeholder="长连接 Secret，非应用 Secret" />
+          <el-input
+            v-model="config.weCom.secret"
+            class="ig-ep-control"
+            type="password"
+            show-password
+            placeholder="长连接 Secret，非应用 Secret"
+          />
           <div class="ig-scan-row">
             <el-button class="ig-btn ig-btn--scan" :disabled="scanning" @click="openScanAuth">
               {{ scanning ? '正在拉起…' : '扫码授权（自动回填）' }}
@@ -555,9 +559,13 @@ async function pollThread(): Promise<void> {
 
         <div class="ig-bind">
           <label>绑定 AgentId（留空=默认）</label>
-          <input v-model="config.weCom.boundAgentId" placeholder="可选，指定某 Agent 应答" />
+          <el-input v-model="config.weCom.boundAgentId" class="ig-ep-control" placeholder="可选，指定某 Agent 应答" />
           <label>绑定 ChatModel（provider:modelId，留空=默认）</label>
-          <input v-model="config.weCom.boundChatModelId" placeholder="可选，如 openai:gpt-4o" />
+          <el-input
+            v-model="config.weCom.boundChatModelId"
+            class="ig-ep-control"
+            placeholder="可选，如 openai:gpt-4o"
+          />
         </div>
 
         <!-- 长连接状态灯（websocket 形态，v2.0.0 起唯一形态，恒展示） -->
@@ -591,10 +599,7 @@ async function pollThread(): Promise<void> {
             </div>
             <div class="ig-channel__desc">带前缀的 IM 消息派给 AI Agent 执行，完成后自动回复；支持 IM 审批关键字决策</div>
           </div>
-          <label class="ig-switch">
-            <input type="checkbox" v-model="config.weCom.taskGateway!.enabled" />
-            <span class="ig-switch__track"></span>
-          </label>
+          <el-switch v-model="config.weCom.taskGateway!.enabled" class="ig-switch" />
         </div>
 
         <div class="ig-field">
@@ -614,28 +619,28 @@ async function pollThread(): Promise<void> {
           />
           <label>默认 Agent</label>
           <div class="ig-tg-agent">
-            <select
+            <el-select
               v-model="config.weCom.taskGateway!.defaultAgentId"
-              class="ig-select"
+              class="ig-ep-control ig-ep-select"
               :disabled="!config.weCom.taskGateway!.enabled || agentsFailed"
               aria-label="默认 Agent"
             >
-              <option value="">跟随会话绑定</option>
-              <option v-for="a in agents" :key="a.id" :value="a.id">{{ a.name }}</option>
-            </select>
+              <el-option label="跟随会话绑定" value="" />
+              <el-option v-for="a in agents" :key="a.id" :label="a.name" :value="a.id" />
+            </el-select>
             <span v-if="agentsFailed" class="ig-inline-hint">名册加载失败，可留空走默认链</span>
           </div>
           <label>轮询间隔</label>
           <div class="ig-poll">
-            <input
-              v-model.number="config.weCom.taskGateway!.pollIntervalSeconds"
-              type="number"
+            <el-input-number
+              v-model="config.weCom.taskGateway!.pollIntervalSeconds"
               class="ig-poll__input"
-              min="3"
-              max="3600"
-              step="1"
-              aria-label="轮询间隔秒数"
+              :min="3"
+              :max="3600"
+              :step="1"
               :disabled="!config.weCom.taskGateway!.enabled"
+              aria-label="轮询间隔秒数"
+              controls-position="right"
             />
             <span class="ig-poll__unit">秒</span>
           </div>
@@ -648,14 +653,11 @@ async function pollThread(): Promise<void> {
               <div class="ig-tg-approval__label">IM 审批</div>
               <div class="ig-tg-approval__desc">任务卡住时经 IM 推送审批卡，回复关键字即可决策</div>
             </div>
-            <label class="ig-switch">
-              <input
-                type="checkbox"
-                v-model="config.weCom.taskGateway!.imApprovalEnabled"
-                :disabled="!config.weCom.taskGateway!.enabled"
-              />
-              <span class="ig-switch__track"></span>
-            </label>
+            <el-switch
+              v-model="config.weCom.taskGateway!.imApprovalEnabled"
+              class="ig-switch"
+              :disabled="!config.weCom.taskGateway!.enabled"
+            />
           </div>
           <div v-if="!config.weCom.taskGateway!.imApprovalEnabled" class="ig-tg-sub-off-hint">
             IM 审批未启用，关键字暂不生效
@@ -692,37 +694,38 @@ async function pollThread(): Promise<void> {
       </footer>
     </div>
 
-    <!-- 扫码授权弹窗（原生模态：无 EP 组件依赖，仅 --el-* token） -->
-    <div v-if="scanOpen" class="ig-modal" @click.self="closeScanAuth">
-      <div class="ig-modal__box">
-        <div class="ig-modal__head">
-          <span>扫码授权企业微信智能机器人</span>
-          <el-button text circle class="ig-btn ig-btn--close" @click="closeScanAuth">✕</el-button>
-        </div>
-        <div class="ig-modal__body">
-          <div class="ig-scan-state">{{ scanText() }}</div>
+  </div>
 
-          <template v-if="scan && scan.state !== 'failed'">
-            <pre v-if="scan.qrText" class="ig-qr">{{ scan.qrText }}</pre>
-            <a v-if="scan.qrLink" class="ig-qr-link" :href="scan.qrLink" target="_blank" rel="noopener">
-              打不开二维码？点此打开扫码链接
-            </a>
-            <div class="ig-scan-tip">用手机企业微信扫一上方二维码，确认创建/授权机器人（勾选数据能力）。</div>
-          </template>
+  <el-dialog
+    v-model="scanOpen"
+    title="扫码授权企业微信智能机器人"
+    append-to-body
+    class="ig-scan-dialog"
+    :close-on-click-modal="false"
+    @closed="closeScanAuth"
+  >
+    <div class="ig-scan-body">
+      <div class="ig-scan-state">{{ scanText() }}</div>
 
-          <div v-if="scan && scan.state === 'succeeded'" class="ig-scan-ok">
-            已自动回填并保存 BotId：{{ scan.botId }}，长连接已按新凭据重建。可关闭本窗口。
-          </div>
-          <div v-if="scan && scan.state === 'failed'" class="ig-scan-err">
-            {{ scan.error || '授权失败，请重试或改用手填' }}
-          </div>
-        </div>
-        <div class="ig-modal__foot">
-          <el-button class="ig-btn" @click="closeScanAuth">关闭</el-button>
-        </div>
+      <template v-if="scan && scan.state !== 'failed'">
+        <pre v-if="scan.qrText" class="ig-qr">{{ scan.qrText }}</pre>
+        <a v-if="scan.qrLink" class="ig-qr-link" :href="scan.qrLink" target="_blank" rel="noopener">
+          打不开二维码？点此打开扫码链接
+        </a>
+        <div class="ig-scan-tip">用手机企业微信扫一上方二维码，确认创建/授权机器人（勾选数据能力）。</div>
+      </template>
+
+      <div v-if="scan && scan.state === 'succeeded'" class="ig-scan-ok">
+        已自动回填并保存 BotId：{{ scan.botId }}，长连接已按新凭据重建。可关闭本窗口。
+      </div>
+      <div v-if="scan && scan.state === 'failed'" class="ig-scan-err">
+        {{ scan.error || '授权失败，请重试或改用手填' }}
       </div>
     </div>
-  </div>
+    <template #footer>
+      <el-button @click="scanOpen = false">关闭</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <style>
@@ -796,24 +799,6 @@ async function pollThread(): Promise<void> {
   color: var(--el-text-color-regular);
   line-height: 1.5;
 }
-.ig-alert {
-  padding: 10px 14px;
-  border-radius: var(--el-border-radius-base);
-  margin-bottom: 14px;
-  font-size: 13px;
-  flex-shrink: 0;
-}
-.ig-alert--ok {
-  background: color-mix(in srgb, var(--el-color-success) 14%, transparent);
-  color: var(--el-color-success);
-  border: 1px solid color-mix(in srgb, var(--el-color-success) 32%, transparent);
-}
-.ig-alert--err {
-  background: color-mix(in srgb, var(--el-color-error) 14%, transparent);
-  color: var(--el-color-error);
-  border: 1px solid color-mix(in srgb, var(--el-color-error) 32%, transparent);
-}
-
 /* ============ 会话视图（聊天式双栏） ============ */
 .ig-chat {
   flex: 1;
@@ -981,22 +966,13 @@ async function pollThread(): Promise<void> {
   font-size: 13px;
   color: var(--el-text-color-regular, var(--el-text-color-regular));
 }
-.ig-field input,
-.ig-bind input {
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--el-border-color);
-  border-radius: var(--el-border-radius-base);
-  background: var(--el-bg-color);
-  color: var(--el-text-color-primary);
-  font-size: 13px;
-  box-sizing: border-box;
-  outline: none;
+.ig-ep-control {
+  width: 100%;
+  min-width: 0;
 }
-.ig-field input:focus,
-.ig-bind input:focus {
-  border-color: var(--el-color-primary);
-  box-shadow: 0 0 0 3px var(--gold-tint);
+.ig-ep-select {
+  flex: 0 1 260px;
+  max-width: 100%;
 }
 /* 通道说明框（跨满两列栅格） */
 .ig-note {
@@ -1102,51 +1078,7 @@ async function pollThread(): Promise<void> {
   opacity: 0.6;
   cursor: not-allowed;
 }
-/* 扫码授权模态 */
-.ig-modal {
-  position: fixed;
-  inset: 0;
-  background: color-mix(in srgb, var(--el-bg-color-page) 60%, transparent);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2000;
-}
-.ig-modal__box {
-  background: var(--el-bg-color);
-  border-radius: var(--radius-xl);
-  border: 1px solid var(--el-border-color);
-  box-shadow: var(--shadow-xl);
-  width: min(560px, calc(100vw - 40px));
-  max-height: calc(100vh - 80px);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.ig-modal__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--el-border-color-lighter, var(--el-border-color));
-  font-family: var(--font-serif-cn, serif);
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-.ig-btn--close {
-  height: 24px;
-  padding: 0 8px;
-  border: none;
-  background: transparent;
-  font-size: 13px;
-  color: var(--el-text-color-regular);
-}
-.ig-modal__body {
-  padding: 16px;
-  overflow-y: auto;
+.ig-scan-body {
   font-size: 13px;
   color: var(--el-text-color-regular, var(--el-text-color-regular));
 }
@@ -1195,59 +1127,12 @@ async function pollThread(): Promise<void> {
   font-size: 13px;
   word-break: break-all;
 }
-.ig-modal__foot {
-  padding: 12px 16px;
-  border-top: 1px solid var(--el-border-color-lighter, var(--el-border-color));
-  display: flex;
-  justify-content: flex-end;
-}
 .ig-hint {
   font-size: 12px;
   color: var(--el-text-color-regular);
 }
-/* 原生开关（无 EP 组件）：checkbox 隐藏，用 track 表现 */
 .ig-switch {
-  position: relative;
-  display: inline-block;
-  width: 44px;
-  height: 24px;
   flex: none;
-}
-.ig-switch input {
-  position: absolute;
-  opacity: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  cursor: pointer;
-  /* 必须盖在 track 之上：track 是 absolute inset:0 且排在 input 之后，默认绘制在上层，
-     会拦截指针事件 → 真实控件（checkbox）点不到（自动化/辅助技术失效）。
-     提到上层后，点击开关任意位置都命中真实控件，视觉无变化（input 本身 opacity:0）。 */
-  z-index: 1;
-}
-.ig-switch__track {
-  position: absolute;
-  inset: 0;
-  background: var(--el-border-color);
-  border-radius: var(--el-border-radius-round, 9999px);
-  transition: background var(--dur-fast) var(--ease-out);
-}
-.ig-switch__track::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 20px;
-  height: 20px;
-  background: var(--el-bg-color);
-  border-radius: 50%;
-  transition: transform var(--dur-fast) var(--ease-out);
-}
-.ig-switch input:checked + .ig-switch__track {
-  background: var(--el-color-primary);
-}
-.ig-switch input:checked + .ig-switch__track::after {
-  transform: translateX(20px);
 }
 
 /* ============ 任务网关卡（PILOT-079 FR-7）：复用 .ig-channel 卡 + .ig-field 栅格，全 token 零裸色值 ============ */
@@ -1300,27 +1185,6 @@ async function pollThread(): Promise<void> {
   min-width: 0;
   flex-wrap: wrap;
 }
-.ig-select {
-  flex: 0 1 260px;
-  min-width: 0;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--el-border-color);
-  border-radius: var(--el-border-radius-base);
-  background: var(--el-bg-color);
-  color: var(--el-text-color-primary);
-  font-size: 13px;
-  box-sizing: border-box;
-  outline: none;
-}
-.ig-select:focus {
-  border-color: var(--el-color-primary);
-  box-shadow: 0 0 0 3px var(--gold-tint);
-}
-.ig-select:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
 .ig-poll {
   display: flex;
   align-items: center;
@@ -1329,24 +1193,8 @@ async function pollThread(): Promise<void> {
 }
 .ig-poll__input {
   flex: 0 0 140px;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--el-border-color);
-  border-radius: var(--el-border-radius-base);
-  background: var(--el-bg-color);
-  color: var(--el-text-color-primary);
-  font-size: 13px;
+  width: 140px;
   font-family: var(--font-mono, monospace);
-  box-sizing: border-box;
-  outline: none;
-}
-.ig-poll__input:focus {
-  border-color: var(--el-color-primary);
-  box-shadow: 0 0 0 3px var(--gold-tint);
-}
-.ig-poll__input:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
 }
 .ig-poll__unit {
   font-size: 12px;
@@ -1361,12 +1209,5 @@ async function pollThread(): Promise<void> {
   grid-column: 2;
   font-size: 12px;
   color: var(--el-color-error);
-}
-/* 开关禁用态：总开关 off 时子开关禁用（可见原因由分区提示行承担） */
-.ig-switch input:disabled {
-  cursor: not-allowed;
-}
-.ig-switch input:disabled + .ig-switch__track {
-  opacity: 0.6;
 }
 </style>

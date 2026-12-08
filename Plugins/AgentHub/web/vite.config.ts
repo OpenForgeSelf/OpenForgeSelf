@@ -3,16 +3,15 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 /**
- * Agent 中枢插件界面构建配置（契约与 AIAgent / DesignSystem / ImGateway 一致，specs/010-plugin-frontend-runtime）。
+ * Agent 中枢插件界面构建配置。
  *
  * 要点：
  * - 产物为标准 ESM（lib 模式，formats: ['es']），入口固定 dist/index.js。
  * - 共享依赖（vue / vue-router / pinia / element-plus）一律 external：
- *   由宿主页面 import map 解析到宿主同一份实例，避免 Vue 双实例。
- * - 组件可写 <ElXxx>：入口显式 import 对应组件样式（element-plus 为 devDependency），
- *   样式随本产物打进 style.css；组件运行时仍由宿主同一份实例提供。
- * - 主题约束（frontend-zero-custom-token）：不定义任何自定义颜色 token，
- *   全部走 var(--el-*)，需要透明度时用 color-mix(in srgb, var(--el-*) N%, transparent)。
+ *   产物内保留裸导入，由宿主页面的 import map 解析到宿主**同一份**实例，
+ *   从根本上避免 Vue 双实例导致的响应式失效。
+ * - 模板中的 EP 组件须在各 SFC 中显式从 element-plus 导入 ElXxx，
+ *   并在入口 index.ts 按需引入各组件的 style/css；仅限宿主 exposeSharedDeps 已暴露的符号。
  */
 export default defineConfig({
   plugins: [vue()],
@@ -31,7 +30,7 @@ export default defineConfig({
         entryFileNames: 'index.js',
         chunkFileNames: '[name].js',
         // 固定为 style.css：lib 模式下 CSS 是独立产物、不会被 JS 引用，
-        // 宿主加载器按「入口同目录的 style.css」约定注入 <link>。
+        // 宿主加载器按「入口同目录的 style.css」约定注入 <link>，名字必须稳定可预期。
         assetFileNames: 'style[extname]',
       },
     },

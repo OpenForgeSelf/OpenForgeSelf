@@ -8,24 +8,24 @@
       <label class="pdlg__field">
         <span>类型</span>
         <div class="pdlg__type">
-          <select v-model="typeMode" class="pdlg__select">
-            <option value="preset">预设</option>
-            <option value="custom">自定义</option>
-          </select>
+          <el-select v-model="typeMode" class="pdlg__select">
+            <el-option label="预设" value="preset" />
+            <el-option label="自定义" value="custom" />
+          </el-select>
           <template v-if="typeMode === 'preset'">
-            <select v-model="form.type" class="pdlg__select pdlg__select--grow">
-              <option v-for="o in presets" :key="o.value" :value="o.value">{{ o.label }}</option>
-            </select>
+            <el-select v-model="form.type" class="pdlg__select pdlg__select--grow">
+              <el-option v-for="o in presets" :key="o.value" :label="o.label" :value="o.value" />
+            </el-select>
           </template>
           <template v-else>
-            <input v-model.trim="form.type" class="pdlg__input pdlg__input--grow" type="text" placeholder="如：数据服务" />
+            <el-input v-model="form.type" class="pdlg__input pdlg__input--grow" placeholder="如：数据服务" />
           </template>
         </div>
       </label>
 
       <label class="pdlg__field">
         <span>描述</span>
-        <textarea v-model="form.description" class="pdlg__textarea" rows="3" placeholder="项目简介…"></textarea>
+        <el-input v-model="form.description" class="pdlg__textarea" type="textarea" :rows="3" placeholder="项目简介…" />
       </label>
 
       <label class="pdlg__field">
@@ -35,10 +35,9 @@
             {{ t }}
             <button class="pdlg__chip-x" @click="removeTag(t)">×</button>
           </span>
-          <input
+          <el-input
             v-model="tagDraft"
             class="pdlg__tag-field"
-            type="text"
             placeholder="输入后回车"
             @keydown.enter.prevent="commitTag"
             @keydown.comma.prevent="commitTag"
@@ -66,6 +65,7 @@
  * 保存调 PUT api/projects/{id}（body: ProjectUpdate）。
  */
 import { computed, ref, watch } from 'vue'
+import { ElButton, ElInput, ElOption, ElSelect } from 'element-plus'
 import { apiPut } from './http'
 import type { ProjectInfo, ProjectUpdate } from './types'
 

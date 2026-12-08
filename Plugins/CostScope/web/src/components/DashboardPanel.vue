@@ -7,6 +7,7 @@
  * 2. 主聊天链路不可观测（`coverage.mainChatObservable === false`）时**必须**显示说明。
  */
 import { onMounted, ref } from 'vue'
+import { ElButton } from 'element-plus'
 import { costApi, type CostOverview, type DailyPoint, type DimensionItem, type ErrorStats, type LatencyStats } from '../http'
 
 const loading = ref(false)
@@ -201,9 +202,9 @@ onMounted(load)
       </article>
     </div>
 
-    <el-button size="small" :disabled="loading" @click="load">
+    <ElButton size="small" :disabled="loading" @click="load">
       {{ loading ? '刷新中…' : '刷新' }}
-    </el-button>
+    </ElButton>
   </section>
 </template>
 

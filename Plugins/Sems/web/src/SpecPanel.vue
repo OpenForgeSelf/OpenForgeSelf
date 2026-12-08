@@ -71,7 +71,7 @@
         <div class="specs__ops">
           <label class="specs__ver">
             <span>读取版本号</span>
-            <input v-model.trim="versionQuery" type="text" inputmode="numeric" placeholder="已有版本，如 1" aria-label="读取版本号" />
+            <el-input v-model="versionQuery" inputmode="numeric" placeholder="已有版本，如 1" aria-label="读取版本号" />
           </label>
           <el-button class="specs__btn" @click="readVersion">读取该版本</el-button>
           <span class="specs__hint">这里只按已有版本号打开旧版。新版本点「追加版本」，commit / PR / Issue 点「关联变更」。</span>
@@ -82,12 +82,12 @@
 
     <form class="specs__find" @submit.prevent="runFind">
       <span class="specs__find-label">按标识反查</span>
-      <select v-model="findKind" aria-label="反查类型">
-        <option value="commit">commit</option>
-        <option value="PR">PR</option>
-        <option value="Issue">Issue</option>
-      </select>
-      <input v-model.trim="findRef" type="text" aria-label="反查标识" placeholder="commit、PR 或 Issue 标识" />
+      <el-select v-model="findKind" aria-label="反查类型" style="min-width:100px">
+        <el-option label="commit" value="commit" />
+        <el-option label="PR" value="PR" />
+        <el-option label="Issue" value="Issue" />
+      </el-select>
+      <el-input v-model="findRef" aria-label="反查标识" placeholder="commit、PR 或 Issue 标识" />
       <el-button class="specs__btn" :disabled="finding || !findRef.trim()">{{ finding ? '查询中…' : '反查' }}</el-button>
     </form>
     <p v-if="findError" class="specs__hint specs__hint--error">{{ findError }}</p>
@@ -107,54 +107,53 @@
 
         <label v-if="dialog === 'create'" class="specdlg__field">
           <span>标题 *</span>
-          <input v-model.trim="form.title" type="text" />
+          <el-input v-model="form.title" />
         </label>
         <label v-if="dialog === 'create' || dialog === 'version'" class="specdlg__field">
           <span>正文 *</span>
-          <textarea v-model="form.content" rows="5"></textarea>
+          <el-input v-model="form.content" type="textarea" :rows="5" />
         </label>
         <label v-if="dialog === 'create' || dialog === 'version'" class="specdlg__field">
           <span>作者</span>
-          <input v-model.trim="form.author" type="text" />
+          <el-input v-model="form.author" />
         </label>
         <label v-if="dialog === 'create' || dialog === 'version'" class="specdlg__field">
           <span>备注</span>
-          <input v-model.trim="form.note" type="text" />
+          <el-input v-model="form.note" />
         </label>
         <label v-if="dialog === 'version'" class="specdlg__check">
-          <input v-model="form.keepPrevious" type="checkbox" />
-          <span>沿用上一版验收标准</span>
+          <el-checkbox v-model="form.keepPrevious">沿用上一版验收标准</el-checkbox>
         </label>
         <label v-if="dialog === 'create' || (dialog === 'version' && !form.keepPrevious)" class="specdlg__field">
           <span>验收标准</span>
-          <textarea v-model="form.criteriaText" rows="3" placeholder="每行一条：AC1 能看到标题"></textarea>
+          <el-input v-model="form.criteriaText" type="textarea" :rows="3" placeholder="每行一条：AC1 能看到标题" />
         </label>
 
         <label v-if="dialog === 'link'" class="specdlg__field">
           <span>类型 *</span>
-          <select v-model="form.kind">
-            <option value="commit">commit</option>
-            <option value="PR">PR</option>
-            <option value="Issue">Issue</option>
-          </select>
+          <el-select v-model="form.kind">
+            <el-option label="commit" value="commit" />
+            <el-option label="PR" value="PR" />
+            <el-option label="Issue" value="Issue" />
+          </el-select>
         </label>
         <label v-if="dialog === 'link'" class="specdlg__field">
           <span>标识 *</span>
-          <input v-model.trim="form.ref" type="text" placeholder="如 abc123 或 #12" />
+          <el-input v-model="form.ref" placeholder="如 abc123 或 #12" />
         </label>
         <label v-if="dialog === 'link' || dialog === 'case'" class="specdlg__field">
           <span>版本号 *</span>
-          <input v-model.trim="form.version" type="text" inputmode="numeric" />
+          <el-input v-model="form.version" inputmode="numeric" />
         </label>
         <label v-if="dialog === 'case'" class="specdlg__field">
           <span>验收标准 *</span>
-          <select v-model="form.criterionId">
-            <option v-for="c in viewing?.criteria ?? []" :key="c.id" :value="c.id">{{ c.id }} {{ c.text }}</option>
-          </select>
+          <el-select v-model="form.criterionId">
+            <el-option v-for="c in viewing?.criteria ?? []" :key="c.id" :label="`${c.id} ${c.text}`" :value="c.id" />
+          </el-select>
         </label>
         <label v-if="dialog === 'case'" class="specdlg__field">
           <span>用例标识 *</span>
-          <input v-model.trim="form.caseRef" type="text" placeholder="如 sems.spec.ts::规格" />
+          <el-input v-model="form.caseRef" placeholder="如 sems.spec.ts::规格" />
         </label>
 
         <p v-if="formError" class="specdlg__err">{{ formError }}</p>
@@ -175,8 +174,9 @@
  * 列表是各规格的最新版；旧版靠「读取该版本」按已知版本号打开。
  */
 import { computed, onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElButton, ElCheckbox, ElInput, ElOption, ElSelect } from 'element-plus'
 import { errorMessage } from './confirmOps'
+import { showToast } from './toast'
 import {
   addSpecVersion,
   createSpec,
@@ -382,7 +382,7 @@ async function submit() {
     try {
       const spec = await createSpec(props.projectId, built.body)
       dialog.value = null
-      ElMessage.success(`已创建规格「${spec.title}」v${spec.version}`)
+      showToast(`已创建规格「${spec.title}」v${spec.version}`, 'success')
       await reload()
       await openSpec(spec.specId, spec.version)
     } catch (e) {
@@ -403,7 +403,7 @@ async function submit() {
     try {
       const spec = await addSpecVersion(props.projectId, selectedId.value, built.body)
       dialog.value = null
-      ElMessage.success(`已追加 v${spec.version}`)
+      showToast(`已追加 v${spec.version}`, 'success')
       await reload()
       await openSpec(spec.specId, spec.version)
     } catch (e) {
@@ -424,7 +424,7 @@ async function submit() {
     try {
       const link = await linkSpec(props.projectId, selectedId.value, built.body)
       dialog.value = null
-      ElMessage.success(`已关联 ${link.kind} ${link.ref}`)
+      showToast(`已关联 ${link.kind} ${link.ref}`, 'success')
       links.value = await listSpecLinks(props.projectId, selectedId.value)
     } catch (e) {
       formError.value = errorMessage(e)
@@ -443,7 +443,7 @@ async function submit() {
   try {
     await linkSpecCase(props.projectId, selectedId.value, built.body)
     dialog.value = null
-    ElMessage.success('已登记用例标识')
+    showToast('已登记用例标识', 'success')
     coverage.value = await getSpecCoverage(props.projectId, selectedId.value, built.body.version)
     if (viewing.value && viewing.value.version !== built.body.version) {
       await openSpec(selectedId.value, built.body.version)
@@ -611,7 +611,9 @@ onMounted(() => {
 .specs__ver input,
 .specdlg__field input,
 .specdlg__field textarea,
-.specdlg__field select {
+.specdlg__field select,
+.specdlg__field :deep(.el-input),
+.specdlg__field :deep(.el-textarea) {
   border: 1px solid var(--el-border-color);
   border-radius: var(--el-border-radius-base, 6px);
   background: transparent;
@@ -641,7 +643,9 @@ onMounted(() => {
 .specs__ver input,
 .specdlg__field input,
 .specdlg__field textarea,
-.specdlg__field select {
+.specdlg__field select,
+.specdlg__field :deep(.el-input),
+.specdlg__field :deep(.el-textarea) {
   padding: 6px 8px;
   min-width: 0;
 }

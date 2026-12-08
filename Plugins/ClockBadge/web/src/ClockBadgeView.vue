@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { ElAlert, ElButton, ElCard, ElSkeleton, ElTag } from 'element-plus'
 import { apiGet } from './http'
 import type { ClockNowDto } from './http'
-import { ElButton } from 'element-plus'
 
 /** 显示用时间字符串（后端返回 yyyy-MM-dd HH:mm:ss）。 */
 const time = ref('')
@@ -19,7 +19,7 @@ async function loadPluginVersion(): Promise<void> {
     // 宿主 GET /api/plugin 的响应是 {data:[...], code, message, success} 信封，http.request 会自动解包
     const list = await apiGet<Array<{ id?: string; version?: string }>>('/api/plugin')
     const hit = Array.isArray(list) ? list.find((p) => p?.id === 'clock-badge') : undefined
-    if (hit?.version) version.value = `v${hit.version}`
+    if (hit?.version) version.value = hit.version
   } catch {
     // 版本拉取失败不阻断主流程
   }
@@ -30,7 +30,7 @@ const hasData = computed(() => timestamp.value !== null)
 async function refresh(): Promise<void> {
   if (loading.value) return
   loading.value = true
-  status.value = '加载中…'
+  status.value = ''
   try {
     const dto = await apiGet<ClockNowDto>('/api/clock-badge/now')
     if (dto) {
@@ -60,29 +60,37 @@ onMounted(() => {
       <div class="cb-eyebrow">ClockBadge · 演示插件</div>
       <div class="cb-header__row">
         <div class="cb-title">时钟徽标</div>
-        <span v-if="version" class="cb-version">{{ version }}</span>
+        <ElTag
+          v-if="version"
+          size="small"
+          type="info"
+          effect="light"
+          class="cb-version"
+          :title="`插件版本（来自宿主 /api/plugin）`"
+        >
+          v{{ version }}
+        </ElTag>
         <span class="cb-header__spacer"></span>
-        <el-button class="cb-btn" :disabled="loading" @click="refresh">
-          {{ loading ? '刷新中…' : '刷新' }}
-        </el-button>
+        <ElButton class="cb-refresh" size="small" plain :loading="loading" @click="refresh">
+          刷新
+        </ElButton>
       </div>
       <div class="cb-subtitle">演示 GET /api/clock-badge/now → { time, timestamp }。</div>
     </header>
 
-    <section class="cb-clock">
-      <div v-if="loading && !hasData" class="cb-hint">正在加载服务器时间…</div>
+    <ElCard class="cb-clock" shadow="never">
+      <ElSkeleton v-if="loading && !hasData" animated :rows="2" class="cb-skel" />
       <template v-else-if="hasData">
         <div class="cb-clock__time">{{ time }}</div>
         <div class="cb-clock__meta">timestamp = {{ timestamp }}</div>
       </template>
-      <div v-if="status" class="cb-error">{{ status }}</div>
-    </section>
+      <ElAlert v-if="status" type="error" :title="status" show-icon :closable="false" class="cb-error" />
+    </ElCard>
   </div>
 </template>
 
 <style>
-/* 冻结模式：仅引用 --el-*（宿主级）与本地无裸色值回退，
-   版本徽标样式按铁律 13 用小字号圆角灰底（--el-fill-color-light + --el-text-color-secondary），不抢标题视觉。 */
+/* 冻结模式：仅引用 --el-*（宿主级），版本由 ElTag 呈现（铁律 13）。 */
 .cb-root {
   font-family: var(--el-font-family, system-ui, sans-serif);
   color: var(--el-text-color-primary);
@@ -108,11 +116,13 @@ onMounted(() => {
 }
 .cb-header__row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
 }
 .cb-header__spacer {
   flex: 1;
+  min-width: 8px;
 }
 .cb-title {
   font-size: 24px;
@@ -121,29 +131,10 @@ onMounted(() => {
   color: var(--el-text-color-primary);
 }
 .cb-version {
-  font-size: 11px;
-  padding: 1px 8px;
-  border-radius: var(--el-border-radius-base, 4px);
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-secondary);
+  flex-shrink: 0;
 }
-.cb-btn {
-  height: 30px;
-  padding: 0 14px;
-  font-size: 12px;
-  border-radius: var(--el-border-radius-base, 4px);
-  border: 1px solid var(--el-border-color);
-  background: var(--el-bg-color);
-  color: var(--el-text-color-regular);
-  cursor: pointer;
-}
-.cb-btn:hover:not(:disabled) {
-  border-color: var(--el-color-primary);
-  color: var(--el-color-primary);
-}
-.cb-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
+.cb-refresh {
+  flex-shrink: 0;
 }
 .cb-subtitle {
   margin-top: 6px;
@@ -158,6 +149,10 @@ onMounted(() => {
   text-align: center;
   flex-shrink: 0;
 }
+.cb-skel {
+  max-width: 320px;
+  margin: 0 auto;
+}
 .cb-clock__time {
   font-size: 32px;
   font-weight: 700;
@@ -170,15 +165,9 @@ onMounted(() => {
   color: var(--el-text-color-secondary);
   font-variant-numeric: tabular-nums;
 }
-.cb-hint,
 .cb-error {
-  margin-top: 8px;
+  margin-top: 12px;
   font-size: 13px;
-}
-.cb-hint {
-  color: var(--el-text-color-secondary);
-}
-.cb-error {
   color: var(--el-color-danger);
 }
 </style>

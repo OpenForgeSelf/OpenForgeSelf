@@ -159,8 +159,6 @@
 .smart-terminal .field .d{font-size:11px;color:var(--el-text-color-secondary)}
 .smart-terminal .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .smart-terminal .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.smart-terminal .toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);padding:8px 14px;font-size:13px;z-index:40;display:none}
-.smart-terminal .toast.show{display:block}
 
 .smart-terminal .palette{position:fixed;left:50%;top:18%;transform:translateX(-50%);width:560px;max-width:92vw;z-index:22;display:none;padding:10px}
 .smart-terminal .palette.show{display:block}
@@ -182,7 +180,11 @@
 .smart-terminal .field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
 .smart-terminal .field label{font-size:12px;color:var(--el-text-color-regular)}
 .smart-terminal .err-text{color:var(--el-color-error);font-size:12px;margin-top:6px}
-.smart-terminal .toast.show{display:block}
+/* ElDialog / ElInput（EP 半迁移；命令提示符等仍用上方原生 input 规则） */
+.smart-terminal .st-ep-input{width:100%}
+.smart-terminal .st-ep-input-number{width:100%}
+.smart-terminal .st-ep-input-number :deep(.el-input__inner){text-align:left}
+.smart-terminal .st-dialog :deep(.el-dialog__body){padding-top:8px}
 
 .smart-terminal .stab .t{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:bottom}
 .smart-terminal .pagehead{position:relative}

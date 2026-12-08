@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { ElButton } from 'element-plus'
 import { useFileToolsStore } from '../stores/fileTools'
 import { useFolderScanStore } from '../stores/fileToolFolders'
 import { scanIdFromSearch } from '../deepLink'

@@ -66,7 +66,7 @@ export function partitionOk(view: FolderScanView | null | undefined): boolean {
 }
 
 /**
- * 二次确认的可单测形状：确认动作由调用方注入（面板里传 `ElMessageBox.confirm` 的包装），
+ * 二次确认的可单测形状：确认动作由调用方注入（面板里传 `confirmAction` 等 Promise<boolean>），
  * 这样「用户点取消 ⇒ 一个请求都不发」这条关键语义能被单测直接锁死，且不依赖弹窗组件。
  * @returns 是否真正执行了动作
  */

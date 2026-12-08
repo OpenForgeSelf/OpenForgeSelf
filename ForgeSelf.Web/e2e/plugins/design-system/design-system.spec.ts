@@ -20,6 +20,8 @@ import { injectRealApiKey } from '../../helpers/real-auth'
  * - 关键状态用 API 复核后端事实，而不是只看 DOM 消失；
  * - 每一项 meta.capabilities 都要有"读得到 + 写得进"的断言，防止界面摆一个永远空的面板；
  * - 危险动作（归档）取消/确认两条路径各测一次（只测确认会漏"根本没接二次确认"这类回归）。
+ *
+ * 注意：确认走 Element Plus MessageBox；归档点击 `.el-message-box` 内「取消 / 确认」按钮。
  */
 
 const MANIFEST = JSON.parse(
@@ -1059,13 +1061,17 @@ test.describe('设计系统插件 v2 · 库驱动工作台全链路', () => {
 
     // ---- 15. 归档（危险动作）两条路径：取消不得改后端状态，确认才改 ----
     await nav(page, '项目与生成').click()
-    page.once('dialog', (d) => void d.dismiss())
+    const archiveMsgBox = () => page.locator('.el-message-box').last()
     await page.getByRole('button', { name: '归档本项目' }).click()
-    await new Promise((r) => setTimeout(r, 800))
+    await expect(archiveMsgBox()).toBeVisible({ timeout: 10_000 })
+    await archiveMsgBox().locator('.el-message-box__btns button', { hasText: '取消' }).click()
+    await expect(archiveMsgBox()).toBeHidden({ timeout: 10_000 })
     expect(await projectField(page, pid, 'status')).not.toBe('archived')
 
-    page.once('dialog', (d) => void d.accept())
     await page.getByRole('button', { name: '归档本项目' }).click()
+    await expect(archiveMsgBox()).toBeVisible({ timeout: 10_000 })
+    await archiveMsgBox().locator('.el-message-box__btns button', { hasText: '确认归档' }).click()
+    await expect(archiveMsgBox()).toBeHidden({ timeout: 10_000 })
     await expect
       .poll(async () => await projectField(page, pid, 'status'), { timeout: 20_000 })
       .toBe('archived')

@@ -9,10 +9,9 @@
 
       <div class="dpick__bar">
         <el-button class="dpick__btn" :disabled="!parent || loading" title="返回上级目录" @click="go(parent)">↑ 上级</el-button>
-        <input
-          v-model.trim="pathDraft"
+        <el-input
+          v-model="pathDraft"
           class="dpick__input dpick__input--grow"
-          type="text"
           placeholder="绝对路径，如 D:\src\my-proj\Demo"
           @keydown.enter.prevent="go(pathDraft)"
         />
@@ -39,7 +38,7 @@
 
       <label class="dpick__field">
         <span>项目名（可选，留空取目录名）</span>
-        <input v-model.trim="name" class="dpick__input dpick__input--grow" type="text" :placeholder="suggestedName" />
+        <el-input v-model="name" class="dpick__input dpick__input--grow" :placeholder="suggestedName" />
       </label>
 
       <p class="dpick__current" :title="current || ''">
@@ -64,6 +63,7 @@
  * 「进入」某目录即把 current 推到该绝对路径；「选择此目录」把 current + 可选项目名 emit 给父层登记。
  */
 import { computed, onMounted, ref } from 'vue'
+import { ElButton, ElInput } from 'element-plus'
 import { browseDirectories } from './http'
 import type { DirectoryEntry } from './types'
 

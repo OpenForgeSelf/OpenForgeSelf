@@ -4,7 +4,9 @@
  * 并入检查到的本机进程；右栏日志与启动 / 停止。
  */
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElButton, ElInput } from 'element-plus'
+import { confirmDialog } from '../../confirm'
+import { showFailure, showToast } from '../../toast'
 import { ic } from '../icons'
 import {
   store, currentProject, projectTasks, runTask, startAllTasks, stopTask,
@@ -109,19 +111,8 @@ async function onRun() {
 
 const stopping = ref(false)
 
-async function confirmStop(message: string): Promise<boolean> {
-  try {
-    await ElMessageBox.confirm(message, '停止进程', {
-      type: 'warning',
-      confirmButtonText: '确认停止',
-      confirmButtonClass: 'el-button--danger sems-confirm-danger',
-      cancelButtonText: '取消',
-    })
-    return true
-  } catch {
-    return false
-  }
-}
+const confirmStop = (message: string, title: string) =>
+  confirmDialog(message, title, { danger: true, confirmText: '确认停止' })
 
 /** 按进程标识停止（检查捕获的进程），先确认后请求。 */
 async function stopByPid(s: RunSession) {
@@ -133,10 +124,10 @@ async function stopByPid(s: RunSession) {
   })
   if (result.outcome === 'done') {
     const resp = result.data as { outcome?: string; message?: string } | undefined
-    if (resp?.outcome === 'already-stopped') ElMessage.info(resp.message || '进程已不在运行，无需停止')
-    else ElMessage.success(`已停止进程 PID ${s.pid}`)
+    if (resp?.outcome === 'already-stopped') showToast(resp.message || '进程已不在运行，无需停止', 'info')
+    else showToast(`已停止进程 PID ${s.pid}`, 'success')
   } else if (result.outcome === 'failed') {
-    ElMessage.error(`停止失败：${result.error}`)
+    showToast(`停止失败：${result.error}`, 'error')
   }
 }
 
@@ -176,7 +167,7 @@ async function onCheck() {
     await checkRuns()
     await syncSelection()
   } catch (e) {
-    ElMessage.error(`检查失败：${errorMessage(e)}`)
+    showFailure('检查', e)
   } finally {
     checking.value = false
   }
@@ -275,26 +266,15 @@ async function removeCommand(cmd: RunCommandInfo) {
   const result = await runWithConfirm({
     title: '删除命令',
     message: deleteCommandMessage(cmd.name),
-    confirm: async (message, title) => {
-      try {
-        await ElMessageBox.confirm(message, title, {
-          type: 'warning',
-          confirmButtonText: '确认删除',
-          confirmButtonClass: 'el-button--danger sems-confirm-danger',
-          cancelButtonText: '取消',
-        })
-        return true
-      } catch {
-        return false
-      }
-    },
+    confirm: (message, title) =>
+      confirmDialog(message, title, { danger: true, confirmText: '确认删除' }),
     action: () => apiDelete(`/api/commands/${cmd.id}`),
   })
   if (result.outcome === 'done') {
-    ElMessage.success(`已删除命令「${cmd.name}」`)
+    showToast(`已删除命令「${cmd.name}」`, 'success')
     await onChanged()
   } else if (result.outcome === 'failed') {
-    ElMessage.error(`删除失败：${result.error}`)
+    showToast(`删除失败：${result.error}`, 'error')
   }
 }
 </script>
@@ -322,7 +302,7 @@ async function removeCommand(cmd: RunCommandInfo) {
         <div class="task-tools">
           <label class="search">
             <span v-html="ic('search', 'sm')"></span>
-            <input v-model="store.taskFilter" placeholder="搜索命令" aria-label="搜索命令" />
+            <el-input v-model="store.taskFilter" placeholder="搜索命令" aria-label="搜索命令" />
           </label>
           <el-button size="small" class="btn btn-sm" :class="hasCommands ? 'btn-secondary' : 'btn-primary'"
                   :disabled="!p" @click="openAdd()">
@@ -422,19 +402,19 @@ async function removeCommand(cmd: RunCommandInfo) {
       <h3>{{ editing ? '编辑命令' : '添加命令' }}</h3>
       <div class="form-group">
         <label class="form-label">名称</label>
-        <input v-model="form.name" class="form-control" aria-label="命令名称" maxlength="80" placeholder="如：前端 dev" />
+        <el-input v-model="form.name" class="form-control" aria-label="命令名称" maxlength="80" placeholder="如：前端 dev" />
       </div>
       <div class="form-group">
         <label class="form-label">脚本</label>
-        <input v-model="form.script" class="form-control" aria-label="命令脚本" placeholder="在项目根执行的命令，如 npm run dev" />
+        <el-input v-model="form.script" class="form-control" aria-label="命令脚本" placeholder="在项目根执行的命令，如 npm run dev" />
       </div>
       <div class="form-group">
         <label class="form-label">访问地址（可选）</label>
-        <input v-model="form.url" class="form-control" aria-label="访问地址" placeholder="如 http://localhost:5173" />
+        <el-input v-model="form.url" class="form-control" aria-label="访问地址" placeholder="如 http://localhost:5173" />
       </div>
       <div class="form-group">
         <label class="form-label">排序</label>
-        <input v-model="form.sort" class="form-control" aria-label="排序" inputmode="numeric" placeholder="整数，小的排在前面" />
+        <el-input v-model="form.sort" class="form-control" aria-label="排序" inputmode="numeric" placeholder="整数，小的排在前面" />
       </div>
       <p v-if="formError" class="wb-hint" style="color:var(--el-color-error)">{{ formError }}</p>
       <div class="cmd-dlg-actions">

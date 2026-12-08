@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useFileToolsStore } from '../stores/fileTools'
 import { fileToolsApi } from '../services/fileToolsApi'
-import { ElButton } from 'element-plus'
+import { ElButton, ElInput } from 'element-plus'
 
 const store = useFileToolsStore()
 
@@ -34,12 +34,11 @@ function setDemoDirectory(): void {
       <div class="directory-input">
         <label class="form-label">目录路径</label>
         <div class="input-group">
-          <input
-            type="text"
+          <el-input
             class="form-input"
-            :value="store.selectedDirectory"
+            :model-value="store.selectedDirectory"
             placeholder="输入或选择目录路径"
-            @input="(e) => store.setSelectedDirectory((e.target as HTMLInputElement).value)"
+            @update:model-value="store.setSelectedDirectory"
           />
           <el-button size="small" class="btn btn-sm btn-secondary" @click="setDemoDirectory">
             示例
@@ -171,20 +170,8 @@ function setDemoDirectory(): void {
   gap: 8px;
 }
 
-.form-input {
+.input-group .form-input {
   flex: 1;
-  padding: 8px 12px;
-  border: 1px solid var(--el-border-color);
-  border-radius: 6px;
-  font-size: 13px;
-  color: var(--el-text-color-regular);
-  background-color: var(--el-bg-color);
-}
-
-.form-input:focus {
-  outline: none;
-  border-color: var(--el-color-primary);
-  box-shadow: 0 0 0 3px var(--gold-tint);
 }
 
 .btn {

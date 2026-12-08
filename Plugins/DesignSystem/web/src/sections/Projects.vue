@@ -32,7 +32,8 @@ import {
   unauthorized,
 } from '../state'
 import PanelState from '../components/PanelState.vue'
-import { ElButton } from 'element-plus'
+import { confirmAction } from '../confirm'
+import { ElButton, ElCheckbox, ElInput, ElOption, ElSelect } from 'element-plus'
 
 /** 与后端 `DesignProject.Kind` 的注释取值一致（product|console|brand|marketing|system，默认 product） */
 const KINDS = ['product', 'console', 'brand', 'marketing', 'system']
@@ -154,7 +155,8 @@ async function saveProject(): Promise<void> {
 /** 归档二次确认：确认文案就是"软删不删数据"这件事本身，不藏进 tooltip */
 async function archive(p: Project): Promise<void> {
   const soft = `归档项目「${p.name}」（${p.code}）？\n\n归档 = Status=archived 的软删：令牌 / 主题 / 审计 / 发布快照数据行一律保留，不删任何库文件；\n只是从工作台默认清单里退出，并且不能再作为发布对象。\n随时可把状态改回 draft 恢复。`
-  if (!window.confirm(soft)) return
+  const ok = await confirmAction({ title: '归档项目', message: soft, confirmText: '确认归档', danger: true })
+  if (!ok) return
   writeError.value = ''
   writeHint.value = ''
   try {
@@ -322,7 +324,16 @@ async function runPreview(): Promise<void> {
 async function runGenerate(): Promise<void> {
   const p = currentProject.value
   if (!p || !canGenerate.value) return
-  if (overwrite.value && !window.confirm(`overwrite=true 会连**人工手改过（Generator=manual）**的令牌一起重写，等于放弃 AC18 的保护。\n确认继续？`)) return
+  if (overwrite.value) {
+    const ok = await confirmAction({
+      title: '放弃手改保护',
+      message:
+        'overwrite=true 会连人工手改过（Generator=manual）的令牌一起重写，等于放弃 AC18 的保护。\n确认继续？',
+      confirmText: '确认写入',
+      danger: true,
+    })
+    if (!ok) return
+  }
   genBusy.value = true
   genError.value = ''
   writeHint.value = ''
@@ -416,23 +427,28 @@ const previewThemeEntries = computed(() => Object.entries(previewData.value?.the
           <h4 class="ds-h4">新建项目</h4>
           <label class="pj__field">
             <span class="ds-micro">code（库内唯一键）</span>
-            <input v-model="code" class="ds-input" type="text" placeholder="如 console-ui" autocomplete="off" />
+            <el-input v-model="code" placeholder="如 console-ui" autocomplete="off" />
             <span v-if="codeProblem" class="pj__field-err">{{ codeProblem }}</span>
             <span v-else class="ds-micro pj__note">重复的 code 后端返回 409（原文会显示在下面）</span>
           </label>
           <label class="pj__field">
             <span class="ds-micro">name（显示名）</span>
-            <input v-model="name" class="ds-input" type="text" placeholder="如 铸己匣控制台" autocomplete="off" />
+            <el-input v-model="name" placeholder="如 铸己匣控制台" autocomplete="off" />
           </label>
           <label class="pj__field">
             <span class="ds-micro">kind（用途类型）</span>
-            <select v-model="kind" class="ds-input">
-              <option v-for="k in KINDS" :key="k" :value="k">{{ k }}</option>
-            </select>
+            <el-select v-model="kind" class="pj__select">
+              <el-option v-for="k in KINDS" :key="k" :label="k" :value="k" />
+            </el-select>
           </label>
           <label class="pj__field">
             <span class="ds-micro">seedText（项目种子文本，可空）</span>
-            <textarea v-model="seedText" class="ds-input pj__area" rows="2" placeholder="一句这个项目是什么；生成时它只作为参数线索，不参与判色"></textarea>
+            <el-input
+              v-model="seedText"
+              type="textarea"
+              :rows="2"
+              placeholder="一句这个项目是什么；生成时它只作为参数线索，不参与判色"
+            />
           </label>
           <el-button class="ds-btn"  :disabled="!canCreate">{{ creating ? '创建中…' : '创建项目' }}</el-button>
           <p v-if="createHint" class="pj__hint">{{ createHint }}</p>
@@ -542,8 +558,7 @@ const previewThemeEntries = computed(() => Object.entries(previewData.value?.the
               {{ genBusy ? '写入中…' : '② 确认写入（generate）' }}
             </el-button>
             <label class="pj__check pj__check--risk">
-              <input v-model="overwrite" type="checkbox" />
-              <span>overwrite=true</span>
+              <el-checkbox v-model="overwrite" label="overwrite=true" />
             </label>
             <span class="ds-micro pj__note">
               {{ overwrite ? '风险：连人工手改（Generator=manual）的行一起重写，AC18 的保护失效' : '默认 false：人工手改过的行受保护，只补新的、不覆盖它们' }}
@@ -628,13 +643,13 @@ const previewThemeEntries = computed(() => Object.entries(previewData.value?.the
         <div class="pj__grid">
           <label class="pj__field">
             <span class="ds-micro">name</span>
-            <input v-model="editName" class="ds-input" type="text" />
+            <el-input v-model="editName" />
           </label>
           <label class="pj__field">
             <span class="ds-micro">status</span>
-            <select v-model="editStatus" class="ds-input">
-              <option v-for="s in STATUSES" :key="s" :value="s">{{ s }}</option>
-            </select>
+            <el-select v-model="editStatus" class="pj__select">
+              <el-option v-for="s in STATUSES" :key="s" :label="s" :value="s" />
+            </el-select>
           </label>
         </div>
         <div class="ds-row ds-wrap ds-gap-3">
@@ -734,6 +749,9 @@ const previewThemeEntries = computed(() => Object.entries(previewData.value?.the
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 12px;
   margin-bottom: 12px;
+}
+.pj__select {
+  width: 100%;
 }
 .pj__field {
   display: flex;

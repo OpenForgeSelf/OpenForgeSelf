@@ -5,6 +5,7 @@
  * 同时保留原 DirectoryPickerDialog（带手工路径与显示名）作为「目录选择器」入口。
  */
 import { computed, onMounted, ref, watch } from 'vue'
+import { ElButton } from 'element-plus'
 import { ic } from '../icons'
 import { store, browse, go, toast, registerProject, openProject } from '../workbenchStore'
 import { alreadyRegisteredProjectMessage } from '../../registerOps'

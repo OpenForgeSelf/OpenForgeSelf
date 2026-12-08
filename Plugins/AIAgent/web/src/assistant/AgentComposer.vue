@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ATTACH_KINDS } from './session.logic'
 import type { AgentAttachment, AgentCatalogAgent, AgentCatalogModel, AgentMode } from './types'
-import { ElButton } from 'element-plus'
+import { ElButton, ElOption, ElSelect } from 'element-plus'
 
 const props = defineProps<{
   mode: AgentMode
@@ -76,14 +76,25 @@ function onKey(e: KeyboardEvent) {
             <el-button text :class="{ 'is-on': mode === 'open' }" @click="emit('update:mode', 'open')">开放任务</el-button>
             <el-button text :class="{ 'is-on': mode === 'planned' }" @click="emit('update:mode', 'planned')">计划任务</el-button>
           </div>
-          <select v-if="showAgent !== false" class="aa-select" :value="agentId" @change="emit('update:agentId', ($event.target as HTMLSelectElement).value)">
-            <option v-if="!agents.length" value="">智能体</option>
-            <option v-for="a in agents" :key="a.id" :value="a.id">{{ a.name }}</option>
-          </select>
-          <select class="aa-select" :value="modelId" @change="emit('update:modelId', ($event.target as HTMLSelectElement).value)">
-            <option v-if="!models.length" value="">已配置模型</option>
-            <option v-for="m in models" :key="m.id" :value="m.id">{{ m.name }}</option>
-          </select>
+          <ElSelect
+            v-if="showAgent !== false"
+            class="aa-select"
+            :model-value="agentId"
+            placeholder="智能体"
+            size="small"
+            @update:model-value="emit('update:agentId', $event ?? '')"
+          >
+            <ElOption v-for="a in agents" :key="a.id" :label="a.name" :value="a.id" />
+          </ElSelect>
+          <ElSelect
+            class="aa-select"
+            :model-value="modelId"
+            placeholder="已配置模型"
+            size="small"
+            @update:model-value="emit('update:modelId', $event ?? '')"
+          >
+            <ElOption v-for="m in models" :key="m.id" :label="m.name" :value="m.id" />
+          </ElSelect>
           <span class="aa-spacer"></span>
           <el-button type="primary" v-if="!running"
             

@@ -13,6 +13,7 @@ import { injectRealApiKey } from '../../helpers/real-auth'
  * （宿主 loadAgentAssistant 桥 + /api/agent 统一入口）。因此验收口径同步为：
  * 桥必须挂上（无 st-agent-unavailable 兜底文案）、智能体下拉按嵌入参数隐藏、
  * 一轮消息能收束且不含 424 文案。
+ * 2026-12-07 EP 半迁移：新建会话 ElDialog + ElInput；提示走 ElMessage（st-restored 等 testid 在 .el-message 上）。
  */
 const manifest = JSON.parse(
   readFileSync(fileURLToPath(new URL('../../../../Plugins/SmartTerminal/plugin.json', import.meta.url)), 'utf-8'),
@@ -52,7 +53,7 @@ test.describe('smart-terminal smoke', () => {
     // —— PC-034 验收：建本地会话 → 助手消息往返 → 424 文案零容忍 ——
     await page.getByTestId('st-new-session').click()
     // 起始目录默认 "~"，在 e2e 宿主（publish cwd）下解析为不存在路径；置 "." = 宿主 cwd（勿写绝对盘符路径，提交卫生 B13）
-    await page.locator('[role="dialog"] input').first().fill('.')
+    await page.getByTestId('st-new-cwd').locator('input').fill('.')
     await page.getByTestId('st-new-session-submit').click()
     // 会话标签出现且处于激活态（.stab.on）= 会话已建并选中
     await page.locator('.stab.on').first().waitFor({ state: 'visible', timeout: 30000 })

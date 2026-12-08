@@ -7,15 +7,19 @@
  *   宿主加载器按该名字取组件；取不到时回退到 default 导出。
  * - vue / element-plus 等为外部依赖，经宿主页面的 import map 解析到宿主同一份实例。
  *
- * 首页 UI 用原生 HTML + `--el-*` CSS 变量（见 HomeView.vue 的 scoped 样式），
- * 不依赖 Element Plus 组件，故此处无需 import EP 组件样式；如后续引入 EP 组件，
- * 须在此按宿主 exposeSharedDeps 清单补对应 `element-plus/es/components/<x>/style/css`。
+ * Element Plus 组件须在各 SFC 中显式 `import { ElXxx } from 'element-plus'`，
+ * 并在此按需引入对应 `element-plus/es/components/<x>/style/css`（仅限宿主 exposeSharedDeps 已暴露的符号）。
  */
 
 import { createApp, h } from 'vue'
 import './styles/tailwind.css'
 import HomeView from './HomeView.vue'
+
 import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/dialog/style/css'
+import 'element-plus/es/components/overlay/style/css'
+import 'element-plus/es/components/input/style/css'
+import 'element-plus/es/components/date-picker/style/css'
 
 export { HomeView }
 export default HomeView

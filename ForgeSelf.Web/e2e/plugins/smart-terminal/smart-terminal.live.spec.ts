@@ -62,7 +62,7 @@ test('51888 侧载 smart-terminal 2.0.1 并实测助手链路', async ({ page })
 
   // 3) 真实会话 + 助手往返（助手改为复用 ai-agent 的 AgentAssistant，走宿主统一 /api/agent 入口）
   await page.getByTestId('st-new-session').click()
-  await page.locator('[role="dialog"] input').first().fill('.')
+  await page.getByTestId('st-new-cwd').locator('input').fill('.')
   await page.getByTestId('st-new-session-submit').click()
   await page.locator('.stab.on').first().waitFor({ state: 'visible', timeout: 30000 })
   await page.getByTestId('st-toggle-rail').click()

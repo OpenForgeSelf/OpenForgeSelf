@@ -9,9 +9,9 @@
 import { computed, reactive, ref } from 'vue'
 import * as store from '../store'
 import { formatElapsed, relativeTime, shortPath, stageLabel } from '../actions'
-import { showToast } from '../notify'
+import { showToast } from '../toast'
 import type { ExecutionDraft, TodoItem } from '../types'
-import { ElButton } from 'element-plus'
+import { ElButton, ElInput, ElOption, ElSelect } from 'element-plus'
 
 const props = defineProps<{ task: TodoItem }>()
 const s = store.state
@@ -55,70 +55,70 @@ async function submit(): Promise<void> {
     <div class="tl-head">
       <span class="tl-title">执行记录</span>
       <span class="tl-dim">{{ s.recordsTotal }} 条</span>
-      <el-button text class="tl-link" data-test="toggle-record-form" @click="open = !open">
+      <ElButton text class="tl-link" data-test="toggle-record-form" @click="open = !open">
         {{ open ? '收起' : '补记一条' }}
-      </el-button>
-      <el-button text class="tl-link" @click="store.loadRecords()">刷新</el-button>
+      </ElButton>
+      <ElButton text class="tl-link" @click="store.loadRecords()">刷新</ElButton>
     </div>
 
     <form v-if="open" class="tl-form" @submit.prevent="submit">
       <label class="tl-label">做了什么操作 *
-        <input v-model="draft.action" class="tl-input" maxlength="300" data-test="record-action"
-          placeholder="一句话，如：改 TodoService 并跑定向测试">
+        <ElInput v-model="draft.action" maxlength="300" data-test="record-action"
+          placeholder="一句话，如：改 TodoService 并跑定向测试" />
       </label>
       <div class="tl-grid">
         <label class="tl-label">执行者
-          <input v-model="draft.actor" class="tl-input" maxlength="100" placeholder="manual / agent 名">
+          <ElInput v-model="draft.actor" maxlength="100" placeholder="manual / agent 名" />
         </label>
         <label class="tl-label">同时流转阶段
-          <select v-model="draft.stageTo" class="tl-input">
-            <option value="">不改状态</option>
-            <option v-for="t in stageTargets" :key="t" :value="t">{{ stageLabel(t) }}</option>
-          </select>
+          <ElSelect v-model="draft.stageTo" placeholder="不改状态">
+            <ElOption value="" label="不改状态" />
+            <ElOption v-for="t in stageTargets" :key="t" :value="t" :label="stageLabel(t)" />
+          </ElSelect>
         </label>
         <label class="tl-label">耗时（毫秒）
-          <input v-model.number="draft.elapsedMs" class="tl-input" type="number" min="0">
+          <ElInput v-model.number="draft.elapsedMs" type="number" :min="0" />
         </label>
       </div>
       <label class="tl-label">结果
-        <textarea v-model="draft.result" class="tl-input tl-area" rows="2" placeholder="什么结果（含输出要点）"></textarea>
+        <ElInput v-model="draft.result" type="textarea" :rows="2" placeholder="什么结果（含输出要点）" />
       </label>
       <label class="tl-label">操作明细
-        <textarea v-model="draft.detail" class="tl-input tl-area" rows="2" placeholder="步骤 / 命令 / 说明"></textarea>
+        <ElInput v-model="draft.detail" type="textarea" :rows="2" placeholder="步骤 / 命令 / 说明" />
       </label>
       <label class="tl-label">改了哪些文件
-        <textarea v-model="draft.filesChangedText" class="tl-input tl-area" rows="2"
-          data-test="record-files" placeholder="一行一个路径，可带 A/M/D 前缀"></textarea>
+        <ElInput v-model="draft.filesChangedText" type="textarea" :rows="2"
+          data-test="record-files" placeholder="一行一个路径，可带 A/M/D 前缀" />
       </label>
       <label class="tl-label">验证
-        <textarea v-model="draft.verification" class="tl-input tl-area" rows="2"
-          placeholder="跑了什么命令 + 真实结果（PASS/FAIL）"></textarea>
+        <ElInput v-model="draft.verification" type="textarea" :rows="2"
+          placeholder="跑了什么命令 + 真实结果（PASS/FAIL）" />
       </label>
       <div class="tl-grid">
         <label class="tl-label">风险
-          <input v-model="draft.risks" class="tl-input" placeholder="遗留的隐患、需谁复核">
+          <ElInput v-model="draft.risks" placeholder="遗留的隐患、需谁复核" />
         </label>
         <label class="tl-label">遗留 / 未做
-          <input v-model="draft.residuals" class="tl-input" placeholder="还没做的部分">
+          <ElInput v-model="draft.residuals" placeholder="还没做的部分" />
         </label>
       </div>
       <div class="tl-grid">
         <label class="tl-label">证据
-          <input v-model="draft.evidence" class="tl-input" placeholder="日志 / 截图 / 工件路径 / Release 链接">
+          <ElInput v-model="draft.evidence" placeholder="日志 / 截图 / 工件路径 / Release 链接" />
         </label>
         <label class="tl-label">下一步
-          <input v-model="draft.nextStep" class="tl-input" placeholder="回流入口（对齐工作日记「下一步」）">
+          <ElInput v-model="draft.nextStep" placeholder="回流入口（对齐工作日记「下一步」）" />
         </label>
       </div>
       <label v-if="draft.stageTo === 'Blocked'" class="tl-label">阻塞原因 *
-        <input v-model="draft.blockReason" class="tl-input" data-test="record-block-reason"
-          placeholder="阻塞在哪、缺什么、等谁">
+        <ElInput v-model="draft.blockReason" data-test="record-block-reason"
+          placeholder="阻塞在哪、缺什么、等谁" />
       </label>
       <div class="tl-row">
-        <el-button type="primary" class="tl-btn is-primary" data-test="record-submit" :disabled="!draft.action.trim() || s.operating">
+        <ElButton type="primary" class="tl-btn is-primary" data-test="record-submit" :disabled="!draft.action.trim() || s.operating">
           追加记录
-        </el-button>
-        <el-button class="tl-btn" @click="reset()">清空</el-button>
+        </ElButton>
+        <ElButton class="tl-btn" @click="reset()">清空</ElButton>
         <span v-if="!draft.action.trim()" class="tl-dim">「做了什么操作」必填</span>
       </div>
     </form>

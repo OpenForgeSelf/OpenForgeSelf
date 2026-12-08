@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { ElButton, ElInput, ElOption, ElSelect } from 'element-plus'
+import { confirmAction } from '../confirm'
 import { useFolderScanStore } from '../stores/fileToolFolders'
 import {
   displayRows,
@@ -10,7 +11,6 @@ import {
   pickEmptyState
 } from './foldersModel'
 import { SCAN_STATE_NAME, type FolderSizeRow } from '../types/fileTools'
-import { ElButton } from 'element-plus'
 
 const store = useFolderScanStore()
 
@@ -29,43 +29,37 @@ onUnmounted(() => {
   store.stopPolling()
 })
 
-async function askConfirm(message: string, title: string, confirmText = '确定'): Promise<boolean> {
-  try {
-    await ElMessageBox.confirm(message, title, {
-      type: 'warning',
-      confirmButtonText: confirmText,
-      cancelButtonText: '取消'
-    })
-    return true
-  } catch {
-    return false
-  }
-}
-
 async function cancelScan(): Promise<void> {
   await store.confirmCancelScan(() =>
-    askConfirm('取消后本次扫描立即停止，已扫到的部分结果仍可保留查看。是否取消？', '取消扫描', '取消扫描')
+    confirmAction({
+      title: '取消扫描',
+      message: '取消后本次扫描立即停止，已扫到的部分结果仍可保留查看。是否取消？',
+      confirmText: '取消扫描',
+      danger: true,
+    })
   )
 }
 
 async function saveSnapshot(): Promise<void> {
   await store.saveSnapshot(snapshotNote.value, () =>
-    askConfirm(
-      '快照会把当前排行写入数据库，之后不可修改（要更新请重新扫描再存一份）。是否保存？',
-      '保存快照',
-      '保存'
-    )
+    confirmAction({
+      title: '保存快照',
+      message: '快照会把当前排行写入数据库，之后不可修改（要更新请重新扫描再存一份）。是否保存？',
+      confirmText: '保存',
+      danger: true,
+    })
   )
   snapshotNote.value = ''
 }
 
 async function removeSnapshot(id: number, rootPath: string): Promise<void> {
   await store.confirmDeleteSnapshot(id, () =>
-    askConfirm(
-      `只删除这条快照记录（含其排行明细），不会删除磁盘上的 ${rootPath} 任何文件。是否删除？`,
-      '删除快照',
-      '删除'
-    )
+    confirmAction({
+      title: '删除快照',
+      message: `只删除这条快照记录（含其排行明细），不会删除磁盘上的 ${rootPath} 任何文件。是否删除？`,
+      confirmText: '删除',
+      danger: true,
+    })
   )
 }
 
@@ -92,19 +86,18 @@ function barWidth(row: FolderSizeRow, maxBytes?: number): string {
 <template>
   <section class="folders-panel">
     <div class="toolbar">
-      <input
+      <el-input
         v-model="store.directory"
         class="path-input"
-        type="text"
         placeholder="要统计的目录绝对路径，例如 C:\Projects"
         aria-label="目录路径"
         @keyup.enter="store.startScan()"
       />
       <label class="top-picker">
         Top
-        <select v-model.number="store.top" aria-label="排行条数">
-          <option v-for="n in topOptions" :key="n" :value="n">{{ n }}</option>
-        </select>
+        <el-select v-model="store.top" class="top-select" aria-label="排行条数">
+          <el-option v-for="n in topOptions" :key="n" :label="String(n)" :value="n" />
+        </el-select>
       </label>
       <el-button type="primary" class="btn primary" :disabled="store.busy || store.isScanning" @click="store.startScan()">
         {{ store.isScanning ? '扫描中…' : '扫描' }}
@@ -115,10 +108,9 @@ function barWidth(row: FolderSizeRow, maxBytes?: number): string {
         @click="saveSnapshot()">
         保存快照
       </el-button>
-      <input
+      <el-input
         v-model="snapshotNote"
         class="note-input"
-        type="text"
         placeholder="快照备注（可空）"
         aria-label="快照备注"
       />
@@ -306,16 +298,6 @@ function barWidth(row: FolderSizeRow, maxBytes?: number): string {
   gap: 8px;
 }
 
-.path-input,
-.note-input {
-  padding: 8px 10px;
-  border: 1px solid var(--el-border-color);
-  border-radius: 6px;
-  background-color: var(--el-bg-color);
-  color: var(--el-text-color-primary);
-  font-size: 14px;
-}
-
 .path-input {
   flex: 1 1 320px;
   min-width: 220px;
@@ -325,20 +307,16 @@ function barWidth(row: FolderSizeRow, maxBytes?: number): string {
   flex: 0 1 200px;
 }
 
+.top-select {
+  width: 88px;
+}
+
 .top-picker {
   font-size: 13px;
   color: var(--el-text-color-secondary);
   display: flex;
   align-items: center;
   gap: 4px;
-}
-
-.top-picker select {
-  padding: 6px;
-  border: 1px solid var(--el-border-color);
-  border-radius: 6px;
-  background-color: var(--el-bg-color);
-  color: var(--el-text-color-primary);
 }
 
 .btn {

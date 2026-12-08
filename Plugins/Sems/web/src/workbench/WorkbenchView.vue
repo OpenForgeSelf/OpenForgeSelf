@@ -11,6 +11,7 @@
  * 其余 5 项与交接包 S06–S10 一一对应，只是数据源换成真实 sems API。
  */
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { ElButton } from 'element-plus'
 import { ICON_SPRITE, ic } from './icons'
 import {
   store, go, toast, currentProject, isProjectRoute, routeTab, syncFromHash,

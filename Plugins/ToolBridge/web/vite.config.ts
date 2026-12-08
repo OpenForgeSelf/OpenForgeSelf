@@ -8,8 +8,8 @@ import vue from '@vitejs/plugin-vue'
  * - 产物为标准 ESM（lib 模式），入口固定 dist/index.js，样式产物固定 style.css。
  * - vue / vue-router / pinia / element-plus 一律 external：产物保留裸导入，
  *   由宿主 import map 解析到宿主**同一份**实例（否则 Vue 双实例，inject/useRouter 返回 undefined）。
- * - 模板不使用 <ElXxx>：宿主 EP 组件由 unplugin 在宿主编译期注册，本插件是预编译产物，
- *   宿主打包器不会处理它 ⇒ 运行时解析失败。界面用原生 HTML + --el-* 变量（03-plan 决策 D4）。
+ * - 模板中的 EP 组件须在各 SFC 中显式从 element-plus 导入 ElXxx，
+ *   并在入口 index.ts 按需引入各组件的 style/css；仅限宿主 exposeSharedDeps 已暴露的符号。
  */
 export default defineConfig({
   plugins: [vue()],

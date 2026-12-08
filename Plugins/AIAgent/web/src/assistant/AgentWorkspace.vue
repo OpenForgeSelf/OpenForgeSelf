@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ElButton, ElOption, ElSelect } from 'element-plus'
+import { ElButton, ElInput, ElOption, ElSelect } from 'element-plus'
 import { statusLabel, parseProjectOptions, projectBoundRoot, isProjectBound } from './session.logic'
 import type { AgentSessionStatus, AgentWorkspaceItemStatus, AgentWorkspacePanelId } from './types'
 
@@ -259,7 +259,7 @@ function workflowStatusText(): string {
               <p v-for="(c, i) in plan.constraints" :key="i">{{ c }}</p>
             </div>
             <div v-if="revising" class="aa-art-sec">
-              <textarea v-model="reviseNote" rows="4" style="width:100%;background:transparent;color:inherit;border:1px solid var(--border-subtle);border-radius:var(--el-border-radius-base);padding:8px" placeholder="说明要怎么改计划" />
+              <ElInput v-model="reviseNote" type="textarea" :rows="4" placeholder="说明要怎么改计划" />
             </div>
           </template>
         </template>
@@ -293,7 +293,7 @@ function workflowStatusText(): string {
                 {{ text(it.title) || text(it.content) || text(it.summary) }}
               </li>
             </ul>
-            <textarea v-model="memoryDraft" rows="4" style="width:100%;margin-top:8px;background:transparent;color:inherit;border:1px solid var(--border-subtle);border-radius:var(--el-border-radius-base);padding:8px" placeholder="要写回记忆的内容" />
+            <ElInput v-model="memoryDraft" type="textarea" :rows="4" class="aa-memory-input" placeholder="要写回记忆的内容" />
           </div>
         </template>
         <template v-else-if="panel === 'design'">

@@ -1,10 +1,14 @@
 <script setup lang="ts">
+/**
+ * 工具桥插件根视图：EP 组件须 SFC 显式 import（exposeSharedDeps 已暴露清单内）；
+ * 玻璃卡片与 --el-* token 保留。
+ */
 import { computed, onMounted, ref, watch } from 'vue'
 import { fetchPluginVersion, toolBridgeApi } from './api'
 import { clipboardAvailable, copyText } from './clipboard'
 import { EMPTY_STATE_TEXT, emptyState, formatTime, statsLine, toResultRow } from './parseView'
 import type { ParseResult, PromptData, ToolResult, TurnResponse, TurnSummary, WorkspaceInfo } from './types'
-import { ElButton } from 'element-plus'
+import { ElButton, ElCheckbox, ElInput, ElRadio, ElRadioGroup, ElTag } from 'element-plus'
 
 const PLUGIN_ID = 'tool-bridge'
 
@@ -285,15 +289,19 @@ onMounted(loadAll)
 
     <div v-if="errorText" class="tb-alert tb-alert--error" data-testid="tb-error">
       <span>{{ errorText }}</span>
-      <el-button text class="tb-btn tb-btn--ghost" @click="errorText = ''">知道了</el-button>
+      <ElButton text class="tb-btn tb-btn--ghost" @click="errorText = ''">知道了</ElButton>
     </div>
 
     <section class="tb-card" data-testid="tb-workspace">
       <div class="tb-card__head">
         <h3>工作根（沙箱）</h3>
-        <span class="tb-tag" :class="workspace?.dangerous ? 'tb-tag--warn' : ''">
+        <ElTag
+          size="small"
+          :type="workspace?.dangerous ? 'warning' : 'info'"
+          class="tb-tag"
+        >
           {{ workspace?.dangerous ? '危险根（已确认）' : workspace?.source === 'settings' ? '自定义' : '默认' }}
-        </span>
+        </ElTag>
       </div>
       <p class="tb-hint">
         读文件 / 写文件 / 列目录 / 命令的工作目录都在这个根内；越界一律拒绝。当前：
@@ -301,19 +309,26 @@ onMounted(loadAll)
         <span v-if="workspace && !workspace.exists">（目录尚未创建，首次写入时自动建）</span>
       </p>
       <div class="tb-row">
-        <input v-model="workspaceDraft" class="tb-input" data-testid="tb-workspace-input"
-          placeholder="绝对路径，如 D:\scratch\agent-lab" @input="workspaceTouched = true" />
-        <label class="tb-check"><input v-model="confirmUnsafe" type="checkbox" /> 我确认使用危险根（盘符根 / 用户目录根 / Git 仓库树内）</label>
-        <el-button class="tb-btn" :disabled="busy !== ''" data-testid="tb-workspace-save" @click="saveWorkspace">
+        <ElInput
+          v-model="workspaceDraft"
+          class="tb-input"
+          data-testid="tb-workspace-input"
+          placeholder="绝对路径，如 /data/workspace/agent-lab"
+          @update:model-value="workspaceTouched = true"
+        />
+        <ElCheckbox v-model="confirmUnsafe" class="tb-check" data-testid="tb-confirm-unsafe">
+          我确认使用危险根（盘符根 / 用户目录根 / Git 仓库树内）
+        </ElCheckbox>
+        <ElButton class="tb-btn" :disabled="busy !== ''" data-testid="tb-workspace-save" @click="saveWorkspace">
           {{ busy === 'workspace' ? '保存中…' : '保存工作根' }}
-        </el-button>
+        </ElButton>
       </div>
     </section>
 
     <section class="tb-card" data-testid="tb-prompt">
       <div class="tb-card__head">
         <h3>1 · 初始指令（发给网页 AI）</h3>
-        <el-button class="tb-btn" data-testid="tb-copy-prompt" @click="copy('prompt')">复制初始指令</el-button>
+        <ElButton class="tb-btn" data-testid="tb-copy-prompt" @click="copy('prompt')">复制初始指令</ElButton>
         <span
           v-if="promptNote"
           class="tb-copy-note"
@@ -339,28 +354,29 @@ onMounted(loadAll)
       <div class="tb-card__head">
         <h3>2 · 粘贴 AI 的回复</h3>
         <div class="tb-actions">
-          <el-button text class="tb-btn tb-btn--ghost" :disabled="busy !== '' || !pasted.trim()" data-testid="tb-parse" @click="doParse">
+          <ElButton text class="tb-btn tb-btn--ghost" :disabled="busy !== '' || !pasted.trim()" data-testid="tb-parse" @click="doParse">
             {{ busyLabel === '解析中…' ? '解析中…' : '只解析（不执行）' }}
-          </el-button>
-          <el-button text class="tb-btn tb-btn--ghost" :disabled="busy !== '' || !parsed?.calls.length" data-testid="tb-execute" @click="doExecuteParsed">
+          </ElButton>
+          <ElButton text class="tb-btn tb-btn--ghost" :disabled="busy !== '' || !parsed?.calls.length" data-testid="tb-execute" @click="doExecuteParsed">
             只执行已解析（不落档）
-          </el-button>
-          <el-button class="tb-btn" :disabled="busy !== '' || !pasted.trim()" data-testid="tb-turn" @click="doTurn">
+          </ElButton>
+          <ElButton class="tb-btn" :disabled="busy !== '' || !pasted.trim()" data-testid="tb-turn" @click="doTurn">
             {{ busyLabel === '执行中…' ? '执行中…' : '解析并执行' }}
-          </el-button>
+          </ElButton>
         </div>
       </div>
-      <textarea
+      <ElInput
         v-model="pasted"
         class="tb-textarea"
-        rows="8"
+        type="textarea"
+        :rows="8"
         spellcheck="false"
         data-testid="tb-paste-input"
         placeholder="把 AI 回复整段粘进来（json 围栏 / 无围栏的裸 json / 标签式 / key=value 行 / &gt; exec: 单动作都认）"
         @mousedown="onPasteMouseDown"
         @focus="pasteFocused = true"
         @blur="pasteFocused = false"
-      ></textarea>
+      />
       <p v-if="pasteEmptyText" class="tb-empty" data-testid="tb-empty">{{ pasteEmptyText }}</p>
 
       <div v-if="parsed" class="tb-stats" data-testid="tb-stats">{{ statsLine(parsed.stats) }}</div>
@@ -368,7 +384,7 @@ onMounted(loadAll)
       <div v-if="parsed && parsed.calls.length" class="tb-list">
         <h4>识别到的调用</h4>
         <div v-for="(c, i) in parsed.calls" :key="`c${i}`" class="tb-item tb-item--ok">
-          <el-button text class="tb-item__head tb-item__head--btn"
+          <ElButton text class="tb-item__head tb-item__head--btn"
             :data-testid="`tb-call-head-${i}`"
             :aria-expanded="expanded[`c${i}`] ? true : false"
             @click="toggle(`c${i}`)">
@@ -376,7 +392,7 @@ onMounted(loadAll)
             <span class="tb-via">via {{ c.via }}</span>
             <span v-if="c.rawName !== c.tool" class="tb-muted">原文写作 {{ c.rawName }}</span>
             <span class="tb-muted">{{ argCount(c.args) }} 个参数 · {{ expanded[`c${i}`] ? '收起' : '点展开' }}</span>
-          </el-button>
+          </ElButton>
           <div v-if="expanded[`c${i}`]" class="tb-item__body" :data-testid="`tb-call-body-${i}`">
             <pre class="tb-pre tb-pre--mini">{{ JSON.stringify(c.args, null, 2) }}</pre>
           </div>
@@ -386,14 +402,14 @@ onMounted(loadAll)
       <div v-if="parsed && parsed.unknown.length" class="tb-list">
         <h4>认出来了，但工具不在清单（未执行）</h4>
         <div v-for="(u, i) in parsed.unknown" :key="`u${i}`" class="tb-item tb-item--warn">
-          <el-button text class="tb-item__head tb-item__head--btn"
+          <ElButton text class="tb-item__head tb-item__head--btn"
             :data-testid="`tb-unknown-head-${i}`"
             :aria-expanded="expanded[`u${i}`] ? true : false"
             @click="toggle(`u${i}`)">
             <code>{{ u.rawName }}</code>
             <span class="tb-muted">{{ u.suggestion ? `最接近：${u.suggestion}` : '无相近工具' }}</span>
             <span class="tb-muted">{{ expanded[`u${i}`] ? '收起' : '点展开看原因' }}</span>
-          </el-button>
+          </ElButton>
           <div v-if="expanded[`u${i}`]" class="tb-item__body" :data-testid="`tb-unknown-body-${i}`">
             <p class="tb-reason">{{ u.reason }}</p>
           </div>
@@ -405,15 +421,14 @@ onMounted(loadAll)
         <div v-for="(p, i) in parsed.unparsed" :key="`p${i}`" class="tb-item tb-item--muted">
           <!-- 成因（reason）默认就露在外面：它是"为什么少了一条"的唯一线索，收起来就等于让用户猜。
                只把占地方原文片段（fragment）折进展开态。 -->
-          <el-button text v-if="p.fragment"
-            
+          <ElButton v-if="p.fragment" text
             class="tb-item__head tb-item__head--btn"
             :data-testid="`tb-unparsed-head-${i}`"
             :aria-expanded="expanded[`p${i}`] ? true : false"
             @click="toggle(`p${i}`)">
             <span class="tb-reason tb-reason--inbtn">{{ p.reason }}</span>
             <span class="tb-muted">{{ expanded[`p${i}`] ? '收起' : '点展开看原文片段' }}</span>
-          </el-button>
+          </ElButton>
           <template v-else>
             <p class="tb-reason">{{ p.reason }}</p>
           </template>
@@ -428,13 +443,11 @@ onMounted(loadAll)
       <div class="tb-card__head">
         <h3>3 · 执行结果（粘回给 AI）</h3>
         <div class="tb-actions">
-          <label class="tb-check">
-            <input v-model="mode" type="radio" value="json" data-testid="tb-mode-json" /> json
-          </label>
-          <label class="tb-check">
-            <input v-model="mode" type="radio" value="plain" data-testid="tb-mode-plain" /> plain
-          </label>
-          <el-button class="tb-btn" data-testid="tb-copy-result" @click="copy('result')">复制结果</el-button>
+          <ElRadioGroup v-model="mode" class="tb-mode-group">
+            <ElRadio value="json" data-testid="tb-mode-json">json</ElRadio>
+            <ElRadio value="plain" data-testid="tb-mode-plain">plain</ElRadio>
+          </ElRadioGroup>
+          <ElButton class="tb-btn" data-testid="tb-copy-result" @click="copy('result')">复制结果</ElButton>
           <span
             v-if="resultNote"
             class="tb-copy-note"
@@ -450,11 +463,11 @@ onMounted(loadAll)
 
       <div class="tb-list">
         <div v-for="row in rows" :key="row.id" class="tb-item" :class="row.ok ? 'tb-item--ok' : 'tb-item--warn'">
-          <el-button text class="tb-item__head tb-item__head--btn" @click="toggle(row.id)">
+          <ElButton text class="tb-item__head tb-item__head--btn" @click="toggle(row.id)">
             <span>{{ row.ok ? '✓' : '✕' }}</span>
             <code>{{ row.headline }}</code>
             <span class="tb-muted">{{ row.lines.length }} 项 · 点展开</span>
-          </el-button>
+          </ElButton>
           <div v-if="expanded[row.id]" class="tb-item__body">
             <div v-for="line in row.lines" :key="line.label" class="tb-line">
               <span class="tb-line__label">{{ line.label }}</span>
@@ -471,16 +484,16 @@ onMounted(loadAll)
     <section class="tb-card" data-testid="tb-ledger">
       <div class="tb-card__head">
         <h3>4 · 回合记录（{{ turnsTotal }} 条）</h3>
-        <el-button text class="tb-btn tb-btn--ghost" :disabled="busy !== ''" @click="loadAll">重新读取</el-button>
+        <ElButton text class="tb-btn tb-btn--ghost" :disabled="busy !== ''" @click="loadAll">重新读取</ElButton>
       </div>
       <p v-if="!turns.length" class="tb-empty">{{ EMPTY_STATE_TEXT['no-turn'] }}</p>
       <ul v-else class="tb-turns">
         <li v-for="t in turns" :key="t.turnId">
-          <button type="button" class="tb-turn" data-testid="tb-turn-row" @click="reloadTurn(t)">
+          <ElButton text class="tb-turn" data-testid="tb-turn-row" @click="reloadTurn(t)">
             <span class="tb-turn__time">{{ formatTime(t.createdAt) }}</span>
             <span class="tb-turn__stats">{{ statsLine(t.stats) }}</span>
             <span class="tb-turn__preview">{{ t.corrupt ? '（记录损坏）' : t.preview }}</span>
-          </button>
+          </ElButton>
         </li>
       </ul>
       <p class="tb-muted">{{ turnsNote }}</p>
@@ -569,8 +582,7 @@ onMounted(loadAll)
 .tb-copy-note { font-size: 12.5px; color: var(--el-color-success); word-break: break-all; }
 .tb-copy-note--warn { color: var(--el-color-warning); }
 
-.tb-tag { font-size: 12px; padding: 2px 8px; border-radius: 8px; background: var(--el-fill-color); color: var(--el-text-color-secondary); }
-.tb-tag--warn { background: var(--el-color-warning-light-9); color: var(--el-color-warning); }
+.tb-tag { margin-left: 4px; }
 
 .tb-hint { margin: 4px 0 8px; font-size: 12.5px; color: var(--el-text-color-secondary); word-break: break-all; }
 .tb-hint--last { text-align: right; }
@@ -584,29 +596,20 @@ onMounted(loadAll)
 .tb-row { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 /* .tb-row 是 flex 列，子项默认 stretch 会把按钮拉成一整条（截图读图发现：主按钮占满整行、视觉过重） */
 .tb-row .tb-btn { align-self: flex-start; }
-.tb-input {
-  width: 100%;
-  box-sizing: border-box;
-  border: 1px solid var(--el-border-color);
-  border-radius: 6px;
-  padding: 7px 10px;
-  font-size: 13px;
-  background: var(--el-bg-color);
-  color: var(--el-text-color-primary);
+.tb-input { width: 100%; }
+.tb-check {
+  font-size: 12.5px;
+  color: var(--el-text-color-secondary);
+  align-self: flex-start;
+  white-space: normal;
+  line-height: 1.45;
 }
-.tb-check { font-size: 12.5px; color: var(--el-text-color-secondary); display: inline-flex; align-items: center; gap: 5px; }
+.tb-check :deep(.el-checkbox__label) { white-space: normal; }
 
-.tb-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  border: 1px solid var(--el-border-color);
-  border-radius: 8px;
-  padding: 10px;
+.tb-textarea { width: 100%; }
+.tb-textarea :deep(textarea) {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 13px;
-  resize: vertical;
-  background: var(--el-bg-color);
-  color: var(--el-text-color-primary);
 }
 
 .tb-pre {
@@ -640,7 +643,16 @@ onMounted(loadAll)
 .tb-item--warn { border-left: 3px solid var(--el-color-warning); }
 .tb-item--muted { border-left: 3px solid var(--el-border-color); }
 .tb-item__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.tb-item__head--btn { background: none; border: none; cursor: pointer; padding: 0; text-align: left; color: inherit; font-size: 13px; }
+.tb-item__head--btn {
+  height: auto;
+  padding: 0;
+  justify-content: flex-start;
+  text-align: left;
+  color: inherit;
+  font-size: 13px;
+  white-space: normal;
+}
+.tb-item__head--btn :deep(> span) { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tb-item__body { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
 .tb-via { font-size: 11.5px; color: var(--el-color-primary); }
 .tb-reason { margin: 6px 0 0; font-size: 12.5px; color: var(--el-text-color-regular); }
@@ -653,18 +665,22 @@ onMounted(loadAll)
 .tb-turns { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .tb-turn {
   width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-bg-color);
   display: grid;
   grid-template-columns: 170px 1fr;
   gap: 4px 12px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
-  padding: 8px 10px;
-  cursor: pointer;
+  justify-content: stretch;
   text-align: left;
   color: inherit;
   font-size: 12.5px;
 }
+/* ElButton 默认把 slot 包一层 span；display:contents 让三列子元素仍参与外层 grid */
+.tb-turn :deep(> span) { display: contents; }
 .tb-turn__time { color: var(--el-text-color-secondary); }
 .tb-turn__stats { grid-column: 2; color: var(--el-color-primary); }
 .tb-turn__preview { grid-column: 2; color: var(--el-text-color-regular); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

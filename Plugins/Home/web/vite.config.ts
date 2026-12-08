@@ -4,7 +4,7 @@ import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 
 /**
- * AIAgent 插件界面构建配置。
+ * Home 插件界面构建配置。
  *
  * 要点：
  * - 产物为标准 ESM（lib 模式，formats: ['es']），入口固定 dist/index.js。

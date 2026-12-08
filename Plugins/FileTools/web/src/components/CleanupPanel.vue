@@ -1,19 +1,28 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-// 插件是独立预编译产物（无 unplugin 编译期注册），模板 <el-dialog> 必须显式导入
-// 才能运行时解析；element-plus 经宿主 index.html import map 共享同一实例。
-import { ElDialog } from 'element-plus'
+// 插件是独立预编译产物（无 unplugin 编译期注册），模板 EP 组件须显式导入；
+// element-plus 经宿主 index.html import map 共享同一实例。
+import {
+  ElButton,
+  ElCheckbox,
+  ElDatePicker,
+  ElDialog,
+  ElInput,
+  ElInputNumber,
+  ElOption,
+  ElSelect,
+} from 'element-plus'
 import AppLogo from './AppLogo.vue'
 import { useFileToolsStore } from '../stores/fileTools'
 import { fileToolsApi } from '../services/fileToolsApi'
 import type { CleanupFilterType } from '../types/fileTools'
-import { ElButton } from 'element-plus'
 
 const store = useFileToolsStore()
 const showConfirmDialog = ref(false)
 const deletePermanently = ref(false)
 const cleanEmptyFolders = ref(false)
 const cleanDuplicates = ref(false)
+const addRuleFilterType = ref<CleanupFilterType | ''>('')
 
 const filterTypeOptions: { type: CleanupFilterType; label: string; icon: string }[] = [
   { type: 'extension', label: '按扩展名', icon: '📄' },
@@ -60,6 +69,12 @@ function cancelExecute(): void {
   showConfirmDialog.value = false
 }
 
+function onAddCleanupRule(type: CleanupFilterType | ''): void {
+  if (!type) return
+  store.addCleanupRule(type)
+  addRuleFilterType.value = ''
+}
+
 function getConditionOptions(filterType: CleanupFilterType): { value: string; label: string }[] {
   switch (filterType) {
     case 'extension':
@@ -95,12 +110,11 @@ function getConditionOptions(filterType: CleanupFilterType): { value: string; la
         <div class="directory-input">
           <label class="form-label">目标目录</label>
           <div class="input-group">
-            <input
-              type="text"
+            <el-input
               class="form-input"
-              :value="store.selectedDirectory"
+              :model-value="store.selectedDirectory"
               placeholder="选择或输入目录路径"
-              @input="(e) => store.setSelectedDirectory((e.target as HTMLInputElement).value)"
+              @update:model-value="store.setSelectedDirectory"
             />
             <el-button size="small" class="btn btn-sm btn-secondary" @click="setDemoDirectory">
               示例
@@ -109,21 +123,19 @@ function getConditionOptions(filterType: CleanupFilterType): { value: string; la
         </div>
 
         <div class="add-rule-bar">
-          <select
+          <el-select
+            v-model="addRuleFilterType"
             class="rule-type-select"
-            @change="(e) => {
-              const target = e.target as HTMLSelectElement
-              if (target.value) {
-                store.addCleanupRule(target.value as CleanupFilterType)
-                target.value = ''
-              }
-            }"
+            placeholder="+ 添加筛选规则..."
+            @change="onAddCleanupRule"
           >
-            <option value="">+ 添加筛选规则...</option>
-            <option v-for="opt in filterTypeOptions" :key="opt.type" :value="opt.type">
-              {{ opt.icon }} {{ opt.label }}
-            </option>
-          </select>
+            <el-option
+              v-for="opt in filterTypeOptions"
+              :key="opt.type"
+              :label="`${opt.icon} ${opt.label}`"
+              :value="opt.type"
+            />
+          </el-select>
         </div>
 
         <div v-if="store.cleanupRules.length === 0" class="empty-rules">
@@ -163,24 +175,26 @@ function getConditionOptions(filterType: CleanupFilterType): { value: string; la
               <template v-if="rule.filterType === 'extension'">
                 <div class="form-row">
                   <label class="form-label">筛选方式</label>
-                  <select
+                  <el-select
                     class="form-select"
-                    :value="rule.condition"
-                    @change="(e) => store.updateCleanupRule(rule.id, { condition: (e.target as HTMLSelectElement).value })"
+                    :model-value="rule.condition"
+                    @update:model-value="(v) => store.updateCleanupRule(rule.id, { condition: v })"
                   >
-                    <option v-for="opt in getConditionOptions(rule.filterType)" :key="opt.value" :value="opt.value">
-                      {{ opt.label }}
-                    </option>
-                  </select>
+                    <el-option
+                      v-for="opt in getConditionOptions(rule.filterType)"
+                      :key="opt.value"
+                      :label="opt.label"
+                      :value="opt.value"
+                    />
+                  </el-select>
                 </div>
                 <div class="form-row">
                   <label class="form-label">扩展名列表</label>
-                  <input
-                    type="text"
+                  <el-input
                     class="form-input"
-                    :value="rule.value"
+                    :model-value="rule.value"
                     placeholder="用逗号分隔，如: tmp,log,bak"
-                    @input="(e) => store.updateCleanupRule(rule.id, { value: (e.target as HTMLInputElement).value })"
+                    @update:model-value="(v) => store.updateCleanupRule(rule.id, { value: v })"
                   />
                 </div>
               </template>
@@ -188,24 +202,28 @@ function getConditionOptions(filterType: CleanupFilterType): { value: string; la
               <template v-else-if="rule.filterType === 'size'">
                 <div class="form-row">
                   <label class="form-label">筛选方式</label>
-                  <select
+                  <el-select
                     class="form-select"
-                    :value="rule.condition"
-                    @change="(e) => store.updateCleanupRule(rule.id, { condition: (e.target as HTMLSelectElement).value })"
+                    :model-value="rule.condition"
+                    @update:model-value="(v) => store.updateCleanupRule(rule.id, { condition: v })"
                   >
-                    <option v-for="opt in getConditionOptions(rule.filterType)" :key="opt.value" :value="opt.value">
-                      {{ opt.label }}
-                    </option>
-                  </select>
+                    <el-option
+                      v-for="opt in getConditionOptions(rule.filterType)"
+                      :key="opt.value"
+                      :label="opt.label"
+                      :value="opt.value"
+                    />
+                  </el-select>
                 </div>
                 <div class="form-row">
                   <label class="form-label">大小 (MB)</label>
-                  <input
-                    type="number"
+                  <el-input-number
                     class="form-input"
-                    :value="rule.value"
+                    :model-value="rule.value ? Number(rule.value) : undefined"
                     placeholder="输入大小"
-                    @input="(e) => store.updateCleanupRule(rule.id, { value: (e.target as HTMLInputElement).value })"
+                    :min="0"
+                    controls-position="right"
+                    @update:model-value="(v) => store.updateCleanupRule(rule.id, { value: v == null ? '' : String(v) })"
                   />
                 </div>
               </template>
@@ -213,23 +231,27 @@ function getConditionOptions(filterType: CleanupFilterType): { value: string; la
               <template v-else-if="rule.filterType === 'dateCreated' || rule.filterType === 'dateModified'">
                 <div class="form-row">
                   <label class="form-label">筛选方式</label>
-                  <select
+                  <el-select
                     class="form-select"
-                    :value="rule.condition"
-                    @change="(e) => store.updateCleanupRule(rule.id, { condition: (e.target as HTMLSelectElement).value })"
+                    :model-value="rule.condition"
+                    @update:model-value="(v) => store.updateCleanupRule(rule.id, { condition: v })"
                   >
-                    <option v-for="opt in getConditionOptions(rule.filterType)" :key="opt.value" :value="opt.value">
-                      {{ opt.label }}
-                    </option>
-                  </select>
+                    <el-option
+                      v-for="opt in getConditionOptions(rule.filterType)"
+                      :key="opt.value"
+                      :label="opt.label"
+                      :value="opt.value"
+                    />
+                  </el-select>
                 </div>
                 <div class="form-row">
                   <label class="form-label">日期</label>
-                  <input
-                    type="date"
+                  <el-date-picker
                     class="form-input"
-                    :value="rule.value"
-                    @input="(e) => store.updateCleanupRule(rule.id, { value: (e.target as HTMLInputElement).value })"
+                    type="date"
+                    value-format="YYYY-MM-DD"
+                    :model-value="rule.value || undefined"
+                    @update:model-value="(v) => store.updateCleanupRule(rule.id, { value: v ?? '' })"
                   />
                 </div>
               </template>
@@ -239,14 +261,12 @@ function getConditionOptions(filterType: CleanupFilterType): { value: string; la
 
         <div class="extra-options">
           <h4 class="options-title">额外选项</h4>
-          <label class="form-checkbox">
-            <input v-model="cleanEmptyFolders" type="checkbox" />
+          <el-checkbox v-model="cleanEmptyFolders" class="form-checkbox">
             📂 清理空文件夹
-          </label>
-          <label class="form-checkbox">
-            <input v-model="cleanDuplicates" type="checkbox" />
+          </el-checkbox>
+          <el-checkbox v-model="cleanDuplicates" class="form-checkbox">
             📝 清理重复文件
-          </label>
+          </el-checkbox>
         </div>
       </div>
 
@@ -266,14 +286,9 @@ function getConditionOptions(filterType: CleanupFilterType): { value: string; la
 
         <div v-else class="preview-list">
           <div class="preview-header">
-            <label class="select-all">
-              <input
-                type="checkbox"
-                :checked="allSelected"
-                @change="toggleSelectAll"
-              />
+            <el-checkbox class="select-all" :model-value="allSelected" @change="toggleSelectAll">
               全选
-            </label>
+            </el-checkbox>
             <span class="header-size">大小</span>
             <span class="header-reason">原因</span>
           </div>
@@ -285,13 +300,12 @@ function getConditionOptions(filterType: CleanupFilterType): { value: string; la
               :class="{ selected: item.selected }"
               @click="store.toggleCleanupItem(index)"
             >
-              <label class="item-checkbox" @click.stop>
-                <input
-                  type="checkbox"
-                  :checked="item.selected"
-                  @change="store.toggleCleanupItem(index)"
-                />
-              </label>
+              <el-checkbox
+                class="item-checkbox"
+                :model-value="item.selected"
+                @update:model-value="store.toggleCleanupItem(index)"
+                @click.stop
+              />
               <div class="item-info">
                 <div class="item-name" :title="item.fileName">{{ item.fileName }}</div>
                 <div class="item-path" :title="item.filePath">{{ item.filePath }}</div>
@@ -342,10 +356,9 @@ function getConditionOptions(filterType: CleanupFilterType): { value: string; la
           （共 <strong>{{ fileToolsApi.formatFileSize(store.totalCleanupSize) }}</strong>）吗？
         </p>
         <div class="warning-options">
-          <label class="form-checkbox">
-            <input v-model="deletePermanently" type="checkbox" />
+          <el-checkbox v-model="deletePermanently" class="form-checkbox">
             永久删除（不移到回收站）
-          </label>
+          </el-checkbox>
         </div>
         <p class="modal-warning">
           ⚠️ {{ deletePermanently ? '永久删除的文件无法恢复！' : '删除的文件将移到回收站，可恢复。' }}
@@ -422,23 +435,17 @@ function getConditionOptions(filterType: CleanupFilterType): { value: string; la
   margin-bottom: 4px;
 }
 
-.form-input,
-.form-select {
+.form-select,
+.form-input {
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--el-border-color);
-  border-radius: 6px;
-  font-size: 13px;
-  color: var(--el-text-color-regular);
-  background-color: var(--el-bg-color);
-  box-sizing: border-box;
 }
 
-.form-input:focus,
-.form-select:focus {
-  outline: none;
-  border-color: var(--el-color-primary);
-  box-shadow: 0 0 0 3px var(--gold-tint);
+.rule-body :deep(.el-input-number) {
+  width: 100%;
+}
+
+.rule-body :deep(.el-date-editor) {
+  width: 100%;
 }
 
 .add-rule-bar {
@@ -448,19 +455,6 @@ function getConditionOptions(filterType: CleanupFilterType): { value: string; la
 
 .rule-type-select {
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--el-border-color);
-  border-radius: 6px;
-  font-size: 14px;
-  color: var(--el-text-color-regular);
-  background-color: var(--el-bg-color);
-  cursor: pointer;
-}
-
-.rule-type-select:focus {
-  outline: none;
-  border-color: var(--el-color-primary);
-  box-shadow: 0 0 0 3px var(--gold-tint);
 }
 
 .empty-rules,
@@ -595,10 +589,6 @@ function getConditionOptions(filterType: CleanupFilterType): { value: string; la
   gap: 8px;
   font-size: 13px;
   color: var(--el-text-color-regular);
-  cursor: pointer;
-}
-
-.form-checkbox input[type="checkbox"] {
   cursor: pointer;
 }
 

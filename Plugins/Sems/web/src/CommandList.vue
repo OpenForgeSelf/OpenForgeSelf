@@ -39,15 +39,15 @@
         <h3 class="cmddlg__title">{{ editing ? '编辑命令' : '新增命令' }}</h3>
         <label class="cmddlg__field">
           <span>名称 *</span>
-          <input v-model.trim="form.name" type="text" placeholder="如：前端 dev" />
+          <el-input v-model="form.name" placeholder="如：前端 dev" />
         </label>
         <label class="cmddlg__field">
           <span>脚本 *</span>
-          <input v-model.trim="form.script" type="text" placeholder="在项目根执行的命令，如 npm run dev" />
+          <el-input v-model="form.script" placeholder="在项目根执行的命令，如 npm run dev" />
         </label>
         <label class="cmddlg__field">
           <span>访问地址</span>
-          <input v-model.trim="form.url" type="text" placeholder="可选，如 http://localhost:5173" />
+          <el-input v-model="form.url" placeholder="可选，如 http://localhost:5173" />
         </label>
         <p v-if="formError" class="cmddlg__err">{{ formError }}</p>
         <div class="cmddlg__foot">
@@ -72,9 +72,11 @@
  *   DELETE api/commands/{id}
  */
 import { computed, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElButton, ElInput } from 'element-plus'
 import { apiGet, apiPost, apiPut, apiDelete } from './http'
+import { confirmDialog } from './confirm'
 import { deleteCommandMessage, errorMessage, runWithConfirm } from './confirmOps'
+import { showFailure, showToast } from './toast'
 import type { CommandsResp, RunCommandInfo, RunCommandAdd, RunCommandUpdate } from './types'
 
 const props = defineProps<{
@@ -116,7 +118,7 @@ async function run(id: number) {
     await apiPost(`/api/commands/${id}/run`, {})
     emit('run', id)
   } catch (e) {
-    ElMessage.error(`启动失败：${errorMessage(e)}`)
+    showFailure('启动', e)
   } finally {
     busyId.value = null
   }
@@ -145,7 +147,7 @@ async function persistSort(cmd: RunCommandInfo) {
   try {
     await apiPut(`/api/commands/${cmd.id}`, { sort: cmd.sort } as RunCommandUpdate)
   } catch (e) {
-    ElMessage.error(`排序保存失败：${errorMessage(e)}`)
+    showFailure('排序保存', e)
   }
 }
 
@@ -154,28 +156,17 @@ async function remove(cmd: RunCommandInfo) {
   const result = await runWithConfirm({
     title: '删除命令',
     message: deleteCommandMessage(cmd.name),
-    confirm: async (message, title) => {
-      try {
-        await ElMessageBox.confirm(message, title, {
-          type: 'warning',
-          confirmButtonText: '确认删除',
-          confirmButtonClass: 'el-button--danger sems-confirm-danger',
-          cancelButtonText: '取消',
-        })
-        return true
-      } catch {
-        return false
-      }
-    },
+    confirm: (message, title) =>
+      confirmDialog(message, title, { danger: true, confirmText: '确认删除' }),
     action: () => apiDelete(`/api/commands/${cmd.id}`),
   })
 
   if (result.outcome === 'done') {
     sortedCommands.value = sortedCommands.value.filter((c) => c.id !== cmd.id)
-    ElMessage.success(`已删除命令「${cmd.name}」`)
+    showToast(`已删除命令「${cmd.name}」`, 'success')
     emit('changed')
   } else if (result.outcome === 'failed') {
-    ElMessage.error(`删除失败：${result.error}`)
+    showToast(`删除失败：${result.error}`, 'error')
   }
 }
 
@@ -449,18 +440,8 @@ async function save() {
   color: var(--el-text-color-secondary);
 }
 
-.cmddlg__field input {
-  padding: 6px 8px;
-  border: 1px solid var(--el-border-color);
-  border-radius: 6px;
-  background: var(--el-fill-color);
-  color: var(--el-text-color-primary);
-  font-size: 13px;
-}
-
-.cmddlg__field input:focus {
-  outline: none;
-  border-color: var(--el-color-primary);
+.cmddlg__field :deep(.el-input) {
+  width: 100%;
 }
 
 .cmddlg__err {

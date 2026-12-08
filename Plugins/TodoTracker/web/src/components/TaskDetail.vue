@@ -14,7 +14,8 @@ import { computed, inject, nextTick, onMounted, reactive, ref, watch } from 'vue
 import ExecutionTimeline from './ExecutionTimeline.vue'
 import * as store from '../store'
 import { listArtifactSets } from '../http'
-import { confirmAction, showToast } from '../notify'
+import { confirmAction } from '../confirm'
+import { showToast } from '../toast'
 import {
   agentNameOrFallback, agentStatusMeta, copyText, defaultSelectionFor, missingLabels,
   projectOptionLabel, shortPath, stageLabel, stageTagType, toProjectOptions

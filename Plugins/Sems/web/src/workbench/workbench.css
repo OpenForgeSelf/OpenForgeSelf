@@ -90,8 +90,10 @@
   background:var(--el-bg-color);border:1px solid var(--el-border-color);border-radius:var(--el-border-radius-base);color:var(--el-text-color-secondary);
   box-shadow:none}
 .wb .search:focus-within{border-color:var(--el-color-primary);box-shadow:0 0 0 3px var(--gold-tint)}
-.wb .search input{border:0;outline:0;background:transparent;width:100%;font-size:13px;color:var(--el-text-color-primary)}
-.wb .search input::placeholder{color:var(--el-text-color-secondary)}
+.wb .search .el-input{width:100%}
+.wb .search .el-input__wrapper{box-shadow:none!important;border:none!important;background:transparent!important;padding:0}
+.wb .search .el-input__inner{font-size:13px;color:var(--el-text-color-primary)}
+.wb .search .el-input__inner::placeholder{color:var(--el-text-color-secondary)}
 
 /* 项目列表 */
 .wb .project-list{display:flex;flex-direction:column;gap:8px}
@@ -108,8 +110,9 @@
 .wb .project-line{display:flex;align-items:baseline;gap:12px;min-width:0;width:100%}
 .wb .project-facts{margin:0;font-size:12px;line-height:1.45;color:var(--el-text-color-secondary);white-space:normal}
 .wb .project-name{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%;color:var(--el-text-color-primary)}
-.wb .project-name-input{font-weight:600;font-size:14px;border:1px solid var(--el-color-primary);border-radius:var(--el-border-radius-small);
-  padding:2px 8px;outline:0;width:220px;max-width:60%}
+.wb .project-name-input{width:220px;max-width:60%}
+.wb .project-name-input.el-input .el-input__wrapper{font-weight:600;font-size:14px;border:1px solid var(--el-color-primary);border-radius:var(--el-border-radius-small);
+  padding:2px 8px;box-shadow:none}
 .wb .project-path{font-family:var(--font-mono);font-size:11px;color:var(--el-text-color-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
 .wb .project-actions{display:flex;align-items:center;gap:8px;flex:none}
 

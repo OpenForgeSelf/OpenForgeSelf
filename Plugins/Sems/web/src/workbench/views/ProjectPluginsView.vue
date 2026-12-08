@@ -4,6 +4,7 @@
  * 数据来自 GET /api/projects/{id}/engineering-plugins，不得回退为 sems_* / MCP 工具清单。
  */
 import { computed, onMounted, watch } from 'vue'
+import { ElButton, ElInput } from 'element-plus'
 import { ic } from '../icons'
 import {
   store, currentProject, visibleEngineeringPlugins, loadEngineeringPlugins,
@@ -27,7 +28,7 @@ watch(() => p.value?.id, (id) => { if (id != null) void loadEngineeringPlugins(i
     <div class="proj-tools">
       <label class="search">
         <span v-html="ic('search', 'sm')"></span>
-        <input v-model="store.pluginFilter" placeholder="搜索名称或分组" aria-label="搜索插件" />
+        <el-input v-model="store.pluginFilter" placeholder="搜索名称或分组" aria-label="搜索插件" />
       </label>
     </div>
   </div>

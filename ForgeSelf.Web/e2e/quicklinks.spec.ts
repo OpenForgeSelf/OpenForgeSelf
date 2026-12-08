@@ -192,7 +192,7 @@ test.describe('快捷链接 CRUD（真实后端）', () => {
       await navigateToQuickLinks(page)
       await expect(page.getByText(linkName, { exact: true })).toBeVisible({ timeout: 10000 })
 
-      // 插件已移除原生 confirm()，删除走统一 ConfirmHost（.confirm-box .ok）
+      // 删除确认走 Element Plus MessageBox
       const card = page.locator('.link-card').filter({ hasText: linkName })
       await card.hover()
 
@@ -200,14 +200,14 @@ test.describe('快捷链接 CRUD（真实后端）', () => {
       await page.getByRole('button', { name: `删除 ${linkName}` }).click()
 
       // 等待 DELETE 真实请求完成（先在自定义确认框点「删除」）
-      const confirmBox = page.locator('.confirm-box')
+      const confirmBox = page.locator('.el-message-box')
       await expect(confirmBox).toBeVisible()
       const deleteResponsePromise = page.waitForResponse(
         (resp) =>
           resp.request().method() === 'DELETE' &&
           new RegExp(`/api/quicklinks/${linkId}`).test(resp.url())
       )
-      await confirmBox.locator('.btn.ok').click()
+      await confirmBox.getByRole('button', { name: '删除' }).click()
       await deleteResponsePromise
 
       // 链接从列表移除

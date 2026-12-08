@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
@@ -25,6 +25,9 @@ import { getRealApiKey } from '../../helpers/real-auth'
  *     + 工具表格（切到「工具管理」后断言）（截图读图）
  *  6. 地址展示（v2.2.1 / PILOT-052）：界面展示与复制的必须是**可直连的端点** `listenUrl + /mcp`
  *     （含反向腿：根地址 404 ⇒ 少了 /mcp 就连不上，这是"地址必须带路径"的事实依据）
+ *
+ * 注意：确认/提示走 Element Plus MessageBox / Message（`Plugins/McpCenter/web/src/confirm.ts`）；
+ * 删除等操作点击 `.el-message-box` 内按钮，禁 `window.confirm` / Playwright `dialog` 拦截。
  */
 
 const PLUGIN_MANIFEST = JSON.parse(
@@ -46,6 +49,13 @@ const AUTH_HEADERS = { Authorization: `Bearer ${getRealApiKey()}` }
 
 /** 取证产物目录（协议日志 + 截图）。 */
 const OUT_DIR = path.resolve(fileURLToPath(new URL('../../../screenshots/e2e/mcp-center', import.meta.url)))
+
+/** ElMessageBox 点按钮（按文案）。 */
+async function clickMessageBoxButton(page: Page, label: string): Promise<void> {
+  const box = page.locator('.el-message-box')
+  await expect(box).toBeVisible({ timeout: 10_000 })
+  await box.locator('.el-message-box__btns button', { hasText: label }).click()
+}
 
 /** 极简 MCP 客户端：发 JSON-RPC 请求（Streamable HTTP POST），返回响应 JSON。
  * 官方 SDK 应答可能是 SSE（event: message / data: {...}）或纯 JSON，两种都按协议解析。 */
@@ -820,9 +830,9 @@ test.describe('统一 e2e（插件层）：mcp-center MCP 服务端 + 配置 API
 
       await page.screenshot({ path: path.join(OUT_DIR, 'external-mcp-ui.png') })
 
-      // ── 5) 删除清理（confirm 弹窗 accept） ──
-      page.once('dialog', (d) => { void d.accept() })
+      // ── 5) 删除清理（ElMessageBox 二次确认） ──
       await item.getByRole('button', { name: '删除' }).click()
+      await clickMessageBoxButton(page, '删除')
       await expect(page.locator('.external-item', { hasText: SERVER_NAME })).toHaveCount(0, { timeout: 15_000 })
       evidence.push('UI 删除：列表项已移除')
 

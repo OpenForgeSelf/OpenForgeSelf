@@ -5,7 +5,8 @@
  * 保留 sems 原有能力：档案字段（类型 / 标签 / git / 目录可达）、重命名写回、移除二次确认。
  */
 import { computed, ref } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { ElButton, ElInput, ElOption, ElSelect } from 'element-plus'
+import { confirmAction, confirmDialog } from '../../confirm'
 import { ic } from '../icons'
 import {
   store, listProjects, projectTypes, projectLastRun, openProject, setFavorite, renameProject, removeProject,
@@ -18,22 +19,20 @@ import { projectListFacts } from '../../projectFacts'
 const rows = computed(() => listProjects())
 const types = computed(() => projectTypes())
 const busyRemoveId = ref<number | null>(null)
+const renameDraft = ref('')
 
 function facts(p: (typeof rows.value)[number]) {
   return projectListFacts(p)
 }
 
 async function guideToStop(p: (typeof rows.value)[number], runningCount = 0) {
-  try {
-    await ElMessageBox.confirm(
-      removeBlockedByRunningMessage(p.name, runningCount),
-      '无法移除',
-      { type: 'warning', confirmButtonText: '去运行页停止', cancelButtonText: '取消' },
-    )
-    openProject(p.id, '/runs')
-  } catch {
-    /* 用户取消，留在当前页 */
-  }
+  const ok = await confirmDialog(
+    removeBlockedByRunningMessage(p.name, runningCount),
+    '无法移除',
+    { confirmText: '去运行页停止' },
+  )
+  if (!ok) return
+  openProject(p.id, '/runs')
 }
 
 async function onRemove(p: (typeof rows.value)[number]) {
@@ -43,15 +42,13 @@ async function onRemove(p: (typeof rows.value)[number]) {
     await guideToStop(p, runningSessionCountOf(p))
     return
   }
-  try {
-    await ElMessageBox.confirm(
-      removeProjectMessage(p.name, p.commands?.length ?? 0),
-      '移除项目',
-      { type: 'warning', confirmButtonText: '确认移除', confirmButtonClass: 'el-button--danger sems-confirm-danger', cancelButtonText: '取消' },
-    )
-  } catch {
-    return
-  }
+  const confirmed = await confirmAction({
+    title: '移除项目',
+    message: removeProjectMessage(p.name, p.commands?.length ?? 0),
+    confirmText: '确认移除',
+    danger: true,
+  })
+  if (!confirmed) return
   busyRemoveId.value = p.id
   const result = await removeProject(p.id)
   busyRemoveId.value = null
@@ -68,14 +65,14 @@ async function onRemove(p: (typeof rows.value)[number]) {
 
 function onRename(p: (typeof rows.value)[number]) {
   store.renameId = p.id
+  renameDraft.value = p.name
 }
 
-async function saveRename(p: (typeof rows.value)[number], e: Event) {
+async function saveRename(p: (typeof rows.value)[number]) {
   // Enter 会紧接着触发 blur；用 renameId 守卫，避免重复 PUT。
   if (store.renameId !== p.id) return
   store.renameId = null
-  const value = (e.target as HTMLInputElement).value
-  const ok = await renameProject(p.id, value)
+  const ok = await renameProject(p.id, renameDraft.value)
   toast(ok ? '项目名称已更新' : '项目名称未更新')
 }
 
@@ -126,7 +123,7 @@ function lastRunText(p: (typeof rows.value)[number]): string {
         <div class="search-wrap" style="margin:0;flex:1;min-width:200px">
           <label class="search">
             <span v-html="ic('search', 'sm')"></span>
-            <input v-model="store.filter" placeholder="搜索项目（名称 / 路径 / 类型 / 标签）" aria-label="搜索项目" />
+            <el-input v-model="store.filter" placeholder="搜索项目（名称 / 路径 / 类型 / 标签）" aria-label="搜索项目" />
           </label>
         </div>
         <div class="wb-chips">
@@ -141,11 +138,11 @@ function lastRunText(p: (typeof rows.value)[number]): string {
         </div>
         <label class="wb-select">
           排序
-          <select v-model="store.projectSort" aria-label="排序方式">
-            <option value="recent">最近活跃</option>
-            <option value="name">名称</option>
-            <option value="commands">命令数</option>
-          </select>
+          <el-select v-model="store.projectSort" aria-label="排序方式" style="min-width:120px">
+            <el-option label="最近活跃" value="recent" />
+            <el-option label="名称" value="name" />
+            <el-option label="命令数" value="commands" />
+          </el-select>
         </label>
         <div class="layout-toggle" role="group" aria-label="展示模式">
           <el-button text class="btn-icon" :class="{ on: projectLayout.value === 'list' }"
@@ -194,10 +191,10 @@ function lastRunText(p: (typeof rows.value)[number]): string {
 
           <div class="project-info" @click="openProject(p.id)">
             <div class="project-line">
-              <input v-if="store.renameId === p.id" class="project-name-input" :value="p.name"
+              <el-input v-if="store.renameId === p.id" class="project-name-input" v-model="renameDraft"
                      aria-label="项目名称" maxlength="80" autofocus
-                     @click.stop @keydown.enter.prevent="saveRename(p, $event)"
-                     @keydown.esc.prevent="cancelRename" @blur="saveRename(p, $event)" />
+                     @click.stop @keydown.enter.prevent="saveRename(p)"
+                     @keydown.esc.prevent="cancelRename" @blur="saveRename(p)" />
               <span v-else class="project-name">{{ p.name }}</span>
               <span class="project-path">{{ p.path }}</span>
             </div>
@@ -235,10 +232,10 @@ function lastRunText(p: (typeof rows.value)[number]): string {
                     :aria-pressed="p.favorite ? 'true' : 'false'" @click.stop="setFavorite(p.id)">
               <span v-html="ic('star', p.favorite ? '' : 'sm')"></span>
             </el-button>
-            <input v-if="store.renameId === p.id" class="project-name-input" :value="p.name"
+            <el-input v-if="store.renameId === p.id" class="project-name-input" v-model="renameDraft"
                    aria-label="项目名称" maxlength="80" autofocus
-                   @click.stop @keydown.enter.prevent="saveRename(p, $event)"
-                   @keydown.esc.prevent="cancelRename" @blur="saveRename(p, $event)" />
+                   @click.stop @keydown.enter.prevent="saveRename(p)"
+                   @keydown.esc.prevent="cancelRename" @blur="saveRename(p)" />
             <span v-else class="project-card-title" @click="openProject(p.id)">{{ p.name }}</span>
             <span class="wb-badge info">{{ p.type || '未分类' }}</span>
           </div>

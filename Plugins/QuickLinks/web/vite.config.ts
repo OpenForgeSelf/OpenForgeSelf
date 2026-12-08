@@ -10,10 +10,8 @@ import vue from '@vitejs/plugin-vue'
  * - 共享依赖（vue / vue-router / pinia / element-plus）一律 external：
  *   产物内保留裸导入，由宿主页面的 import map 解析到宿主**同一份**实例，
  *   从根本上避免 Vue 双实例导致的响应式失效。
- * - 不使用 Element Plus 组件：宿主的 EP 组件由 unplugin-vue-components 在
- *   **编译期局部注册**，而本插件是独立构建的预编译产物，宿主打包器不会处理它，
- *   因此模板里写 <ElXxx> 在运行时会解析失败。试点界面一律用原生 HTML + CSS。
- *   （程序化 API 如 ElMessage 仍可通过 import map 使用。）
+ * - 模板中的 EP 组件须在各 SFC 中显式从 element-plus 导入 ElXxx，
+ *   并在入口 index.ts 按需引入各组件的 style/css；仅限宿主 exposeSharedDeps 已暴露的符号。
  */
 export default defineConfig({
   plugins: [vue()],

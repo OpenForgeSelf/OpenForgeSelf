@@ -266,4 +266,53 @@ public class GitStatusParserTests
         // G-AC9.1 硬性文案
         Assert.Equal("未检测到 git，请安装后重试", GitStatusText.GitMissingMessage);
     }
+
+    // ---------- 需求 05-git-remote：branch.upstream / branch.ab 头解析 ----------
+
+    [Fact]
+    public void Parse_BranchAbHeader_MapsUpstreamAheadBehind()
+    {
+        var data = Parse(Joined(
+            "# branch.oid 1234567890abcdef",
+            "# branch.head main",
+            "# branch.upstream origin/main",
+            "# branch.ab +2 -3"));
+        Assert.Equal("origin/main", data.Upstream);
+        Assert.Equal(2, data.Ahead);
+        Assert.Equal(3, data.Behind);
+    }
+
+    [Fact]
+    public void Parse_NoUpstream_RemoteFieldsStayNull()
+    {
+        // 未设置上游时 porcelain 不输出 branch.upstream / branch.ab，契约字段保持 null（前端据此隐藏 ↑↓）
+        var data = Parse(Joined("# branch.oid 1234567890abcdef", "# branch.head main"));
+        Assert.Null(data.Upstream);
+        Assert.Null(data.Ahead);
+        Assert.Null(data.Behind);
+    }
+
+    [Fact]
+    public void Parse_DetachedHead_BranchAndUpstreamNull()
+    {
+        var data = Parse(Joined(
+            "# branch.oid 1234567890abcdef",
+            "# branch.head (detached)"));
+        Assert.Null(data.Branch);
+        Assert.Null(data.Upstream);
+        Assert.Null(data.Ahead);
+    }
+
+    [Fact]
+    public void Parse_EvenCounts_AheadZeroBehindZero()
+    {
+        // 与上游一致时 git 输出 +0 -0，ahead/behind 为 0（不是 null）
+        var data = Parse(Joined(
+            "# branch.oid 1234567890abcdef",
+            "# branch.head main",
+            "# branch.upstream origin/main",
+            "# branch.ab +0 -0"));
+        Assert.Equal(0, data.Ahead);
+        Assert.Equal(0, data.Behind);
+    }
 }

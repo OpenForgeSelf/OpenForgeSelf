@@ -96,6 +96,18 @@ public class GitStatusData
     [JsonPropertyName("head")]
     public string? Head { get; set; }
 
+    /// <summary>上游分支短名（如 origin/main）；未设置上游 / detached 为 null（需求 05-git-remote）。</summary>
+    [JsonPropertyName("upstream")]
+    public string? Upstream { get; set; }
+
+    /// <summary>待推送提交数（本地领先上游，↑N）；无上游为 null（fetch 后为新鲜值）。</summary>
+    [JsonPropertyName("ahead")]
+    public int? Ahead { get; set; }
+
+    /// <summary>待拉取提交数（落后上游，↓M）；无上游为 null（fetch 后为新鲜值）。</summary>
+    [JsonPropertyName("behind")]
+    public int? Behind { get; set; }
+
     /// <summary>恰两组：unstaged（更改）、staged（暂存的更改），顺序固定（G-AC1.1）。</summary>
     [JsonPropertyName("groups")]
     public List<GitStatusGroup> Groups { get; set; } = new();
@@ -123,9 +135,7 @@ public static class GitStatusParser
     public static GitStatusData Parse(string? raw, int maxChanges)
     {
         var entries = new List<GitEntry>();
-        string? branchName = null;
-        string? oid = null;
-        var detached = false;
+        var head = new HeadState();
 
         if (!string.IsNullOrEmpty(raw))
         {
@@ -138,7 +148,7 @@ public static class GitStatusParser
                 switch (token[0])
                 {
                     case '#':
-                        ParseHeader(token, ref branchName, ref oid, ref detached);
+                        ParseHeader(token, head);
                         continue;
                     case '?':
                         // 未跟踪归 unstaged 组（G-FR4：? 只表示未跟踪）
@@ -168,8 +178,11 @@ public static class GitStatusParser
         return new GitStatusData
         {
             IsGitRepo = true,
-            Branch = detached ? null : branchName,
-            Head = string.IsNullOrEmpty(oid) || oid == "(initial)" ? null : oid.Length <= 7 ? oid : oid[..7],
+            Branch = head.Detached ? null : head.Branch,
+            Head = string.IsNullOrEmpty(head.Oid) || head.Oid == "(initial)" ? null : head.Oid.Length <= 7 ? head.Oid : head.Oid[..7],
+            Upstream = head.Upstream,
+            Ahead = head.Ahead,
+            Behind = head.Behind,
             Groups = new List<GitStatusGroup>
             {
                 new()
@@ -225,8 +238,22 @@ public static class GitStatusParser
 
     private static bool NeedsOld(char code) => code is 'R' or 'C';
 
-    /// <summary>解析 <c># branch.*</c> 头部记录（branch.oid / branch.head；远端信息属非目标不解析）。</summary>
-    private static void ParseHeader(string token, ref string? branchName, ref string? oid, ref bool detached)
+    /// <summary>
+    /// <c># branch.*</c> 头部解析的累积状态：分支名 / 短哈希 / 游离态，
+    /// 以及远端同步信息（需求 05-git-remote）：上游短名与 ahead/behind。
+    /// </summary>
+    private sealed class HeadState
+    {
+        public string? Branch;
+        public string? Oid;
+        public bool Detached;
+        public string? Upstream;
+        public int? Ahead;
+        public int? Behind;
+    }
+
+    /// <summary>解析 <c># branch.*</c> 头部记录（branch.oid / branch.head / branch.upstream / branch.ab）。</summary>
+    private static void ParseHeader(string token, HeadState s)
     {
         var parts = token.Split(' ');
         if (parts.Length < 3 || parts[0] != "#" ||
@@ -236,11 +263,26 @@ public static class GitStatusParser
         switch (parts[1])
         {
             case "branch.oid":
-                oid = value;
+                s.Oid = value;
                 break;
             case "branch.head":
-                if (value == "(detached)") detached = true;
-                else branchName = value;
+                if (value == "(detached)") s.Detached = true;
+                else s.Branch = value;
+                break;
+            case "branch.upstream":
+                // 上游短名（如 origin/main）；"(detached)" 等占位不当上游处理
+                if (!value.StartsWith('(')) s.Upstream = value;
+                break;
+            case "branch.ab":
+                // 形如 +2 -3：+ 为 ahead（待推送）、- 为 behind（待拉取），git 固定顺序
+                foreach (var seg in parts[2..])
+                {
+                    if (seg.Length > 1 && int.TryParse(seg[1..], out var n))
+                    {
+                        if (seg[0] == '+') s.Ahead = n;
+                        else if (seg[0] == '-') s.Behind = n;
+                    }
+                }
                 break;
         }
     }

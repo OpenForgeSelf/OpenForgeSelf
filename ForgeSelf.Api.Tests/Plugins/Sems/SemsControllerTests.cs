@@ -54,7 +54,7 @@ public class SemsControllerTests
         _runner.Setup(r => r.Current()).Returns(new List<RunSession>());
 
         var service = new ProjectService(ctx.Object, _runner.Object);
-        _projects = new ProjectsController(service, new Mock<IGitStatusService>().Object, new Mock<IGitBranchService>().Object);
+        _projects = new ProjectsController(service, new Mock<IGitStatusService>().Object, new Mock<IGitBranchService>().Object, new Mock<IGitRemoteService>().Object);
         _commands = new ProjectCommandsController(service, _runner.Object);
         _runs = new RunsController(_runner.Object);
     }
@@ -375,7 +375,7 @@ public class SemsControllerTests
         // GitUnavailable 设计内不可用 → 200 + success=false（同状态栏口径）
         var branches = new Mock<IGitBranchService>();
         var controller = new ProjectsController(
-            new Mock<IProjectService>().Object, new Mock<IGitStatusService>().Object, branches.Object);
+            new Mock<IProjectService>().Object, new Mock<IGitStatusService>().Object, branches.Object, new Mock<IGitRemoteService>().Object);
 
         branches.Setup(b => b.ListBranches(1)).Returns(SemsResult<GitBranchListData>.Ok(
             new GitBranchListData
@@ -410,7 +410,7 @@ public class SemsControllerTests
         // 成功 200+data(commits/hasMore)；分支不存在 404；非法名 400；设计内不可用 200+success=false
         var branches = new Mock<IGitBranchService>();
         var controller = new ProjectsController(
-            new Mock<IProjectService>().Object, new Mock<IGitStatusService>().Object, branches.Object);
+            new Mock<IProjectService>().Object, new Mock<IGitStatusService>().Object, branches.Object, new Mock<IGitRemoteService>().Object);
 
         branches.Setup(b => b.ListCommits(1, "main", 0, 50)).Returns(SemsResult<GitCommitListData>.Ok(
             new GitCommitListData
@@ -454,7 +454,7 @@ public class SemsControllerTests
     {
         var emptyCtx = new Mock<IContext>();
         var service = new ProjectService(emptyCtx.Object, _runner.Object);
-        var controller = new ProjectsController(service, new Mock<IGitStatusService>().Object, new Mock<IGitBranchService>().Object);
+        var controller = new ProjectsController(service, new Mock<IGitStatusService>().Object, new Mock<IGitBranchService>().Object, new Mock<IGitRemoteService>().Object);
         var commandController = new ProjectCommandsController(service, _runner.Object);
 
         Decode(controller.Register(new ProjectRegisterRequest { Root = CreateProjectDir("deg") }).Result!)

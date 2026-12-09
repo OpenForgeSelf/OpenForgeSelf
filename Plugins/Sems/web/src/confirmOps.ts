@@ -82,6 +82,22 @@ export function deleteBranchMessage(name: string): string {
   )
 }
 
+/**
+ * 推送分支的确认文案（需求 05-git-remote）：推送是对外写操作，必须写明推到哪、推几个提交；
+ * 未设置上游（首推）时明示将自动建立 upstream，避免用户意外发布分支。
+ */
+export function pushBranchMessage(branch: string, upstream: string | null, ahead: number): string {
+  if (!upstream) {
+    return (
+      `确认推送分支「${branch}」？\n\n` +
+      `当前分支未设置上游，推送将自动以 origin/${branch} 作为上游并建立跟踪` +
+      '（对标 VS Code 的「发布分支」）。'
+    )
+  }
+  const n = ahead > 0 ? `将上传 ${ahead} 个本地提交到远端` : '远端与本地一致，仅刷新跟踪关系'
+  return `确认推送分支「${branch}」到 ${upstream}？\n\n${n}。`
+}
+
 /** 停止本面板启动的会话的确认文案。 */
 export function stopSessionMessage(projectName: string, commandName: string, pid: number): string {
   return `确认停止「${projectName} / ${commandName}」（PID ${pid}）？将强制结束该进程树，不可恢复。`

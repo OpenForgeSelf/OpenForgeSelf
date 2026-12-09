@@ -1,15 +1,22 @@
 <script setup lang="ts">
 /**
- * Git 视图（第六栏，需求 03-git-panel + 04-git-branches）：页签形式。
+ * Git 视图（第六栏，需求 03-git-panel + 04-git-branches + 05-git-remote）：页签形式。
  * 「改动」页签（默认）：恰两组（更改 / 暂存的更改）+ 各自目录树（G-AC1.1）；目录节点显示 count（G-AC3.1）、
  * 首层默认展开（G-AC3.3）；非 git 仓库 / 未装 git / 超时是设计内结果：展示可读原因，不是报错
  * （G-AC1.2）；超上限 500 显示截断提示（G-AC9.4）。
+ * 远端同步（05）：分支旁 ↑N ↓N 徽标（待推送 / 待拉取，无上游隐藏）+ 待提交徽标；
+ * 获取（fetch）/ 拉取（pull --ff-only）/ 推送（push，确认弹窗），操作后回读刷新计数。
  * 「分支管理」页签：本地分支列表（标识当前）+ 创建 / 切换 / 安全删除（GitBranchesView）。
  */
 import { computed, ref, watch } from 'vue'
 import { ic } from '../icons'
 import { currentProject, go } from '../workbenchStore'
-import { getGitStatus, type GitStatusData, type GitTreeNode } from '../../gitApi'
+import {
+  getGitStatus, fetchGitRemote, pushGitRemote, pullGitRemote,
+  type GitStatusData, type GitTreeNode,
+} from '../../gitApi'
+import { confirmDialog } from '../../confirm'
+import { errorMessage, pushBranchMessage, runWithConfirm } from '../../confirmOps'
 import GitBranchesView from './GitBranchesView.vue'
 import { ElButton } from 'element-plus'
 
@@ -109,6 +116,58 @@ const truncNote = computed(() =>
   data.value?.truncated
     ? '变更数超过上限 500，仅显示前 500 条（total 已按上限截断）'
     : '')
+
+/* ---------- 远端同步（需求 05-git-remote） ---------- */
+
+/** 待提交总数 = 更改 + 暂存（VS Code 式一枚徽标说清「有多少要提交」）。 */
+const pendingCount = computed(() => (unstaged.value?.count ?? 0) + (staged.value?.count ?? 0))
+
+/** 远端操作进行中（fetch/push/pull 共用互斥，避免并发网络操作）。 */
+const opBusy = ref(false)
+/** 操作留痕：成功/失败各一条，下次操作覆盖（§3.4「操作成败可见」）。 */
+const opNote = ref<{ kind: 'ok' | 'err'; text: string } | null>(null)
+
+/** 把操作返回的刷新状态落回视图（与 refresh 同口径：重建首层展开）。 */
+function applyFreshStatus(d: GitStatusData) {
+  data.value = d
+  applyExpandDefaults(d)
+}
+
+/** 获取 / 拉取（无破坏性，不弹确认；无上游时按钮已禁用，这里兜底拦一道）。 */
+async function runRemoteOp(kind: 'fetch' | 'pull') {
+  const project = p.value
+  if (!project || opBusy.value || !data.value?.upstream) return
+  opBusy.value = true
+  opNote.value = null
+  try {
+    const fresh = kind === 'fetch' ? await fetchGitRemote(project.id) : await pullGitRemote(project.id)
+    applyFreshStatus(fresh)
+    opNote.value = { kind: 'ok', text: kind === 'fetch' ? '已获取，↑↓ 计数已按远端刷新' : '已拉取并快进合并' }
+  } catch (e) {
+    opNote.value = { kind: 'err', text: errorMessage(e) }
+  } finally {
+    opBusy.value = false
+  }
+}
+
+/** 推送：对外写操作，走二次确认（取消 → 一个请求都不发）；未设置上游时文案明示首推建跟踪。 */
+async function doPush() {
+  const project = p.value
+  if (!project || opBusy.value) return
+  const result = await runWithConfirm({
+    title: '推送',
+    message: pushBranchMessage(data.value?.branch ?? '', data.value?.upstream ?? null, data.value?.ahead ?? 0),
+    confirm: confirmDialog,
+    action: () => pushGitRemote(project.id),
+  })
+  if (result.outcome === 'cancelled') return
+  if (result.outcome === 'done') {
+    applyFreshStatus(result.data as GitStatusData)
+    opNote.value = { kind: 'ok', text: '已推送，↑ 计数已归零' }
+  } else {
+    opNote.value = { kind: 'err', text: result.error ?? '推送失败' }
+  }
+}
 </script>
 
 <template>
@@ -148,9 +207,37 @@ const truncNote = computed(() =>
       <div class="git-meta">
         <template v-if="data.branch">
           <span class="git-branch"><span v-html="ic('branch', 'sm')"></span>{{ data.branch }}</span>
+          <span v-if="data.upstream" class="git-sync" data-test="git-sync-counts" :title="`上游 ${data.upstream}`">
+            <span class="git-sync__up" title="待推送（本地领先上游）">↑{{ data.ahead ?? 0 }}</span>
+            <span class="git-sync__down" title="待拉取（落后上游）">↓{{ data.behind ?? 0 }}</span>
+          </span>
+          <span v-else class="git-sync-none" title="未设置上游分支：推送会自动建立跟踪">未设置上游</span>
         </template>
         <span v-else class="git-branch git-branch--detached">未在任何分支上（detached）</span>
         <span v-if="data.head" class="git-head">{{ data.head }}</span>
+        <span class="git-pending" data-test="git-pending-count"
+              title="待提交 = 更改 + 暂存；操作「获取/拉取/推送」后自动刷新">
+          {{ pendingCount }} 项待提交（更改 {{ unstaged?.count ?? 0 }} / 暂存 {{ staged?.count ?? 0 }}）
+        </span>
+        <span class="git-ops">
+          <span class="git-ops__wrap" :title="data.upstream ? '' : '未设置上游分支'">
+            <el-button size="small" :disabled="opBusy || !data.upstream" data-test="git-fetch-btn"
+                       @click="runRemoteOp('fetch')">获取</el-button>
+          </span>
+          <span class="git-ops__wrap" :title="data.upstream ? '' : '未设置上游分支：请先推送建立跟踪'">
+            <el-button size="small" :disabled="opBusy || !data.upstream" data-test="git-pull-btn"
+                       @click="runRemoteOp('pull')">拉取</el-button>
+          </span>
+          <span class="git-ops__wrap" :title="opBusy ? '远端操作进行中' : ''">
+            <el-button size="small" type="primary" plain :disabled="opBusy" data-test="git-push-btn"
+                       @click="doPush()">推送</el-button>
+          </span>
+        </span>
+      </div>
+
+      <div v-if="opNote" class="git-opnote" data-test="git-op-note"
+           :class="opNote.kind === 'ok' ? 'git-opnote--ok' : 'git-opnote--err'">
+        {{ opNote.text }}
       </div>
 
       <div v-if="truncNote" class="git-truncated">{{ truncNote }}</div>
@@ -210,6 +297,32 @@ const truncNote = computed(() =>
 .git-branch { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
 .git-branch--detached { font-weight: 400; opacity: .7; }
 .git-head { opacity: .55; font-family: ui-monospace, monospace; font-size: 12px; }
+/* ↑↓ 同步徽标（需求 05）：↑ 待推送 / ↓ 待拉取；无上游显示占位说明 */
+.git-sync { display: inline-flex; gap: 4px; }
+.git-sync__up, .git-sync__down {
+  min-width: 20px; text-align: center; border-radius: 999px;
+  font-size: 12px; font-weight: 600; padding: 1px 7px;
+}
+.git-sync__up { background: var(--gold-tint); color: var(--gold-400); }
+.git-sync__down {
+  background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+  color: var(--el-color-primary);
+}
+.git-sync-none { font-size: 12px; opacity: .55; }
+.git-pending { font-size: 12px; opacity: .65; }
+.git-ops { margin-left: auto; display: inline-flex; gap: 8px; }
+.git-ops__wrap { display: inline-flex; }
+/* disabled 按钮吞鼠标事件会让 span 的 title 失效，pointer-events 交还父级 */
+.git-ops__wrap .el-button.is-disabled { pointer-events: none; }
+.git-opnote { margin-bottom: 10px; padding: 6px 10px; border-radius: 6px; font-size: 12px; }
+.git-opnote--ok {
+  background: color-mix(in srgb, var(--el-color-success) 12%, transparent);
+  color: var(--el-color-success);
+}
+.git-opnote--err {
+  background: color-mix(in srgb, var(--el-color-danger) 10%, transparent);
+  color: var(--el-color-danger);
+}
 .git-truncated {
   margin-bottom: 10px; padding: 6px 10px; border-radius: 6px;
   background: var(--gold-tint);

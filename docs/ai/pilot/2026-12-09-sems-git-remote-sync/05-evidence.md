@@ -44,15 +44,21 @@ PILOT：sems Git 远端同步（fetch / pull --ff-only / push + ↑↓ 待同步
 | `dotnet test ForgeSelf.slnx --filter "FullyQualifiedName~Sems"` | 失败 4 = RunnerService×3（基线 v1 既有）+ `EngineeringPluginsControllerTests`（main 陈旧断言 23≠24，归属 46b16c5f，非本卡） | Verified |
 | `pnpm -C ForgeSelf.Web lint` | exit 0，0 error / 32 warning | Verified |
 | `pnpm test`（根，全 monorepo vitest） | 141 文件 / 1447 用例全绿（含改名后 `gitApi.test.ts`） | Verified |
-| UI 像素级验收（截图走查） | 未执行——待用户按 05 文档 §5 清单验收 | Unknown |
+| UI 像素级走查（Playwright e2e，2026-12-09） | 1 passed（3.7m），四场景截图见 `ForgeSelf.Web/screenshots/sems-git-panel-walk/` | Verified |
 
 ## AC 覆盖（02 → 证据映射）
 
 - **AC1**（契约加字段 + 头解析三态）：`GitStatusParserTests` 远端头用例（有上游 / 无上游 / detached）+ Sems.Tests 109/109 — Verified
-- **AC2**（↑↓ 徽标 + 待提交徽标渲染）：`gitApi.test.ts` 字段语义用例 + vitest 1447 全绿（语义层 Verified）；UI 像素走查未执行 — Unknown 待用户验收
+- **AC2**（↑↓ 徽标 + 待提交徽标渲染）：`gitApi.test.ts` 语义用例 + **UI 走查截图 01/04**（主仓 `main ↑7 ↓0` 真实渲染；无上游仓显示「未设置上游」且徽标隐藏） — Verified
 - **AC3**（三端点 + 错误全分类）：`GitRemoteServiceTests` 分类全表 + bare 远端双 clone 集成回路（首推 / fetch / pull 快进 / 分叉拒绝） — Verified
-- **AC4**（push 二次确认，取消零请求）：`confirmOps.ts` 文案 + 既有 confirmOps 模式复用（语义层 Verified）；弹窗像素走查 — Unknown 待用户验收
+- **AC4**（push 二次确认，取消零请求）：**UI 走查截图 02**（弹窗全文「确认推送分支「main」到 origin/main？将上传 7 个本地提交到远端。」+ 取消/确认按钮）+ **截图 03**（fetch 真实执行后「已获取，↑↓ 计数已按远端刷新」留痕、↑7 保持） — Verified
 - **AC5**（防挂起 + 超时）：`GIT_TERMINAL_PROMPT=0` 注入 + fetch/pull 60s / push 120s 超时 + 分类表含认证/网络路径 — Verified
+
+### UI 走查记录（真实登录 + 真实仓库，零 mock）
+
+- 靶子：隔离 e2e 宿主（vite 7002 → publish 宿主 7102），经 `injectRealApiKey` 真实令牌登录；`POST /api/projects` 真实登记两个仓库——主工作区（`main…origin/main [ahead 7, behind 0]`）与本 worktree（feat 分支无 upstream）。
+- 四场景：01 有上游渲染（↑7 ↓0 + 三按钮可用）；02 推送确认弹窗（文案含分支/上游/7 个提交，点取消零请求）；03 fetch 真实执行（GitHub 远端，留痕 + 计数保持）；04 无上游态（徽标隐藏 + 获取/拉取禁用 + 推送可点）。
+- 走查过程发现并绕过（非本卡代码问题，见 07）：e2e 隔离宿主 ready 早于 XCode 反向工程建表（~10s 窗口，首查 Project 500 no such table，建好后自愈）。
 
 ## 存量发现（只记不动）
 

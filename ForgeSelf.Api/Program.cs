@@ -2,6 +2,7 @@ using NewLife.Log;
 using XCode;
 using ForgeSelf.Api;
 using ForgeSelf.Api.Services;
+using ForgeSelf.Api.Services.Protocol;
 using ForgeSelf.Api.Services.Terminal;
 
 // 测试环境检测：WebApplicationFactory 调用入口点时，跳过 Mutex、服务和托盘逻辑，
@@ -137,8 +138,10 @@ if (firstArg == "--console")
     XTrace.Log.Level = NewLife.Log.LogLevel.Info;
 
     var app = AppBuilder.CreateWebApplication(consoleArgs);
+    ArgProtocolRegistry.DispatchColdStart(app.Services, consoleArgs);
     using var trayPipe = TrayHostLauncher.StartInteractive(app);
     TerminalLaunchBootstrap.OpenUiIfRequested();
+    ProtocolUiOpener.OpenIfRequested();
     XTrace.Log.Info("Main: 开始 app.Run()（--console 模式）");
     app.Run();
     trayPipe?.SendShutdown();
@@ -168,6 +171,25 @@ if (args.Length == 0)
     trayPipe?.SendShutdown();
     XTrace.Log.Info("Main: 进程退出（普通模式）");
     return 0;
+}
+
+// 其他参数：先交给插件协议注册表尝试。命中则按正常 Web 宿主启动，未命中仍走 NewLife.Agent。
+if (TerminalLaunchBootstrap.HasForwardableArgs(args))
+{
+    XTrace.UseConsole();
+    XTrace.Log.Level = NewLife.Log.LogLevel.Info;
+
+    var app = AppBuilder.CreateWebApplication(args);
+    var handled = ArgProtocolRegistry.DispatchColdStart(app.Services, args);
+    if (handled)
+    {
+        using var trayPipe = TrayHostLauncher.StartInteractive(app);
+        TerminalLaunchBootstrap.OpenUiIfRequested();
+        ProtocolUiOpener.OpenIfRequested();
+        app.Run();
+        trayPipe?.SendShutdown();
+        return 0;
+    }
 }
 
 // 其他参数（如 -run, -start, -stop 等）委托给 NewLife.Agent 处理

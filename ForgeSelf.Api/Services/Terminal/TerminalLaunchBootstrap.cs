@@ -32,14 +32,36 @@ public static class TerminalLaunchBootstrap
         return TerminalOpenParser.Strip(args);
     }
 
-    /// <returns>0 已送达；2 有打开请求但没送达；-1 这不是打开请求。</returns>
+    /// <summary>宿主自身控制参数：这些不交给插件协议，按原流程处理。</summary>
+    private static readonly String[] HostControlArgs =
+    [
+        "--console", "--tray", "--install", "-install", "install",
+        "--uninstall", "-uninstall", "uninstall", "-run", "-start", "-stop",
+        "-pause", "-continue", "--server-port", "--forge-version="
+    ];
+
+    /// <summary>是否含需要转交的启动参数（排除宿主自身控制参数与实例标识）。</summary>
+    public static bool HasForwardableArgs(string[] args)
+    {
+        if (args is null || args.Length == 0) return false;
+        return args.Any(a => !String.IsNullOrWhiteSpace(a)
+            && !a.StartsWith("--instance-id=", StringComparison.OrdinalIgnoreCase)
+            && !HostControlArgs.Any(c => a.Equals(c, StringComparison.OrdinalIgnoreCase)
+                                         || a.StartsWith(c, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /// <returns>0 已送达且命中协议；2 有转交请求但没送达；-1 不是转交请求或未命中。</returns>
     public static int TryForwardToRunningInstance(string[] args)
     {
-        var parsed = TerminalOpenParser.TryParse(args);
-        if (parsed == null) return -1;
-        if (parsed.SecretStripped)
-            XTrace.Log.Warn("[terminal-open] 转交前已丢弃启动参数中的口令。");
-        return TerminalInstanceForwarder.TryForward(parsed) ? 0 : 2;
+        if (!HasForwardableArgs(args)) return -1;
+        var delivered = TerminalInstanceForwarder.TryForward(args, out var handled);
+        if (!delivered) return 2;
+        if (!handled)
+        {
+            XTrace.Log.Warn("[arg-protocol] 参数已转交但无插件协议命中，按既有实例冲突退出。");
+            return -1;
+        }
+        return 0;
     }
 
     public static void OpenUiIfRequested()

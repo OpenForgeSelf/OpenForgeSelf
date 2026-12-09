@@ -55,6 +55,9 @@ public class SmartTerminalPlugin : IPlugin
         services?.AddSingleton<ISmartTerminalV2>(sp => sp.GetRequiredService<TerminalSessionService>());
         services?.AddSingleton<PtySessionService>();
 
+        // 启动参数协议：智能终端认领 SSH 连接形态，注册到宿主遍历的注册表。
+        ctx.Get<IArgProtocolRegistry>()?.Register(new SshArgProtocolHandler());
+
         RegisterMenu(pluginId);
         RegisterTools(pluginId, ctx);
 

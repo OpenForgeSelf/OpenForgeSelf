@@ -263,6 +263,8 @@ public class PluginManager
         typeof(ILlmRuntime),
         typeof(ILogService),
         typeof(IWebSocketBroadcaster),
+        // 启动参数协议注册表：插件在 Apply 内注册处理器，宿主与二次进程经同一实例遍历派发。
+        typeof(IArgProtocolRegistry),
         typeof(IDataLocationService),
         typeof(IProjectRegistry),
         typeof(IAIProviderRegistry),

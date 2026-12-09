@@ -43,6 +43,18 @@ ForgeSelf.Api.Tests.ProblemClassEnumerationTests.Pc034_DiConstructedPluginServic
 ForgeSelf.Api.Tests.ProblemClassRegistryTests.Guards_ActivePaths_Exist_And_PlannedGuards_CarrySearchableTodo
 ForgeSelf.Api.Tests.RepositoryScriptTests.RootDevCommand_MustUseFullStackLauncher
 ForgeSelf.Api.Tests.Unit.ScriptRunnerTests.CancelAsync_ForRunningScript_ShouldCancelExecution
+# [backend] v1.1 = 2026-12-09 增补 8 行 / 10 失败例（AgentHub 存量红补登；判责登记 TODO 2026-12-05/06，review 记录 docs/ai/pilot/2026-12-09-arg-protocol-registry/06-review.md 增补节）
+# 归属① AgentHubDelegationRuntimeTests 4 条：2026-12-05 登记，git stash 对表前后 IDENTICAL-FAIL-SET，非当卡引入；根因归属 DelegationRuntime 生命周期/事件流时序
+ForgeSelf.Api.Tests.Plugins.AgentHub.AgentHubDelegationRuntimeTests.终态写入先于原子准入_旧Queued快照不得启动Transport
+ForgeSelf.Api.Tests.Plugins.AgentHub.AgentHubDelegationRuntimeTests.运行中取消_贯穿任务令牌并落Cancelled
+ForgeSelf.Api.Tests.Plugins.AgentHub.AgentHubDelegationRuntimeTests.不同messageId的文本增量_段内拼接且段间换行
+ForgeSelf.Api.Tests.Plugins.AgentHub.AgentHubDelegationRuntimeTests.AppendEvent_超长JSON_截断后仍是合法JSON并标记来源长度
+# 归属② AgentHubRuntimeProviderTests 3 行 / 5 失败例：2026-12-06 登记，临时 worktree 检出 af559591 失败名单 IDENTICAL-FAIL-SET；两个 Theory 各 2 变体（门禁脚本按 `Failed <token>` 提取，token 截到首个空格 → Theory 行带参数名尾巴，grep -F 子串匹配即命中）
+ForgeSelf.Api.Tests.Plugins.AgentHub.AgentHubRuntimeProviderTests.SendInputAsync_原交互口身份变化时拒绝且不改选默认口(change:
+ForgeSelf.Api.Tests.Plugins.AgentHub.AgentHubRuntimeProviderTests.Controller_Input_Abort_Close_终态会话返回400且不调用运行时(status:
+ForgeSelf.Api.Tests.Plugins.AgentHub.AgentHubRuntimeProviderTests.SubmitAsync_仅RuntimeId时固定同Runtime的Oar交互口
+# 归属② AgentHubTransportRoutingTests 1 条：2026-12-06 登记同上；根因=错误分类器中英文对齐欠账（测试断言 upstream_billing，分类器只认英文 billing/quota 等返回 upstream_error）
+ForgeSelf.Api.Tests.Plugins.AgentHub.AgentHubTransportRoutingTests.业务错误事件即使退出码为零_任务也必须失败
 # [e2e] v1 = 2026-11-28 深档全量实测 93 红（254 用例/144 通过/5 skipped/12 did-not-run，8.9m，workers=4，retries=0，channel=chrome）
 # as-of commit: 4a16726d（worktree t_05fa6cdf HEAD；基 ba386cc3 == main，并入 0号卡 t_4a95ae8f 分支后零代码改动即起跑）
 # 重锚裁决: 4a16726d 为本卡 worktree 分支锚点；落 main（含 17:46-18:02 后移 6 提交）后是否需重锚 → 留 qa/合并时判定

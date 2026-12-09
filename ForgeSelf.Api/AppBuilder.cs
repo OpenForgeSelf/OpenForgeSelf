@@ -365,6 +365,11 @@ public static class AppBuilder
         var pluginServiceRegistry = new PluginServiceRegistry();
         builder.Services.AddSingleton<IPluginServiceRegistry>(pluginServiceRegistry);
 
+        // 启动参数协议注册表：宿主与插件共用同一实例。必须在 RegisterAllServices（触发插件 Apply）
+        // 之前创建并 seed，否则插件 ctx.Get<IArgProtocolRegistry>() 取不到，注册静默丢失。
+        var argProtocolRegistry = new ForgeSelf.Api.Services.Protocol.ArgProtocolRegistry();
+        builder.Services.AddSingleton<IArgProtocolRegistry>(argProtocolRegistry);
+
         builder.Services.AddPluginManager();
 
         // 插件根（两路，2026-10-04 输入18）：
@@ -389,6 +394,7 @@ public static class AppBuilder
             // 而 Apply 内就要 ctx.GetPluginDataDirectory()；ProvideHostServices 却要等 Build 之后
             // 才能解析 DI —— 不提前 seed，用到数据目录的插件会整体注册失败。
             pluginManager.ProvideHostService(typeof(IDataLocationService), dataLocation);
+            pluginManager.ProvideHostService(typeof(IArgProtocolRegistry), argProtocolRegistry);
             pluginManager.RegisterAllServices(builder.Services);
             // P3 事件总线贯穿：注入平台 IEventBus 单例，插件加载/卸载时发 plugin/loaded / plugin/unloaded。
             pluginManager.EventBus = bootstrap.GetService<ForgeSelf.Core.IEventBus>();

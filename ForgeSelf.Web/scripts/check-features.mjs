@@ -36,6 +36,7 @@ const CONTROLLER_DENY = new Set([
   'AgentStreamTranslator', // Agent Framework 实验性流翻译器（非控制器）
   'Dev', // 宿主开发/调试基础设施
   'Update', // 宿主自更新基础设施
+  'ArgProtocol', // 启动参数协议通用入站端点（宿主基础设施，非用户功能）
   'OpenAIResponsesStreamEvents', // 统一 AI 网关内部（UnifiedAI/OpenAIResponsesStreamEvents.cs，SSE 事件翻译器）
 ])
 const PLUGIN_DENY = new Set(['Abstractions', 'Services', 'SamplePlugin', 'Dev'])

@@ -342,7 +342,8 @@ export const pluginApi = {
 }
 
 async function readSource(response: Response, fallback: string): Promise<PluginSourceGit> {
-  let body: { data?: PluginSourceGit; message?: string } = {}
+  // 无需初始化器：try 内必然赋值，catch 内必然抛出
+  let body: { data?: PluginSourceGit; message?: string }
   try {
     body = await response.json() as { data?: PluginSourceGit; message?: string }
   } catch {

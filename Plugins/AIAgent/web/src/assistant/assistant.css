@@ -248,6 +248,18 @@
   align-items: flex-start;
 }
 .aa-tool:hover { color: var(--el-text-color-primary); }
+/* 工具条目状态标记（2026-12-08 线程升级）：字符态标 + 状态色，对齐旧版工具卡的成败可读性 */
+.aa-tool-mark { margin-right: 6px; color: var(--el-color-info); }
+.aa-tool-mark.is-done { color: var(--el-color-success); }
+.aa-tool-mark.is-failed { color: var(--el-color-danger); }
+.aa-tool.is-failed { color: var(--el-color-danger); }
+/* 思考折叠行（thinking 事件预留；默认折叠，行首态标同工具行） */
+.aa-think-mark { margin-right: 6px; color: var(--el-color-info); }
+.aa-think-mark.is-done { color: var(--el-color-success); }
+.aa-think-peek { margin-left: 8px; color: var(--el-text-color-secondary); font-family: inherit; }
+.aa-think-detail { color: var(--el-text-color-secondary); }
+/* 长回复折叠开关（流式中不折；DOM 全文仍在，仅视觉裁剪） */
+.aa-reply-toggle { align-self: flex-start; height: auto; min-height: 0; padding: 2px 0; font-size: 12px; color: var(--el-color-primary); }
 .aa-tool-detail {
   margin: 6px 0 0;
   padding: 10px 12px;

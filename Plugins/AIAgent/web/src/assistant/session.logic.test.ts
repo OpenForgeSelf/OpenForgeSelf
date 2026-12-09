@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PAGE_TOOL_SCOPE, agentFocusFromQuery, agentRouteQuery, applyEvent, emptyThreadState, extractCodeFences, pickDefaultAgentId, primaryKind, splitProse, statusLabel, stripContextNote, toolApprovalCards, toolExpandText, withContextNote } from './session.logic'
+import { PAGE_TOOL_SCOPE, agentFocusFromQuery, agentRouteQuery, applyEvent, applyPendingApprovalCards, emptyThreadState, extractCodeFences, isLongReply, pickDefaultAgentId, primaryKind, replyPreview, splitProse, statusLabel, stripContextNote, toolApprovalCards, toolExpandText, withContextNote } from './session.logic'
 
 describe('agentFocusFromQuery', () => {
   it('主参数 id 打开对话，planId 打开计划 Run', () => {
@@ -383,5 +383,70 @@ describe('agentFocusFromQuery（/agents 跳到对应 Agent）', () => {
     })
     expect(agentFocusFromQuery({ agentId: '通用助手' }).agent).toBe('通用助手')
     expect(agentFocusFromQuery({}).agent).toBe('')
+  })
+})
+
+describe('applyPendingApprovalCards（审批内联：打开会话即可见可批）', () => {
+  it('pending 卡并入线程并把状态翻 awaiting_approval', () => {
+    const next = applyPendingApprovalCards(emptyThreadState(), [
+      { id: '9', summary: 'delete_file · 删除 tmp.txt', risk: 'high' },
+    ])
+    expect(next.items).toHaveLength(1)
+    expect(next.items[0]).toMatchObject({ kind: 'approval', id: '9' })
+    expect(next.status).toBe('awaiting_approval')
+    expect(next.approval?.id).toBe('9')
+  })
+
+  it('同 id 卡不重复插（SSE replay 与 pending 接口双源去重）', () => {
+    const card = { id: '9', summary: 'write_file' }
+    const once = applyPendingApprovalCards(emptyThreadState(), [card])
+    const twice = applyPendingApprovalCards(once, [{ ...card, summary: '重复卡' }])
+    expect(twice.items).toHaveLength(1)
+  })
+
+  it('空列表原样返回、不动状态', () => {
+    const state = { ...emptyThreadState(), status: 'completed' as const }
+    expect(applyPendingApprovalCards(state, [])).toBe(state)
+  })
+})
+
+describe('applyEvent thinking（思考折叠：事件契约预留）', () => {
+  it('thinking.delta 新开思考条并聚合增量，thinking.completed 收束带耗时', () => {
+    let s = emptyThreadState()
+    s = applyEvent(s, { type: 'thinking.delta', sessionId: 's1', seq: 1, ts: '', payload: { text: '先看目录' } })
+    s = applyEvent(s, { type: 'thinking.delta', sessionId: 's1', seq: 2, ts: '', payload: { text: '结构' } })
+    s = applyEvent(s, { type: 'thinking.completed', sessionId: 's1', seq: 3, ts: '', payload: { durationMs: 1500 } })
+    expect(s.items).toHaveLength(1)
+    const item = s.items[0]
+    expect(item.kind).toBe('thinking')
+    if (item.kind === 'thinking') {
+      expect(item.thinking.text).toBe('先看目录结构')
+      expect(item.thinking.done).toBe(true)
+      expect(item.thinking.durationMs).toBe(1500)
+    }
+  })
+
+  it('思考不打断后续正文：下一段 message.delta 另起 assistant 条', () => {
+    let s = emptyThreadState()
+    s = applyEvent(s, { type: 'thinking.delta', sessionId: 's1', seq: 1, ts: '', payload: { text: '想想' } })
+    s = applyEvent(s, { type: 'thinking.completed', sessionId: 's1', seq: 2, ts: '', payload: {} })
+    s = applyEvent(s, { type: 'message.delta', sessionId: 's1', seq: 3, ts: '', payload: { text: '正文开始' } })
+    expect(s.items.map((it) => it.kind)).toEqual(['thinking', 'assistant'])
+  })
+})
+
+describe('isLongReply / replyPreview（长回复折叠）', () => {
+  it('超过 24 行或 1200 字符判长文', () => {
+    expect(isLongReply(Array.from({ length: 25 }, () => '行').join('\n'))).toBe(true)
+    expect(isLongReply('短'.repeat(1201))).toBe(true)
+    expect(isLongReply('短文本')).toBe(false)
+  })
+
+  it('replyPreview 折叠态只给前 24 行', () => {
+    const text = Array.from({ length: 30 }, (_, i) => `第${i + 1}行`).join('\n')
+    const preview = replyPreview(text)
+    expect(preview.split('\n')).toHaveLength(24)
+    expect(preview).toContain('第24行')
+    expect(preview).not.toContain('第25行')
   })
 })

@@ -1,9 +1,9 @@
 /**
  * AIAgent 插件界面入口。
  *
- * - `/ai-agent` 路由仍挂载三栏工作台 `AiAgentView`（SessionPanel / Agent 管理 / 归档等 e2e 与能力对齐）。
- * - `AgentAssistant` / `AgentAssistantPage` 供嵌入（智能终端侧栏）与深链助手页试验；不经由 plugin.json 主视图导出。
- * 导出名 AiAgentView 与 plugin.json frontend.views[0] 一致。
+ * - 2026-12-08 主视图切换：`/ai-agent` 默认挂载新版助手页 `AgentAssistantPage`（与智能终端侧栏同款），
+ *   与 plugin.json frontend.views[0] 一致；旧三栏工作台 `AiAgentView` 仍导出，经 `?view=classic` 深链可达。
+ * - `AgentAssistant` 供嵌入（智能终端侧栏）；`AgentAssistantPage` 为主视图 + 深链（?id=/?planId= 等）。
  *
  * 不在此引 element-plus 组件样式：宿主已全局加载；插件再引会盖掉主题令牌（见历史 tail 智能终端配色回退）。
  */
@@ -15,7 +15,8 @@ import AiAgentViewComponent from './AiAgentView.vue'
 
 export { AgentAssistant, AgentAssistantPage }
 export const AiAgentView = AiAgentViewComponent
-export default AiAgentViewComponent
+// 默认导出对齐主视图：宿主按 views[0] 取具名导出，default 兜底同样给新版助手页。
+export default AgentAssistantPage
 
 if (typeof document !== 'undefined' && document.getElementById('aiagent-preview')) {
   createApp({ render: () => h(AiAgentViewComponent) }).mount('#aiagent-preview')

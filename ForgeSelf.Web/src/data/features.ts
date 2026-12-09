@@ -65,7 +65,7 @@ export const features: FeatureItem[] = [
     configPath: '/settings',
     // 视图已迁移到 AIAgent 插件自带界面（Plugins/AIAgent/web/dist），
     // 宿主不再内置 AgentView.vue；该路径由插件清单 route 动态注册。
-    signals: { plugins: ['AIAgent'], views: ['AiAgentView'] },
+    signals: { plugins: ['AIAgent'], views: ['AgentAssistantPage'] },
   },
   {
     id: 'quick-links',
@@ -364,7 +364,7 @@ export const features: FeatureItem[] = [
     configPath: '/settings',
     signals: {
       views: ['SettingsView'],
-      controllers: ['AIProvider', 'AIModel', 'ApiServer', 'ApiKeys', 'PortConfiguration', 'Settings'],
+      controllers: ['AIProvider', 'AIModel', 'ApiServer', 'ApiKeys', 'PortConfiguration', 'Settings', 'GitHubAccount', 'Secrets'],
     },
   },
   {

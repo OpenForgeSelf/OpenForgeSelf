@@ -1,7 +1,7 @@
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import * as api from './api'
 import { agentAuthHeaders } from './http'
-import { applyEvent, defaultCatalog, emptyThreadState, extractCodeFences, isSettledStatus, noSessionProjectDetail, parseHostProjectsResponse, pickDefaultAgentId, primaryKind, stripContextNote, toolApprovalCards, withContextNote, type ThreadState } from './session.logic'
+import { applyEvent, applyPendingApprovalCards, defaultCatalog, emptyThreadState, extractCodeFences, isSettledStatus, noSessionProjectDetail, parseHostProjectsResponse, pickDefaultAgentId, primaryKind, stripContextNote, toolApprovalCards, withContextNote, type ThreadState } from './session.logic'
 import { subscribeSessionEvents } from './sse'
 import type {
   AgentAssistantLayout,
@@ -139,6 +139,20 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
 
   const toolApprovalIds = new Set<string>()
 
+  /** 拉本会话 pending 工具审批并直接并进线程（审批内联：打开会话即可批，不必去运行实况页）。 */
+  async function pullPendingApprovals(id: string) {
+    try {
+      const res = await fetch('/api/ai-agent/approvals/pending', { headers: agentAuthHeaders() })
+      const body: unknown = res.ok ? await res.json() : []
+      const cards = toolApprovalCards(body, id)
+      for (const approval of cards) toolApprovalIds.add(approval.id)
+      Object.assign(thread, applyPendingApprovalCards(thread, cards))
+    } catch (e) {
+      // 审批拉取失败不挡会话打开：报错条可见即可，不重试刷屏
+      report(e)
+    }
+  }
+
   async function openToolApprovals(sessionId: string) {
     const id = sessionId.trim()
     if (!id) return
@@ -146,18 +160,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     title.value = id
     Object.assign(thread, emptyThreadState())
     panelLayer.value = 'chat'
-    try {
-      const res = await fetch('/api/ai-agent/approvals/pending', { headers: agentAuthHeaders() })
-      const body: unknown = res.ok ? await res.json() : []
-      for (const approval of toolApprovalCards(body, id)) {
-        toolApprovalIds.add(approval.id)
-        thread.items.push({ kind: 'approval', id: approval.id, approval })
-        thread.approval = approval
-        thread.status = 'awaiting_approval'
-      }
-    } catch (e) {
-      report(e)
-    }
+    await pullPendingApprovals(id)
   }
 
   async function openSession(id: string) {
@@ -196,6 +199,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           if (!thread.catalog.length) thread.catalog = defaultCatalog()
         }
       }
+      // 审批内联（2026-12-08）：打开会话即拉本会话 pending 工具审批，
+      // 卡片直接出现在线程里决定，不再被迫跳运行实况页。
+      await pullPendingApprovals(id)
       startEvents(id, thread.lastSeq)
     } catch (e) {
       report(e)

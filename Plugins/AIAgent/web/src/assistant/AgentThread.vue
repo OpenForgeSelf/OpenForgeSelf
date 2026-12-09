@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { splitProse, toolExpandText } from './session.logic'
+import { isLongReply, replyPreview, splitProse, toolExpandText } from './session.logic'
 import type { AgentStuck, AgentThreadItem } from './types'
 import { ElButton } from 'element-plus'
 
@@ -13,6 +13,11 @@ const emit = defineEmits<{
 }>()
 
 const openTools = ref<Record<string, boolean>>({})
+// 长回复折叠：默认收起（对齐旧版 MessageItem「长回复折叠，视觉裁剪、DOM 全文仍在」）；
+// 展开状态按条目 id 记忆，收起按钮随时可再折回。
+const expandedReplies = ref<Record<string, boolean>>({})
+// 思考条目：默认折叠（对齐旧版 BlockRenderer thinking 块），展开看全文
+const openThinking = ref<Record<string, boolean>>({})
 const stuckInput = defineModel<string>('stuckInput', { default: '' })
 
 function toggle(id: string) {
@@ -21,6 +26,29 @@ function toggle(id: string) {
 
 function can(stuck: AgentStuck, action: AgentStuck['allowedActions'][number]) {
   return stuck.allowedActions.includes(action)
+}
+
+/** 长回复是否处于折叠态：非长文/流式中永不折叠。 */
+function collapsed(item: AgentThreadItem & { kind: 'assistant' }) {
+  if (item.streaming) return false
+  return isLongReply(item.text) && !expandedReplies.value[item.id]
+}
+
+function toggleReply(id: string) {
+  expandedReplies.value = { ...expandedReplies.value, [id]: !expandedReplies.value[id] }
+}
+
+/** 折叠行首摘要：正文首行截断（与旧版「思考 · 首行摘要」同形态）。 */
+function firstLine(text: string, max = 60): string {
+  const line = text.trim().split('\n')[0] ?? ''
+  return line.length <= max ? line : line.slice(0, max) + '…'
+}
+
+const toolMark = { running: '◐', done: '✓', failed: '✕' } as const
+
+/** 工具条目状态标记（字符态标，避免引图标库；与 --el 状态色搭配）。 */
+function toolMarkOf(item: AgentThreadItem & { kind: 'tool' }): string {
+  return toolMark[item.tool.status] ?? '·'
 }
 </script>
 
@@ -33,14 +61,29 @@ function can(stuck: AgentStuck, action: AgentStuck['allowedActions'][number]) {
         </div>
         <div v-else-if="item.kind === 'assistant'" class="aa-msg assistant">
           <div class="aa-prose">
-            <template v-for="(part, i) in splitProse(item.text)" :key="i">
+            <template v-for="(part, i) in splitProse(collapsed(item) ? replyPreview(item.text) : item.text)" :key="i">
               <span v-if="part.type === 'text'">{{ part.text }}</span>
               <pre v-else class="aa-fence" :data-lang="part.language"><code>{{ part.content }}</code></pre>
             </template>
           </div>
+          <el-button
+            v-if="isLongReply(item.text) && !item.streaming"
+            text
+            class="aa-reply-toggle"
+            @click="toggleReply(item.id)"
+          >{{ collapsed(item) ? `展开全文（${item.text.split('\n').length} 行）` : '收起' }}</el-button>
+        </div>
+        <div v-else-if="item.kind === 'thinking'" class="aa-msg assistant">
+          <el-button text class="aa-tool" @click="openThinking[item.id] = !openThinking[item.id]">
+            <span class="aa-think-mark" :class="{ 'is-done': item.thinking.done }">{{ item.thinking.done ? '✓' : '◐' }}</span>
+            {{ item.thinking.done ? `思考${item.thinking.durationMs ? ` · ${(item.thinking.durationMs / 1000).toFixed(1)} 秒` : ''}` : '思考中…' }}
+            <span v-if="!openThinking[item.id]" class="aa-think-peek">{{ firstLine(item.thinking.text) }}</span>
+          </el-button>
+          <pre v-if="openThinking[item.id]" class="aa-tool-detail aa-think-detail">{{ item.thinking.text }}</pre>
         </div>
         <div v-else-if="item.kind === 'tool'" class="aa-msg assistant">
-          <el-button text class="aa-tool" @click="toggle(item.id)">
+          <el-button text class="aa-tool" :class="[`is-${item.tool.status}`]" @click="toggle(item.id)">
+            <span class="aa-tool-mark" :class="{ 'is-done': item.tool.status === 'done', 'is-failed': item.tool.status === 'failed' }">{{ toolMarkOf(item) }}</span>
             {{ item.tool.name }} · {{ item.tool.summary }}
           </el-button>
           <pre v-if="openTools[item.id] && toolExpandText(item.tool)" class="aa-tool-detail">{{ toolExpandText(item.tool) }}</pre>

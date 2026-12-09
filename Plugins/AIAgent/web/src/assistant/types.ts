@@ -111,6 +111,13 @@ export interface AgentToolCall {
   status: 'running' | 'done' | 'failed'
 }
 
+/** 思考（推理）条目：默认折叠，对齐旧版 BlockRenderer thinking 块的折叠形态。 */
+export interface AgentThinking {
+  text: string
+  done: boolean
+  durationMs?: number
+}
+
 export interface AgentThreadUserMessage {
   kind: 'user'
   id: string
@@ -130,6 +137,12 @@ export interface AgentThreadTool {
   tool: AgentToolCall
 }
 
+export interface AgentThreadThinking {
+  kind: 'thinking'
+  id: string
+  thinking: AgentThinking
+}
+
 export interface AgentThreadApproval {
   kind: 'approval'
   id: string
@@ -146,6 +159,7 @@ export type AgentThreadItem =
   | AgentThreadUserMessage
   | AgentThreadAssistantMessage
   | AgentThreadTool
+  | AgentThreadThinking
   | AgentThreadApproval
   | AgentThreadStuck
 

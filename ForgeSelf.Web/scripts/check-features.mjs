@@ -36,9 +36,10 @@ const CONTROLLER_DENY = new Set([
   'AgentStreamTranslator', // Agent Framework 实验性流翻译器（非控制器）
   'Dev', // 宿主开发/调试基础设施
   'Update', // 宿主自更新基础设施
+  'OpenAIResponsesStreamEvents', // 统一 AI 网关内部（UnifiedAI/OpenAIResponsesStreamEvents.cs，SSE 事件翻译器）
 ])
 const PLUGIN_DENY = new Set(['Abstractions', 'Services', 'SamplePlugin', 'Dev'])
-const VIEW_DENY = new Set(['HomeView', 'AllFeaturesView', 'PluginPage'])
+const VIEW_DENY = new Set(['HomeView', 'AllFeaturesView', 'PluginPage', 'RouteMissingView']) // RouteMissingView：404 兜底路由（基础设施）
 
 const errors = []
 const info = []

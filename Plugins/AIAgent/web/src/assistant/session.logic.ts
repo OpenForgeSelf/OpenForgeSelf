@@ -191,6 +191,24 @@ export function toolApprovalCards(rows: unknown, sessionId: string): AgentApprov
   return cards
 }
 
+/**
+ * 把本会话的 pending 工具审批卡并入线程（纯函数，可单测）。
+ * 2026-12-08 审批内联：openSession / openToolApprovals 共用——
+ * 打开会话就能在助手页线程里直接看到待审批卡并决定，不再被迫去运行实况页。
+ * 有任一 pending 卡时会话状态翻 awaiting_approval（运行回合确实被 Suspended 挂着）。
+ */
+export function applyPendingApprovalCards(state: ThreadState, cards: AgentApproval[]): ThreadState {
+  if (!cards.length) return state
+  const s: ThreadState = { ...state, items: state.items.slice() }
+  for (const approval of cards) {
+    if (s.items.some((it) => it.kind === 'approval' && it.id === approval.id)) continue
+    s.items.push({ kind: 'approval', id: approval.id, approval })
+    s.approval = approval
+    s.status = 'awaiting_approval'
+  }
+  return s
+}
+
 export function primaryKind(input: {
   status: AgentSessionStatus
   hasPlan: boolean
@@ -277,6 +295,65 @@ function appendTextDelta(items: AgentThreadItem[], chunk: string, seq: number, m
   return next
 }
 
+/** 思考增量只接在末尾还开着的那条思考上；没有就新开一条（与 appendTextDelta 同语义）。 */
+function appendThinkingDelta(items: AgentThreadItem[], chunk: string, seq: number, thinkingId: string): AgentThreadItem[] {
+  if (!chunk) return items
+  const next = items.slice()
+  const last = next[next.length - 1]
+  if (last?.kind === 'thinking' && !last.thinking.done) {
+    next[next.length - 1] = { ...last, thinking: { ...last.thinking, text: last.thinking.text + chunk } }
+    return next
+  }
+  const id = thinkingId || `think-${seq}`
+  next.push({ kind: 'thinking', id, thinking: { text: chunk, done: false } })
+  return next
+}
+
+/** 收束末尾开着的那条思考（done + 耗时可选）。 */
+function finishThinking(
+  items: AgentThreadItem[],
+  seq: number,
+  thinkingId: string,
+  text: string,
+  durationMs?: number
+): AgentThreadItem[] {
+  const next = items.slice()
+  const last = next[next.length - 1]
+  if (last?.kind === 'thinking' && !last.thinking.done) {
+    next[next.length - 1] = {
+      ...last,
+      thinking: {
+        ...last.thinking,
+        text: text ? last.thinking.text + text : last.thinking.text,
+        done: true,
+        durationMs: durationMs ?? last.thinking.durationMs,
+      },
+    }
+    return next
+  }
+  // 未见增量直接收到完成事件：单独成条（冷恢复/丢帧兜底）
+  if (text) next.push({ kind: 'thinking', id: thinkingId || `think-${seq}`, thinking: { text, done: true, durationMs } })
+  return next
+}
+
+/** 长回复折叠阈值：超过任一即默认折叠（行数优先，字符兜底）。流式中的消息不折。 */
+export const LONG_REPLY_MAX_LINES = 24
+export const LONG_REPLY_MAX_CHARS = 1200
+
+export function splitLines(text: string): string[] {
+  return text.split('\n')
+}
+
+export function isLongReply(text: string): boolean {
+  return splitLines(text).length > LONG_REPLY_MAX_LINES || text.length > LONG_REPLY_MAX_CHARS
+}
+
+/** 折叠态预览：取前 N 行，保证不把折叠提示顶成正文主体。 */
+export function replyPreview(text: string, maxLines = LONG_REPLY_MAX_LINES): string {
+  const lines = splitLines(text)
+  return lines.length <= maxLines ? text : lines.slice(0, maxLines).join('\n')
+}
+
 /** 收束末尾还开着的那段。已有正文时，完成事件里的整段全文不再盖回去。没有增量时，完成文本单独成段。 */
 function finishText(items: AgentThreadItem[], text: string, seq: number, messageId: string): AgentThreadItem[] {
   const next = items.slice()
@@ -317,6 +394,19 @@ export function applyEvent(state: ThreadState, ev: AgentEventEnvelope): ThreadSt
     case 'message.completed': {
       const id = str(p.messageId, str(p.id, `asst-${ev.seq}`))
       s.items = finishText(s.items, str(p.text), ev.seq, id)
+      break
+    }
+    case 'thinking.delta': {
+      // 思考增量（后端 TurnFrame 暂无思考帧，事件为预留契约；后端接入后前端零改动生效）
+      const id = str(p.thinkingId, str(p.id, `think-${ev.seq}`))
+      s.items = appendThinkingDelta(s.items, str(p.text, str(p.delta)), ev.seq, id)
+      sealOpenText(s.items)
+      break
+    }
+    case 'thinking.completed': {
+      const id = str(p.thinkingId, str(p.id, `think-${ev.seq}`))
+      const dur = typeof p.durationMs === 'number' ? p.durationMs : undefined
+      s.items = finishThinking(s.items, ev.seq, id, str(p.text), dur)
       break
     }
     case 'tool.started':

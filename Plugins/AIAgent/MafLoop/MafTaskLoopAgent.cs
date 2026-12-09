@@ -224,8 +224,16 @@ public sealed class MafTaskLoopAgent : IAgent, IAsyncDisposable
 
             foreach (var definition in _runtime.ToolDefinitions ?? new List<UnifiedToolDefinition>())
             {
+                // 审计目的（_purpose）：暴露给模型的 schema 统一注入可选目的参数（ToolPurpose 单源）；
+                // Parameters 可能是 JsonElement 或 string，先归一为 JSON 文本再注入
+                var schemaText = definition.Parameters switch
+                {
+                    JsonElement el when el.ValueKind == JsonValueKind.Object => el.GetRawText(),
+                    string s => s,
+                    _ => null,
+                };
                 AIFunction registryFn = new RegistryToolFunction(
-                    definition.Name, definition.Description, ToJsonElement(definition.Parameters),
+                    definition.Name, definition.Description, ToJsonElement(ToolPurpose.InjectSchema(schemaText)),
                     _runtime.ToolExecutor, SessionId, bridge, turnId, allowedTools);
                 // P0：高风险工具包 ApprovalRequiredAIFunction（后端硬名单，不信前端）。
                 // B4 防双问：该工具已配置权限策略规则时让位给 ToolRegistry pre-execute 单点决策。

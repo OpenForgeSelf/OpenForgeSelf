@@ -105,7 +105,8 @@ public sealed class ListToolsToolFunction : IToolFunctionExtension
             };
             if (includeSchema)
             {
-                entry["parametersSchema"] = ParseSchema(t.ParametersJsonSchema);
+                // 审计目的（_purpose）：枚举出口统一注入可选目的参数（ToolPurpose 单源），调用方照 schema 传
+                entry["parametersSchema"] = ParseSchema(ToolPurpose.InjectSchema(t.ParametersJsonSchema));
             }
             list.Add(entry);
         }
@@ -133,7 +134,8 @@ public sealed class ListToolsToolFunction : IToolFunctionExtension
                     };
                     if (includeSchema)
                     {
-                        entry["parametersSchema"] = ParseSchema(ext.InputSchemaJson);
+                        // 审计目的（_purpose）：外部工具 schema 快照同样注入（单源）
+                        entry["parametersSchema"] = ParseSchema(ToolPurpose.InjectSchema(ext.InputSchemaJson));
                     }
                     list.Add(entry);
                 }

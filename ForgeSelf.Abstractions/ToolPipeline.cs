@@ -61,6 +61,12 @@ public sealed class ToolExecution
     /// <summary>工具参数 JSON。</summary>
     public required string ArgsJson { get; init; }
 
+    /// <summary>
+    /// 调用目的（可选，2026-12-09 审计增强）：模型经 <see cref="ToolPurpose.Key"/> 声明的一句话目的，
+    /// 执行入口剥离后转存于此（ArgsJson 已不含该键）；空 = 调用方未声明。
+    /// </summary>
+    public string? Purpose { get; init; }
+
     /// <summary>发起会话 ID（旧单工具入口为空串）。</summary>
     public required string SessionId { get; init; }
 

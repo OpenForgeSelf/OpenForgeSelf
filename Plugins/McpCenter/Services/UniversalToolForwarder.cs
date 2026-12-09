@@ -61,6 +61,10 @@ public sealed class UniversalToolForwarder
               "parameters": {
                 "type": "object",
                 "description": "目标工具的参数（按目标工具 schema 传对象；无参工具可省略或传 {}；未声明的键会在响应 warnings 中告警）"
+              },
+              "_purpose": {
+                "type": "string",
+                "description": "可选：本次调用的一句话目的，用于审计追溯（不会传给目标工具）"
               }
             },
             "required": ["tool"]
@@ -80,12 +84,13 @@ public sealed class UniversalToolForwarder
             var root = doc.RootElement;
             var toolName = (root.TryGetProperty("tool", out var t) ? t.GetString() : null) ?? string.Empty;
 
-            // AC3（#103）：顶层未识别字段显式告警（此前静默丢弃）
+            // AC3（#103）：顶层未识别字段显式告警（此前静默丢弃）；_purpose 为审计目的参数，属识别字段
             var topDropped = new List<string>();
             foreach (var prop in root.EnumerateObject())
             {
                 if (!prop.Name.Equals("tool", StringComparison.Ordinal)
-                    && !prop.Name.Equals("parameters", StringComparison.Ordinal))
+                    && !prop.Name.Equals("parameters", StringComparison.Ordinal)
+                    && !prop.Name.Equals(ToolPurpose.Key, StringComparison.Ordinal))
                 {
                     topDropped.Add(prop.Name);
                 }
@@ -134,6 +139,28 @@ public sealed class UniversalToolForwarder
                     warnings.Add($"parameters 须为 JSON 对象（收到 {p.ValueKind}），已按空参数处理");
                 }
             }
+
+            // 审计目的（_purpose）：顶层优先，parameters 内嵌次之（模型两种位置都可能传）；
+            // 剥离后不再透传（目标工具 schema 未声明该键，不剥离会误报 dropped 告警）
+            var (cleanParamJson, nestedPurpose) = ToolPurpose.Extract(paramJson);
+            var purpose = ExtractTopLevelPurpose(root) ?? nestedPurpose;
+            if (cleanParamJson != paramJson && paramElement.HasValue)
+            {
+                // parameters 内剥过键：同步重建守卫比对用的对象快照
+                try
+                {
+                    using var cleaned = JsonDocument.Parse(cleanParamJson);
+                    if (cleaned.RootElement.ValueKind == JsonValueKind.Object)
+                    {
+                        paramElement = cleaned.RootElement.Clone();
+                    }
+                }
+                catch (JsonException)
+                {
+                    // 重建失败保持原快照：守卫多一条告警，不影响执行
+                }
+            }
+            paramJson = cleanParamJson;
 
             if (string.IsNullOrWhiteSpace(toolName))
             {
@@ -184,6 +211,7 @@ public sealed class UniversalToolForwarder
                 CallId = string.Empty,
                 ToolName = toolName,
                 ArgsJson = paramJson,
+                Purpose = purpose,
                 SessionId = string.Empty
             });
             if (result.Success)
@@ -204,6 +232,16 @@ public sealed class UniversalToolForwarder
             XTrace.Log.Error("[McpCenter] universal_tool 执行失败: {0}", ex.Message);
             return Err(ex.Message, McpErrorCodes.InternalError);
         }
+    }
+
+    /// <summary>从 universal_tool 入参顶层提取 _purpose（字符串且非空才认，与 ToolPurpose 单源同规则）。</summary>
+    private static string? ExtractTopLevelPurpose(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object) return null;
+        if (!root.TryGetProperty(ToolPurpose.Key, out var p) || p.ValueKind != JsonValueKind.String) return null;
+        var s = p.GetString()?.Trim();
+        if (string.IsNullOrEmpty(s)) return null;
+        return s.Length > 200 ? s[..200] : s;
     }
 
     /// <summary>统一错误信封序列化（#103 AC1）：success/error/code/details 四键恒齐，error=message 字符串（兼容期）。</summary>

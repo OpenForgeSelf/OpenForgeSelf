@@ -54,6 +54,9 @@ public sealed class RegistryToolFunction : AIFunction
         var argsJson = JsonSerializer.Serialize((IReadOnlyDictionary<string, object?>)arguments, ForgeJson.Default);
         var callId = $"{_callIdPrefix}-{Guid.NewGuid().ToString("N")[..8]}";
 
+        // 审计目的（_purpose）：先剥离再执行；日志仍记原始入参（含 _purpose），投影侧按同源规则提取展示
+        var (cleanArgsJson, purpose) = ToolPurpose.Extract(argsJson);
+
         await _bridge.RecordToolStartAsync(callId, Name, argsJson, cancellationToken).ConfigureAwait(false);
 
         using var accessScope = SessionToolAccessScope.Push(_allowedTools);
@@ -70,7 +73,8 @@ public sealed class RegistryToolFunction : AIFunction
         {
             CallId = callId,
             ToolName = Name,
-            ArgsJson = argsJson,
+            ArgsJson = cleanArgsJson,
+            Purpose = purpose,
             SessionId = _sessionId,
             Signal = cancellationToken
         };

@@ -298,6 +298,8 @@ export function buildAgentChatConfig(deps: AgentBridgeDeps): AgentChatConfig {
         name: string
         status: 'running' | 'ok' | 'error'
         args?: string
+        /* 调用目的（可选，后端 _purpose 审计参数）：与历史轨迹渲染同源 */
+        purpose?: string
         result?: string
         startedAt?: number
         durationMs?: number
@@ -456,11 +458,28 @@ export function buildAgentChatConfig(deps: AgentBridgeDeps): AgentChatConfig {
           onToolCall: (e: { name?: string; arguments?: string }) => {
             finalizeTextSegment()
             const name = e?.name || 'tool'
+            /* 审计目的（_purpose）：从原始入参提取并剥离，live 卡片与历史轨迹渲染一致
+               （输入里不再出现该键；非 JSON 入参原样展示，不拦截） */
+            let args = e?.arguments
+            let purpose: string | undefined
+            if (typeof args === 'string' && args.includes('_purpose')) {
+              try {
+                const obj = JSON.parse(args)
+                if (obj && typeof obj === 'object' && '_purpose' in obj) {
+                  purpose = typeof obj._purpose === 'string' && obj._purpose.trim() ? obj._purpose.trim() : undefined
+                  delete obj._purpose
+                  args = JSON.stringify(obj)
+                }
+              } catch {
+                /* 非 JSON：原样展示 */
+              }
+            }
             emitTool({
               type: 'tool',
               name,
               status: 'running',
-              args: e?.arguments,
+              args,
+              purpose,
               startedAt: Date.now(),
               dangerous: DANGEROUS_RE.test(name),
             })

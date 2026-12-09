@@ -104,6 +104,8 @@ public class ChatToolCallTrace
     public string? Name { get; set; }
     /// <summary>调用参数（JSON 字符串）。</summary>
     public string? Args { get; set; }
+    /// <summary>调用目的（可选，2026-12-09 审计增强）：模型经 _purpose 声明的一句话目的，未声明为 null。</summary>
+    public string? Purpose { get; set; }
     /// <summary>工具返回结果摘要。</summary>
     public string? Result { get; set; }
     /// <summary>执行是否成功。</summary>

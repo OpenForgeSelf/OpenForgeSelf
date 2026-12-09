@@ -143,17 +143,21 @@ public sealed class AIAgentProjectionService
                     // 同一 CallId 只记一次（流式增量不会出现在日志里，防御性去重）
                     if (openCalls.ContainsKey(call.CallId)) break;
 
+                    // 审计目的（_purpose）：从原始入参提取一句话目的（与执行入口 ToolPurpose 同源规则）
+                    var (_, callPurpose) = ToolPurpose.Extract(call.ArgsJson);
+
                     // 乱序：result 先到过 → 复用那条轨迹，补上 Args（不再产生「一条调用两条轨迹」）
                     if (lateResults.TryGetValue(call.CallId, out var late))
                     {
                         late.Name = call.ToolName;
                         late.Args = call.ArgsJson;
+                        late.Purpose = callPurpose;
                         openCalls[call.CallId] = late;
                         lateResults.Remove(call.CallId);
                         break;
                     }
 
-                    var trace = new ChatToolCallTrace { Name = call.ToolName, Args = call.ArgsJson };
+                    var trace = new ChatToolCallTrace { Name = call.ToolName, Args = call.ArgsJson, Purpose = callPurpose };
                     openCalls[call.CallId] = trace;
                     pending.Add(trace);
                     break;

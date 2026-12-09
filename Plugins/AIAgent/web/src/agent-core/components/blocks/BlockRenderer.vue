@@ -363,6 +363,10 @@ const inputId = 'aiw-blk-cf-' + uid
       <span v-if="durationText" class="aiw-tool__dur">{{ durationText }}</span>
     </DisclosureHead>
     <div v-show="open" :id="bodyId" class="aiw-tool__body">
+      <div v-if="block.purpose" class="aiw-tool__section">
+        <div class="aiw-tool__k">目的</div>
+        <pre class="aiw-tool__pre">{{ block.purpose }}</pre>
+      </div>
       <div v-if="argsText" class="aiw-tool__section">
         <div class="aiw-tool__k">输入</div>
         <pre class="aiw-tool__pre">{{ argsText }}</pre>

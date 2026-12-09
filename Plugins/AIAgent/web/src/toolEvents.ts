@@ -29,6 +29,8 @@ export interface ToolEventLike {
   name?: string
   args?: string
   arguments?: string
+  /** 调用目的（可选，后端 _purpose 审计参数）：一句话说明为什么调这个工具 */
+  purpose?: string
   result?: string
   success?: boolean
   pending?: boolean
@@ -59,6 +61,7 @@ export function toolEventsToBlocks(events: ToolEventLike[] | null | undefined) {
         /* pending 的保持 running：历史里仍有未结算的调用时，别假装它成功了 */
         status: e.pending ? ('running' as const) : e.success === false ? ('error' as const) : ('ok' as const),
         args: e.args ?? e.arguments,
+        purpose: e.purpose,
         result: e.result,
         durationMs: e.durationMs,
         dangerous: DANGER_RE.test(name),

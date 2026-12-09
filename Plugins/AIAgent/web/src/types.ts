@@ -21,6 +21,8 @@ export interface ToolEvent {
   name?: string
   /** 调用参数 JSON。 */
   args?: string
+  /** 调用目的（可选，模型经 _purpose 声明的一句话目的，审计用）。 */
+  purpose?: string
   /** 工具返回结果。 */
   result?: string
   /** 执行是否成功（result 到达后填充）。 */

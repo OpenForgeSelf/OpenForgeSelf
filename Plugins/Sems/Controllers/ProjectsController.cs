@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace ForgeSelf.Api.Plugins.Sems.Controllers;
 
 /// <summary>
-/// sems 项目控制器：项目列表 / 计数 / 档案编辑 / **插件内部登记** / **移除** / 目录浏览 / **Git 状态（只读）**。
+/// sems 项目控制器：项目列表 / 计数 / 档案编辑 / **插件内部登记** / **移除** / 目录浏览 / **Git 状态（只读）** / **Git 远端同步**。
 /// 数据源为宿主级 <see cref="IProjectRegistry"/> 接缝（L1 契约），但本控制器**不直连接缝**——
 /// 一律经 <see cref="IProjectService"/>（sems 业务唯一落点），与对外 MCP 工具共用同一实现。
 /// 全部管理端点挂 ApiKeyPolicy 鉴权（count 公开供首页统计）。
@@ -19,12 +19,15 @@ public class ProjectsController : ControllerBase
     private readonly IProjectService _projects;
     private readonly IGitStatusService _git;
     private readonly IGitBranchService _branches;
+    private readonly IGitRemoteService _remote;
 
-    public ProjectsController(IProjectService projects, IGitStatusService git, IGitBranchService branches)
+    public ProjectsController(
+        IProjectService projects, IGitStatusService git, IGitBranchService branches, IGitRemoteService remote)
     {
         _projects = projects;
         _git = git;
         _branches = branches;
+        _remote = remote;
     }
 
     /// <summary>项目列表（按最近活动倒序，含每项目命令概要）。</summary>
@@ -164,6 +167,46 @@ public class ProjectsController : ControllerBase
         int id, [FromQuery] string? name, [FromQuery] int skip = 0, [FromQuery] int take = GitCommits.DefaultPageSize)
     {
         var result = _branches.ListCommits(id, name ?? string.Empty, skip, take);
+        if (!result.Success)
+            return StatusCode(result.StatusCode, new { success = false, message = result.Error });
+
+        return Ok(new { success = true, data = result.Data });
+    }
+
+    /// <summary>
+    /// Git 远端获取（需求 05-git-remote）：git fetch 刷新远端认知，不改本地分支与工作区；
+    /// 成功返回刷新后的状态（ahead/behind 即为新鲜值）。
+    /// 非 git 仓库 / 未装 git / 无远端 / 网络失败是设计内结果：200 + success=false + 可读原因。
+    /// </summary>
+    [HttpPost("{id:int}/git/fetch")]
+    public ActionResult<object> FetchGit(int id)
+    {
+        return GitOpResult(_remote.Fetch(id));
+    }
+
+    /// <summary>
+    /// Git 推送（需求 05-git-remote）：推送当前分支；未设置上游时自动 push -u origin HEAD（对标 VS Code publish）。
+    /// 远端领先被拒 → 409 + 中文引导先拉取；认证失败/无远端 → 200 + success=false + 可读原因。
+    /// </summary>
+    [HttpPost("{id:int}/git/push")]
+    public ActionResult<object> PushGit(int id)
+    {
+        return GitOpResult(_remote.Push(id));
+    }
+
+    /// <summary>
+    /// Git 拉取（需求 05-git-remote）：git pull --ff-only 仅快进合并；
+    /// 本地远端分叉被拒 → 409 + 中文引导，本面板不产生合并提交。
+    /// </summary>
+    [HttpPost("{id:int}/git/pull")]
+    public ActionResult<object> PullGit(int id)
+    {
+        return GitOpResult(_remote.Pull(id));
+    }
+
+    /// <summary>远端操作统一出口：成功返回刷新后的 Git 状态（与 GET status 同契约）。</summary>
+    private ActionResult<object> GitOpResult(SemsResult<GitStatusData> result)
+    {
         if (!result.Success)
             return StatusCode(result.StatusCode, new { success = false, message = result.Error });
 

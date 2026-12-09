@@ -35,6 +35,12 @@ export interface GitStatusData {
   branch: string | null
   /** HEAD 前 7 位；无提交（initial）为 null */
   head: string | null
+  /** 上游分支短名（如 origin/main）；未设置上游 / detached 为 null（前端据此隐藏 ↑↓ 徽标） */
+  upstream: string | null
+  /** 待推送（本地领先上游 ↑N）；未设置上游为 null */
+  ahead: number | null
+  /** 待拉取（落后上游 ↓N）；未设置上游为 null */
+  behind: number | null
   groups: GitStatusGroup[]
   /** 超过上限 500 被截断（G-AC9.4） */
   truncated: boolean
@@ -53,11 +59,16 @@ interface GitUnavailable {
   message?: string
 }
 
+/** GitStatusData 判别：后端成功体必有 groups 数组（与 getGitStatus 同口径）。 */
+function isStatusData(resp: unknown): resp is GitStatusData {
+  return !!resp && typeof resp === 'object' && Array.isArray((resp as GitStatusData).groups)
+}
+
 export async function getGitStatus(projectId: number): Promise<GitStatusResult> {
   // http.ts request() 已解封 {success, data} → data（G-AC1.1）；success=false 无 data 字段时原样透传。
   const resp = await apiGet<GitStatusData | GitUnavailable>(`/api/projects/${projectId}/git/status`)
-  if (resp && typeof resp === 'object' && Array.isArray((resp as GitStatusData).groups)) {
-    return { available: true, data: resp as GitStatusData }
+  if (isStatusData(resp)) {
+    return { available: true, data: resp }
   }
   if (resp && typeof resp === 'object' && (resp as GitUnavailable).success === false) {
     return { available: false, reason: (resp as GitUnavailable).message ?? 'Git 状态不可用' }
@@ -145,6 +156,43 @@ export async function deleteGitBranch(projectId: number, name: string): Promise<
   const resp = await apiDelete<GitBranchListData | GitUnavailable>(
     `/api/projects/${projectId}/git/branches?name=${encodeURIComponent(name)}`)
   return unwrapBranchOp(resp, '删除分支失败')
+}
+
+/* ------------------------------------------------------------------ *
+ * 远端同步（需求 05-git-remote）：fetch / push / pull --ff-only
+ * 三个操作成功体均为「刷新后的 GitStatusData」（↑↓ 与待提交计数一次拿全）；
+ * 设计内不可用（200 + success=false，含 push 被拒 / 分叉 / 认证失败等分类文案）转抛中文原因。
+ * ------------------------------------------------------------------ */
+
+/** 远端操作统一拆包：成功返回刷新后状态；success=false 转抛后端中文分类文案。 */
+function unwrapRemoteOp(resp: unknown, fallback: string): GitStatusData {
+  if (isStatusData(resp)) return resp
+  if (resp && typeof resp === 'object' && (resp as GitUnavailable).success === false) {
+    throw new Error((resp as GitUnavailable).message ?? fallback)
+  }
+  if (isStatusData((resp as { data?: unknown })?.data)) {
+    // 防御：http.ts 未解封时兜底取 data
+    return (resp as { data: GitStatusData }).data
+  }
+  throw new Error(`${fallback}：后端未返回 Git 状态`)
+}
+
+/** 获取（git fetch）：仅刷新远端认知，不改本地分支与工作区。返回刷新后状态。 */
+export async function fetchGitRemote(projectId: number): Promise<GitStatusData> {
+  const resp = await apiPost<GitStatusData | GitUnavailable>(`/api/projects/${projectId}/git/fetch`, {})
+  return unwrapRemoteOp(resp, '获取远端状态失败')
+}
+
+/** 推送（git push；未设置上游自动 push -u origin HEAD 首推）。返回刷新后状态。 */
+export async function pushGitRemote(projectId: number): Promise<GitStatusData> {
+  const resp = await apiPost<GitStatusData | GitUnavailable>(`/api/projects/${projectId}/git/push`, {})
+  return unwrapRemoteOp(resp, '推送失败')
+}
+
+/** 拉取（git pull --ff-only，仅快进合并；分叉被拒给中文引导）。返回刷新后状态。 */
+export async function pullGitRemote(projectId: number): Promise<GitStatusData> {
+  const resp = await apiPost<GitStatusData | GitUnavailable>(`/api/projects/${projectId}/git/pull`, {})
+  return unwrapRemoteOp(resp, '拉取失败')
 }
 
 /* ------------------------------------------------------------------ *

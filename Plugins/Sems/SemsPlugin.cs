@@ -28,6 +28,8 @@ public class SemsPlugin : IPlugin
         services?.AddScoped<IGitStatusService, GitStatusService>();
         // Git 分支管理（需求 04-git-branches）：列表/创建/切换/删除，经 git CLI 参数列表传递
         services?.AddScoped<IGitBranchService, GitBranchService>();
+        // Git 远端同步（需求 05-git-remote）：fetch/push/pull --ff-only，操作后回读状态；仅 HTTP，不加 MCP 工具
+        services?.AddScoped<IGitRemoteService, GitRemoteService>();
 
         RegisterMenuExtensions(pluginId);
         RegisterToolExtensions(pluginId, ctx);

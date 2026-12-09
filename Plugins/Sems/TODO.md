@@ -1,9 +1,11 @@
 ﻿# Sems 插件 TODO（插件级遗留）
 
 > 条目格式：`- [ ] <事项>（P<优先级>，来源）`；完成即移除，不留 ✅ 堆积（AGENTS §7.5）。
-> 当前版本：`plugin.json` 1.2.0（B1 规格功能，未发布）；运行实例 `:51888` 上的版本以实例为准，未核实。
+> 当前版本：`plugin.json` 1.6.0（Git 远端同步，2026-12-09 随 feat/sems-git-remote-sync 落地，未发布未 push）；运行实例 `:51888` 上的版本以实例为准，未核实。
 
 ## ⬜ 待办
+
+- [ ] **ForgeSelf.Api.Tests 陈旧断言：EngineeringPluginsControllerTests 期望 23 个工具，main 实际 24（P2，来源:2026-12-09 sems-git-remote-sync 全量对表）**：46b16c5f（第二大脑阶段 0，12-08）增补 `sems_git_log` 成第 24 工具未同步断言，main 上此测试即红；`scripts/test-baseline.txt` v1（11-28）早于该提交未收录。修复：`HaveCount(23)`→`24`（归属 46b16c5f 作者确认后动）。
 
 - [ ] **B1 规格功能（v1.2.0）未发布未走查（P1，来源:输入7，2026-10-30 更新）**：9 个规格工具已实现，连同既有 13 个共 22 个 sems_* 工具；验收标准覆盖与注册守卫已有单测。2026-10-30 `.temp/results-sems-b1b/sems-b1b.trx` 为 passed=103 failed=0。剩余：冒烟 e2e、dev-stack 源码走查、本地目录发布（须用户同意）、`:51888` 只读复验。运行时匿名 401 仍 Unknown。
 - [ ] **安全：sems_add_command 接受任意 script，配合 sems_run_command 可在项目目录执行任意命令（P1，来源:输入1/2 读码发现）**：mcp-center 调用是否鉴权未核实；修复方式由用户另立任务决定，本任务不改。

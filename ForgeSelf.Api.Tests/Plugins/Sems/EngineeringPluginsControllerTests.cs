@@ -342,7 +342,8 @@ public class EngineeringPluginsControllerTests
         var plugin = new SemsPlugin();
         plugin.Apply(ctx.Object);
 
-        plugin.ToolExtensions.Should().HaveCount(23);
+        // 46b16c5f（第二大脑 MVP）新增 sems_git_log 后工具数为 24；本断言同步该提交遗留的计数偏差
+        plugin.ToolExtensions.Should().HaveCount(24);
         plugin.ToolExtensions.Select(t => t.Name).Should().OnlyContain(n => n.StartsWith("sems_"));
         services.Should().Contain(d =>
             d.ServiceType == typeof(IEngineeringPluginService)

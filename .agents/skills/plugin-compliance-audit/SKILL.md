@@ -128,7 +128,7 @@ git diff --stat                        # 规模
 - **P-18 文档同步**：`Plugins/<X>/docs/ui-design-brief.md` 五态与亮暗实测数值、接口/用法说明、`docs/02-features/<NNN>-*.md`。
   判据：文档与实现无矛盾；数值是实测的，不是抄的。
 - **P-19 发布一致性**：版本号、产物、插件能否被更新通道识别。
-  判据：发行串一致；只发插件时宿主无需重启；发布走 `plugin-publish-verify`，**禁止停/启/杀宿主**。
+  判据：发行串一致；只发插件时宿主无需重启；发布走 `plugin-publish-verify`，**禁止停/启/杀用户运行中的宿主实例**（ADR-0004）。**正向许可**：agent 自己拉起的隔离实例（dev-stack/e2e globalSetup，独立 InstanceId + DataRoot + 端口）可自由起停，无需问用户；本地验证直接用它，不要因「宿主不能动」停下。
 - **P-20 不污染宿主**：`ForgeSelf.Web/src/views` 未新增插件页面；未 `import` 宿主私有模块；共享依赖走 external + import map。
   判据：宿主侧改动为零（或仅共享层必需改动并已说明）。
 - **P-21 安全**：密码/密钥掩码、SQL 注入面、命令执行面、日志与审计脱敏。

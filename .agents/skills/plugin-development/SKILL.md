@@ -217,11 +217,13 @@ description: 新建 / 维护 OpenForgeSelf 插件的端到端指南（后端 + �
    - 参考实现：`Plugins/ImGateway/Services/ImGatewayConnectionManager.cs`（构造函数调 EnsureStarted）。
 
 15. **【宿主前端 API 层铁律】宿主 service 的 `parseResponse` 已解包 `json.data`**：新增 fetch 函数直接按目标类型 T 收（`parseResponse<T>(resp)` 返回 T 本身），**禁止再取 `.data`/`.stats`**——会得到 undefined、页面无错但功能静默失效（fetchPluginVersion / fetchTraffic 各踩一次）。宿主内嵌组件型插件（无独立 web/）的 service 层同样适用。
-16. **【发布铁律·2026-10-11 用户拍板】发布方式默认 = 本地目录更新源；禁止手工 Copy-Item 发布产物；禁止 agent 停/启/杀用户宿主进程。**
+16. **【发布铁律·2026-10-11 用户拍板，2026-12-09 红线精确化】发布方式默认 = 本地目录更新源；禁止手工 Copy-Item 发布产物；禁止 agent 停/启/杀用户运行中的宿主实例（ADR-0004）。**
+   - **正向许可**：agent 可自由起停自己拉起的隔离实例（`scripts/dev-stack.ps1`，独立 InstanceId + DataRoot + 端口），无需问用户；本地验证直接用它，不要因「宿主不能动」停下。禁的只是用户运行中的实例，判定看三件套环境变量与实际端口，不靠进程名猜测。
    - 改完插件/宿主 = 代码 + 单测/集成 + **每插件 1 个冒烟 e2e** + **起源码本地前后端按验收标准验收（必做，见铁律 25）** + 发布（本地 `release-local.ps1 -UpdateDir` + 页面本地目录更新源） + **真实走查（用户点更新后运行实例只读复验）**，缺一不算完成。
    - **本地目录发布**：`pwsh scripts/release/release-local.ps1 -Sign -UpdateDir <目录>`（不传 `-Version` = 读 ForgeSelf.Api.csproj 版本行补时间码，2026-10-30 起；bump 版本行须经用户允许；给人装必须 `-Sign`）→ 设置页「更新源 = 本地目录」填该目录 → 页面点「检查更新 → 下载 → 重启并更新」（宿主 update-agent 自更新，全程无人停宿主）。打 tag 自动发布降为可选路径（用户明确要求时）。
    - **宿主由 update-agent 自更新（spec 036）**：用户/页面点「检查更新 → 下载 → 重启并更新」，全程无人停宿主。
      任何情况下 **agent 不得 Stop-Process 用户运行中的 ForgeSelf**（旧规范 run-plugin-publish-verify.ps1 会杀掉非 publish 实例，2026-09-27 已废除该行为，见 plugin-publish-verify）。
+     例外（ADR-0004）：agent 自己拉起的隔离实例可自由 Stop-Process——判定看 InstanceId/DataRoot/端口三件套，不看进程名。
    - 宿主后端 Controller 改完**必须先 `dotnet build` 门禁**（直接复制旧 Release DLL → 新端点 404，流量统计接口实测）；发布产物由打包脚本全量重建，**不要手工复制 DLL**。
    - 插件含独立引擎等额外产物时，纳入打包脚本参数（如 `-Engine MyPlugin.Engine`）或写入插件文档的发布说明；**一律禁止手工 Copy-Item 发布产物**。
    - 开发期验证走**起源码本地前后端（dev-stack.ps1）+ 冒烟 e2e**，不碰用户运行实例；确需在运行实例上版本化侧载插件（`POST /api/plugin/update/{id}`，宿主不重启）必须先获用户同意。

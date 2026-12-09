@@ -1,6 +1,6 @@
 ---
 name: plugin-publish-verify
-description: 宿主/插件「发布 + 验证」闭环（2026-10-11 用户拍板：**主路径 = 本地目录更新源** + 页面自动更新；打 tag 自动发布降为可选）。用于「发插件」「发布新版本」「验证更新生效」「只发插件不重启宿主」「跑发布流程」。发布动作交给本地 `release-local.ps1 -UpdateDir` 打包（或用户明确要求时的 tag→CI→GitHub Release）；插件包优先走 package.json 入口 `pnpm run package:plugin`（2026-12-05 用户立）；**禁止 agent 停/启/杀用户运行中的宿主进程**；开发期验证走起源码本地前后端 + 每插件 1 个冒烟 e2e；确需在运行实例侧载插件（版本化更新，不重启宿主）须先获用户同意。
+description: 宿主/插件「发布 + 验证」闭环（2026-10-11 用户拍板：**主路径 = 本地目录更新源** + 页面自动更新；打 tag 自动发布降为可选）。用于「发插件」「发布新版本」「验证更新生效」「只发插件不重启宿主」「跑发布流程」。发布动作交给本地 `release-local.ps1 -UpdateDir` 打包（或用户明确要求时的 tag→CI→GitHub Release）；插件包优先走 package.json 入口 `pnpm run package:plugin`（2026-12-05 用户立）；**禁止 agent 停/启/杀用户运行中的宿主实例**（自己拉起的隔离实例可自由起停，无需问用户）；开发期验证走起源码本地前后端 + 每插件 1 个冒烟 e2e；确需在运行实例侧载插件（版本化更新，不重启宿主）须先获用户同意。
 ---
 
 # 发布与验证（2026-10-11 用户拍板：主路径 = 本地目录更新源 + 页面自动更新）
@@ -26,7 +26,8 @@ description: 宿主/插件「发布 + 验证」闭环（2026-10-11 用户拍板�
 
 ## 铁律（先记住这 4 条）
 
-1. **禁止 agent 停/启/杀任何用户运行中的宿主进程**（含 `D:\src\tools\ForgeSelf`、`:51888` publish 实例、托盘实例等）。
+1. **禁止 agent 停/启/杀任何用户运行中的宿主实例**（含本机 publish 部署目录、`:51888` publish 实例、托盘实例等）（ADR-0004）。
+   **正向许可**：agent 自己拉起的隔离实例（`scripts/dev-stack.ps1` / e2e globalSetup，独立 InstanceId + DataRoot + 端口，teardown 只杀本次进程）可自由起停，**无需问用户**；本地验证直接用它，不要因「宿主不能动」停下。判定看三件套环境变量与实际端口，不靠进程名猜测。
    发布 = 打 tag 自动发布 + 页面自动更新（update-agent 换文件并重启宿主，属宿主自更新）。
    历史教训：旧流程「确保宿主从 publish/ 运行，非 publish 实例杀掉重起」曾误杀用户运行实例，被用户明确叫停。
 2. **活动插件目录只放「插件自己的程序集」**：`<Dir>.dll` + `plugin.json` [+ `web/dist`]（版本化后根扁平为回退，实际生效在 `versions/<current>/`）。目录结构与备份生命周期真源 = `docs/04-standards/packaging-upgrade-backup.md`（目标去 `_backups`/插件备份，§4-R4）。

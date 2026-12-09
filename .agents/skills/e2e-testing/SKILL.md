@@ -40,7 +40,8 @@ pnpm exec playwright test --config=playwright.config.ts e2e/app.spec.ts
 2. **起 publish 宿主**：`ForgeSelf.exe --console`，端口取 `ForgeSetting.config` 的 `PortNumber`（默认 `7102`；`51888` 是历史手动冷启验收端口，非默认，勿硬编码），**必须带实例标识** `FORGESelf_INSTANCE_ID=<id>`（env）或 `--instance-id=<id>`（CLI）——宿主有硬编码全局 Mutex 单例锁，缺省会与开发实例（如用户手动起的 `ForgeSelf.exe`）互斥而「另一个实例已在运行」拒启动；e2e 用独立 id（如 `e2e-<ts>`）即可并存。数据目录经 `ASPNETCORE_ENVIRONMENT=Development` 落到 `publish/Data`（全新、隔离用户 `~/.forgeself`），轮询 `GET /api/health` 直到 200；
    ⚠️ **端口被占 = 测试会悄悄打在旧产物上**（2026-09-30 实测）：7102 上若已有宿主在答（上一次被中断的 e2e 残留、或用户自己起的），
    新宿主绑不上但健康检查照样 200，于是断言读的是**旧构建**——本案里"版本自洽"断言（`plugin.json.Version == meta.modelVersion`）把它抓了出来
-   （期望 2.6.7、实际 2.6.6）。所以：跑 e2e 前先确认 7102 空出（**agent 不动宿主进程，请用户关闭**），
+   （期望 2.6.7、实际 2.6.6）。所以：跑 e2e 前先确认 7102 空出。
+   ⚠️ **红线只护「用户运行中的实例」，不护「宿主进程」这个类别**（ADR-0004）：7102 若被**用户实例**占着，agent 不动它，请用户关闭；若是**自己起的隔离实例**（`FORGESelf_INSTANCE_ID` + 独立 DataRoot + 端口），agent 可直接停/换端口，**无需问用户**。本地验证一律走隔离实例，不要因「宿主不能动」停下问用户。
    用例里保留那条版本自洽断言别删；根治办法（起宿主前探端口 + 打印占用者路径 / 用随机端口）属测试基建，需用户点头。
    ⚠️ **长用例的超时预算要挂在 `test.describe.configure({ timeout })` 上，不是写在体内的 `test.setTimeout()`**
    （2026-09-30 实测红过一次）：`test.setTimeout()` 要等用例体开始执行才生效，而 `page` fixture（起浏览器 +

@@ -364,6 +364,7 @@
 | 034 | [`02-features/034-mcp-center.md`](02-features/034-mcp-center.md) | 已实现（MCP 中心插件 v2.1.0；mcp-gateway 更名 + 整合 022 mcp-tools；单工具转发 + list_tools + 管理面鉴权；自带界面双 tab） |
 | 035 | [`02-features/035-plugin-versioned-layout.md`](02-features/035-plugin-versioned-layout.md) | 需求记录（插件版本化发布与显式升级，下期再做） |
 | 042 | [`02-features/042-network-proxy-settings.md`](02-features/042-network-proxy-settings.md) | 已实现（设置·网络设置：模型请求 HTTP/HTTPS 代理，保存即生效；关闭=显式直连忽略系统代理；SOCKS5 记 TODO） |
+| 048 | [`02-features/048-arg-protocol-registry.md`](02-features/048-arg-protocol-registry.md) | 已实现（启动参数协议注册：宿主注册表 + 通用入站端点 + 二次进程只转交；智能终端插件注册 SSH 连接协议） |
 | 100 | [`02-features/100-secret-encryption.md`](02-features/100-secret-encryption.md) | 已实现 |
 | 101 | [`02-features/101-github-account.md`](02-features/101-github-account.md) | 已实现（GitHub 账号绑定：RFC 8628 设备流 + 内置 OAuth App + 插件拉取自动附凭据；PILOT-083） |
 | 102 | [`02-features/102-human-attention.md`](02-features/102-human-attention.md) | 运行实况：阻塞审批与全部在跑任务收在 `/task-center`，点击带查询参数到来源详情 |

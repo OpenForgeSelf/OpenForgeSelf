@@ -28,3 +28,5 @@ ADR（Architecture Decision Record）记录**影响多个任务或长期约束**
 |------|------|------|------|
 | 0001 | AGENTS.md 收敛为五段契约 + check 门禁 + 基线对表 | Accepted | 2026-11-27 |
 | 0002 | Web build 修复：插件源码 vue 模块统一解析到宿主 node_modules | Proposed | 2026-11-30 |
+| 0003 | 启动参数协议在常驻实例处理 | Accepted | 2026-12-09 |
+| 0004 | 安全红线精确化：区分用户实例与隔离实例 | Accepted | 2026-12-09 |

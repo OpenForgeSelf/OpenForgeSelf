@@ -16,7 +16,7 @@
  */
 
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { ElCheckbox, ElDialog, ElInput, ElOption, ElSelect } from 'element-plus'
+import { ElButton, ElCheckbox, ElDialog, ElInput, ElOption, ElSelect } from 'element-plus'
 import {
   PROBE_ALL_CONCURRENCY,
   formatProbeAllMessage,
@@ -453,6 +453,43 @@ const activeTaskSession = computed<SessionDto | null>(() => {
   const key = activeTask.value?.sessionKey || activeTask.value?.sessionRef
   return key ? sessions.value.find((s) => s.sessionKey === key) ?? null : null
 })
+
+/* ---- 任务会话输入（Steer）：与会话视图同源端点，任务详情内直达，免切会话页签 ---- */
+const taskInputText = ref('')
+const taskInputBusy = ref(false)
+/** 可用性：任务须有关联会话；会话关闭/中断不能发；传输能力不支持 Steer 时给出原因。 */
+const taskSteer = computed(() => {
+  const s = activeTaskSession.value
+  if (!s) return { ok: false, reason: '任务尚未关联会话（执行开始后才有会话标识）' }
+  if (sessionClosed(s)) return { ok: false, reason: `会话已${s.status === 'Closed' ? '关闭' : '中断'}，不能发送` }
+  return canSteer(s.runtimeId)
+})
+/** 任务会话输入投递：走 sessions/{key}/input，拒绝原因原样透出（终态会话由后端把关）。 */
+async function runTaskInput() {
+  const s = activeTaskSession.value
+  const key = s?.sessionKey
+  if (!key) return
+  const steer = taskSteer.value
+  if (!steer.ok) {
+    setMsg(steer.reason || '不支持发送', 'err')
+    return
+  }
+  const text = taskInputText.value.trim()
+  if (!text) {
+    setMsg('请输入要发送的内容', 'err')
+    return
+  }
+  taskInputBusy.value = true
+  try {
+    const r = await sendSessionInput(key, text)
+    setMsg(r?.accepted ? `已发送（${r.code ?? 'ok'}）` : `发送被拒：${r?.reason ?? r?.code ?? 'rejected'}`, r?.accepted ? 'ok' : 'err')
+    if (r?.accepted) taskInputText.value = ''
+  } catch (e) {
+    setMsg(`发送失败：${(e as Error).message}`, 'err')
+  } finally {
+    taskInputBusy.value = false
+  }
+}
 
 /** 没有关联任务的会话：留在任务台作为一组入口，避免丢数据。 */
 const orphanSessions = computed(() =>
@@ -1454,6 +1491,36 @@ onBeforeUnmount(() => {
               :events="events"
               :running="!isFinalTaskStatus(activeTask.status)"
             />
+
+            <!-- 任务会话输入：向该任务的会话投递新指令（Steer/续接），免切会话页签 -->
+            <template v-if="activeTaskSession">
+              <div class="ok-hint" v-if="!taskSteer.ok">发送已停用：{{ taskSteer.reason }}</div>
+              <div class="ok-form__row" style="margin-top: 8px">
+                <ElInput
+                  v-model="taskInputText"
+                  class="ok-ep-field"
+                  data-test="task-input"
+                  aria-label="向该任务会话发送新指令"
+                  :disabled="!taskSteer.ok || taskInputBusy"
+                  placeholder="向该任务会话发送新指令（执行中追加 / 结束后续接）"
+                  @keyup.enter="runTaskInput"
+                />
+              </div>
+              <div class="ok-form__actions">
+                <el-button size="small"
+                  :type="taskSteer.ok ? 'primary' : 'default'"
+                  :disabled="!taskSteer.ok || taskInputBusy"
+                  :title="taskSteer.reason || '发送'"
+                  data-test="task-input-send"
+                  @click="runTaskInput"
+                >发送</el-button>
+              </div>
+            </template>
+
+            <div v-else-if="activeTask && !isFinalTaskStatus(activeTask.status)" class="ok-hint">
+              执行开始后此处可向会话发送新指令。
+            </div>
+
             <template v-else>
               <div v-if="loadingSessionRecords" class="ok-empty">正在读取会话记录…</div>
               <AgentHubConversation v-else :records="sessionRecords" />

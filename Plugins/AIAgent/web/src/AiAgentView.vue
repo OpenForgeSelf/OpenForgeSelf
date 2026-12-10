@@ -134,6 +134,8 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, unref, watch, watchEffect } from 'vue'
 // 深链（T9）：任务中心跳转带 query（runId/session）；插件视图渲染在宿主组件树内，useRoute 可用
 import { useRoute } from 'vue-router'
+// 经典视图模板使用 el-button：经共享桥从宿主取同一份实例（插件模板显式 import 约定）
+import { ElButton } from 'element-plus'
 import { confirmDialog } from './confirm'
 import { showFailure, showToast } from './toast'
 import {

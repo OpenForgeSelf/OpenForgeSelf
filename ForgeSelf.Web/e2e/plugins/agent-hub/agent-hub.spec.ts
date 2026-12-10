@@ -261,4 +261,142 @@ test.describe('AgentHub 主链路冒烟', () => {
     writeFileSync(path.join(OUT_DIR, 'agent-hub-smoke.log'), `${evidence}\n`, 'utf8')
     expect(consoleErrors, `页面不应有未捕获错误：${consoleErrors.join(' | ')}`).toEqual([])
   })
+
+  test('深链 ?id= 直达任务并支持会话输入追加（049）', async ({ page }) => {
+    const marker = `deeplink-e2e-${Date.now().toString(36)}`
+    const consoleErrors: string[] = []
+    page.on('pageerror', (error) => consoleErrors.push(error.message))
+    page.on('console', (message) => {
+      if (message.type() !== 'error') return
+      // 资源加载类错误（Failed to load resource）补记来源 URL，便于定位 4xx 来自哪个接口
+      const loc = message.location()
+      const url = loc?.url && loc.url !== 'about:blank' ? ` @ ${loc.url}` : ''
+      // 探测候选 runtime 的 /models 是用例的主动探测：不支持列模型的 runtime 返回 400，
+      // 用例 try/catch 容忍并换下一个候选（本用例探测链路的预期噪音，非页面缺陷）。
+      if (/\/api\/agent-hub\/runtimes\/[^/]+\/models/.test(loc?.url ?? '')) return
+      consoleErrors.push(`${message.text()}${url}`)
+    })
+
+    // 探测已安装 runtime 并取一个可用模型（与既有冒烟同口径）
+    const runtimeListResponse = page.waitForResponse((response) =>
+      response.url().includes('/api/agent-hub/runtimes')
+      && response.request().method() === 'GET')
+    await page.goto(MANIFEST.frontend.route)
+    await expect(page.getByRole('heading', { name: '本机 Agent', exact: true })).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('[data-runtime-id]').first()).toBeVisible({ timeout: 90_000 })
+    const runtimesBody = await (await runtimeListResponse).json() as Envelope<RuntimeDto[]>
+    const installed = (runtimesBody.data ?? []).filter((runtime) => runtime.available === true
+      && runtime.installationVia?.toLowerCase() === 'executable')
+      .sort((a, b) => Number(b.runtimeId === 'codebuddy') - Number(a.runtimeId === 'codebuddy'))
+    expect(installed.length, '隔离宿主应至少探测到一个已安装 Agent').toBeGreaterThan(0)
+
+    let chosenRuntimeId = ''
+    let model = ''
+    for (const runtime of installed) {
+      if (!runtime.runtimeId) continue
+      try {
+        const models = (await api<ModelsDto>(
+          page,
+          `/api/agent-hub/runtimes/${encodeURIComponent(runtime.runtimeId)}/models`,
+        )).body.data
+        const payload = JSON.parse(models?.payloadJson ?? '{}') as ModelPayload
+        const entry = payload.result?.models?.find((item) => item.id && !item.disabled)
+        if (payload.result?.kind === 'ok' && entry?.id) {
+          chosenRuntimeId = runtime.runtimeId
+          model = entry.id
+          break
+        }
+      } catch {
+        // 不支持列模型的已安装运行时不是本用例的候选。
+      }
+    }
+    expect(chosenRuntimeId, '至少一个已安装 Agent 应提供可选模型').toBeTruthy()
+
+    // 登记 Oar 交互口 agent 指向真实 runtime（等价于 UI 对 OAR 运行时的登记路径）
+    const vendor = `e2e-deeplink-${Date.now().toString(36)}`
+    const agentBody = (await api<{ id?: number }>(page, '/api/agent-hub/agents', {
+      method: 'POST',
+      body: {
+        name: vendor,
+        vendor,
+        enabled: true,
+        accessPoints: [{ transport: 'Oar', runtimeId: chosenRuntimeId, isDefault: true }],
+      },
+    })).body.data
+    const agentId = agentBody?.id
+    expect(agentId, '登记 Oar agent 应返回 id').toBeGreaterThan(0)
+
+    try {
+      // API 直发委派（UI 委派链路已由上一条冒烟覆盖，这里只造一个成功任务供深链消费）
+      const prompt = `只回复 ${marker}，不要调用工具，不要修改文件。`
+      const created = (await api<TaskDto>(page, '/api/agent-hub/tasks', {
+        method: 'POST',
+        body: { prompt, agentId, model },
+      })).body.data
+      expect(created?.id, 'POST /tasks 应返回任务 id').toBeGreaterThan(0)
+
+      await expect.poll(async () => {
+        const fresh = (await api<TaskDto>(page, `/api/agent-hub/tasks/${created!.id}`)).body.data
+        return fresh?.status
+      }, { timeout: 180_000, message: '深链用例任务应到达终态' }).toMatch(/^(Succeeded|Failed|Cancelled|Timeout|Interrupted)$/)
+
+      const finished = (await api<TaskDto>(page, `/api/agent-hub/tasks/${created!.id}`)).body.data!
+      expect(finished.status, `深链用例委派必须成功：${JSON.stringify(finished)}`).toBe('Succeeded')
+      const sessionKey = finished.sessionKey ?? finished.sessionRef
+      expect(sessionKey, '任务应有会话标识（任务会话输入框依赖）').toBeTruthy()
+
+      // 深链直达：?id= 应自动选中该任务
+      await page.goto(`${MANIFEST.frontend.route}?id=${created!.id}`)
+      const taskRow = page.locator(`[data-task-id="${created!.id}"]`)
+      await expect(taskRow).toBeVisible({ timeout: 30_000 })
+      await expect(taskRow, '深链应自动选中该任务').toHaveClass(/ok-task--on/)
+
+      // 任务会话输入框：sessions 列表载入后出现。
+      // 选择器说明：ElInput（inheritAttrs:false）把 data-test 透传到内部原生 input 上，
+      // 所以目标就是 input[data-test="task-input"] 本身（再取 .input 会扑空）。
+      const input = page.locator('input[data-test="task-input"]')
+      await expect(input).toBeVisible({ timeout: 30_000 })
+
+      // 双路断言（两路都证明任务会话输入通道接通）：
+      //  - Closed 路径（Succeeded 一次性委派的必然形态）：OAR 任务成功后会话转 Closed →
+      //    输入框按设计禁用，面板透出「发送已停用：会话已关闭，不能发送」。
+      //  - Open 路径（边缘时序防御）：会话仍开着 → 可填可发，消息条透出发送结果。
+      let steerEvidence = ''
+      if (await input.isDisabled()) {
+        await expect(
+          page.locator('.ok-hint', { hasText: '发送已停用' }).first(),
+          'Closed 会话应透出发送停用原因',
+        ).toBeVisible({ timeout: 10_000 })
+        steerEvidence = 'closed-disabled-hint-visible'
+      } else {
+        const ack = `${marker}-ack`
+        await input.fill(`追加指令：请只回复 ${ack}`)
+        await page.locator('[data-test="task-input-send"]').click()
+
+        // 消息条反馈：已发送 / 被拒 / 失败 均证明 UI 通道接通（语义由后端状态机把关）
+        await expect(page.locator('.ok-alert')).toBeVisible({ timeout: 120_000 })
+        steerEvidence = (await page.locator('.ok-alert').innerText()).trim()
+        expect(steerEvidence, '消息条应透出发送结果').toMatch(/已发送|被拒|失败/)
+      }
+
+      mkdirSync(OUT_DIR, { recursive: true })
+      await page.screenshot({ path: path.join(OUT_DIR, 'agent-hub-deep-link-input.png'), fullPage: true })
+      const evidence = [
+        `taskId=${created!.id}`,
+        `runtime=${chosenRuntimeId}`,
+        `model=${model}`,
+        `status=${finished.status}`,
+        `sessionKey=${sessionKey}`,
+        `inputPath=${steerEvidence}`,
+        `consoleErrors=${consoleErrors.length}`,
+      ].join('\n')
+      writeFileSync(path.join(OUT_DIR, 'agent-hub-deep-link-input.log'), `${evidence}\n`, 'utf8')
+      expect(consoleErrors, `页面不应有未捕获错误：${consoleErrors.join(' | ')}`).toEqual([])
+    } finally {
+      // 清理登记的 agent，避免污染其他用例的自动选路
+      if (agentId) {
+        await api(page, `/api/agent-hub/agents/${agentId}`, { method: 'DELETE' }).catch(() => undefined)
+      }
+    }
+  })
 })

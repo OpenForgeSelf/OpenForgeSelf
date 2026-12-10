@@ -276,6 +276,7 @@ import {
   interveneRun,
   listRuns,
   restartRun,
+  resumeAgentRun,
   streamAgentRun,
   type AgentRunDto,
   type AgentStepRunDto,
@@ -297,8 +298,6 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'update:visible', v: boolean): void
-  /** 用户点击「继续」：父组件以该 Run 起 SSE 流（复用计划驱动流）。 */
-  (e: 'resume', run: AgentRunDto): void
 }>()
 
 /** Run 列表。 */
@@ -524,11 +523,41 @@ const canCancel = computed(
 )
 
 /* ---- 操作 ---- */
-/** 继续：emit 给父组件起 SSE 流（resume 端点）。 */
-function onResume() {
-  if (!selected.value) return
-  emit('resume', selected.value)
-  emit('update:visible', false)
+/**
+ * 继续：面板内起 resume SSE 流（POST runs/{id}/resume，仅 Stuck/Failed）。
+ * 与新建执行同模式（onLaunch）：事件行即时追加到 liveEvents，结束后刷新列表与详情；
+ * 面板保持打开，方便直接看到恢复后的步骤推进。
+ */
+async function onResume() {
+  const run = selected.value
+  if (!run || acting.value) return
+  acting.value = 'resume'
+  liveEvents.value = []
+  try {
+    await resumeAgentRun(run.id, {
+      onPlanCreated: () => liveEvents.value.push('已恢复执行（从当前步骤继续）'),
+      onStepStarted: (p) => liveEvents.value.push(`步骤 ${p.stepIndex + 1} 开始`),
+      onStepCompleted: (p) => liveEvents.value.push(`步骤 ${p.stepIndex + 1} 完成`),
+      onGoalRoundStarted: (p) =>
+        liveEvents.value.push(`目标评估 第 ${p.round}/${p.maxRounds} 轮`),
+      onGoalEvaluated: (p) =>
+        liveEvents.value.push(
+          p.achieved
+            ? `第 ${p.round} 轮评估：达标${p.summary ? ` — ${p.summary}` : ''}`
+            : `第 ${p.round} 轮评估：未达成${p.missing?.length ? ` — ${p.missing.join('；')}` : ''}`,
+        ),
+      onRunStuck: (p) =>
+        liveEvents.value.push(`已暂停等待人工处理${p.reason ? `：${p.reason}` : ''}`),
+      onDone: () => liveEvents.value.push('执行完成'),
+      onError: (msg) => liveEvents.value.push(`出错：${msg}`),
+    })
+  } catch (e) {
+    liveEvents.value.push(`恢复失败：${e instanceof Error ? e.message : String(e)}`)
+  } finally {
+    acting.value = ''
+    await reloadList()
+    void openRun(run.id)
+  }
 }
 
 /** 重开：以同 Plan 新建 Run 从头执行。 */

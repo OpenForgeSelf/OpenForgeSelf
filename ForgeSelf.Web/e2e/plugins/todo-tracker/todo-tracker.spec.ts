@@ -127,4 +127,74 @@ test.describe('TodoTracker 插件主链路冒烟', () => {
       await removeTask(task.id)
     }
   })
+
+  test('下发外部 agent 后「打开会话」深链直达 AgentHub（049）', async ({ page }) => {
+    const title = `深链-打开会话-${Date.now()}`
+    const vendor = `e2e-fake-${Date.now().toString(36)}`
+    // 假 agent：Cli 交互口指向不存在的可执行文件 → 委派任务必失败；
+    // 但任务创建即回填 agentTaskKey，「打开会话」深链验证不依赖执行成功。finally 清理避免污染自动选路。
+    const fakeAgent = await api<{ id: number }>('/api/agent-hub/agents', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: vendor,
+        vendor,
+        enabled: true,
+        accessPoints: [{ transport: 'Cli', executable: 'nonexistent-e2e-fake-agent.exe', isDefault: true }],
+      }),
+    })
+    const task = await api<{ id: number }>('/api/todos', {
+      method: 'POST',
+      body: JSON.stringify({
+        title,
+        objective: '验证待办「打开会话」深链跳转',
+        content: 'e2e 造数：四栏齐备以通过下发前置校验。',
+        acceptance: '点「打开会话」后跳到 /agent-hub?id= 并自动选中任务。',
+        verification: '断言 by-key 请求返回数字 id、URL 含 /agent-hub?id=、任务行选中。',
+      }),
+    })
+    try {
+      // 下发到假 agent（agenthub 引擎）：任务创建成功即返回 taskKey，执行失败不影响本用例
+      const dispatched = await api<{ ok: boolean; taskKey: string; agentId: number; status: string }>(
+        `/api/todos/${task.id}/dispatch-to-agent`,
+        { method: 'POST', body: JSON.stringify({ engine: 'agenthub', agentId: fakeAgent.id }) },
+      )
+      expect(dispatched.taskKey, '委派应返回 taskKey').toBeTruthy()
+
+      // 台账回填可能落在委派响应之后，轮询等 agentTaskKey 写上
+      await expect.poll(async () =>
+        (await api<{ agentTaskKey: string }>(`/api/todos/${task.id}`)).agentTaskKey,
+        { timeout: 15_000, message: '下发后台账应回填 agentTaskKey' }).not.toBe('')
+
+      await openTodoPage(page)
+      await page.locator('.tt-view-switch').getByRole('button', { name: '看板' }).click()
+      const card = page.locator('.tt-board-card', { hasText: title })
+      await expect(card).toBeVisible({ timeout: 15_000 })
+      await card.click()
+
+      const drawer = page.locator('[data-test="task-drawer"]')
+      await expect(drawer).toBeVisible()
+      await drawer.locator('[data-test="section-dispatch"] .td-section-head').click()
+      const openSession = drawer.locator('[data-test="open-session"]')
+      await expect(openSession).toBeVisible({ timeout: 15_000 })
+
+      // 点击后：by-key 换取数字 id → 跳 /agent-hub?id= → 任务自动选中
+      const byKeyResponse = page.waitForResponse((response) =>
+        response.url().includes('/api/agent-hub/tasks/by-key/')
+        && response.request().method() === 'GET')
+      await openSession.click()
+      const byKeyBody = await (await byKeyResponse).json() as { data?: { id?: number } }
+      expect(byKeyBody.data?.id, 'by-key 应换取到 AgentHub 数字任务 id').toBeGreaterThan(0)
+      await page.waitForURL(/\/agent-hub\?id=\d+/, { timeout: 15_000 })
+
+      const taskRow = page.locator(`[data-task-id="${byKeyBody.data!.id}"]`)
+      await expect(taskRow).toBeVisible({ timeout: 30_000 })
+      await expect(taskRow, '深链应自动选中该任务').toHaveClass(/ok-task--on/)
+
+      mkdirSync(SHOTS, { recursive: true })
+      await page.screenshot({ path: path.join(SHOTS, 'todo-tracker-open-session-deeplink.png'), fullPage: true })
+    } finally {
+      await fetch(`${API}/${task.id}`, { method: 'DELETE', headers: AUTH }).catch(() => undefined)
+      await fetch(`${BACKEND}/api/agent-hub/agents/${fakeAgent.id}`, { method: 'DELETE', headers: AUTH }).catch(() => undefined)
+    }
+  })
 })

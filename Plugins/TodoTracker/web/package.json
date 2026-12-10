@@ -1,6 +1,6 @@
 {
   "name": "forgeself-plugin-todotracker-web",
-  "version": "1.2.2",
+  "version": "1.2.4",
   "private": true,
   "type": "module",
   "description": "todo-tracker 插件自带界面（构建为 ESM，由宿主运行时远程加载）",

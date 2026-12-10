@@ -545,4 +545,95 @@ test.describe('统一 e2e（插件层）：ai-agent 界面远程加载（真实�
     await expect(dialog).not.toBeVisible({ timeout: 10000 })
     expect(filterBaselineServerErrors(evidence.serverErrors), '打开编辑弹窗加载工作流期间出现服务端 5xx').toEqual([])
   })
+
+  test('深链 ?planId= 直达执行记录面板并支持「继续」恢复（049）', async ({ page }) => {
+    test.setTimeout(120_000)
+    const evidence = attachCollectors(page)
+    await injectRealApiKey(page)
+
+    // ---- 1. API 造一个 Stuck Run：taskInput 命中 config/mock-llm.json 专用规则 ----
+    // 先进插件路由：page.evaluate 需要真实 origin（about:blank 读 localStorage 会 SecurityError）。
+    // 确定性链路（设计内机制，零等待）：
+    //   规划轮命中规则返回纯文本 → PlanGeneratorService 走设计内回退单步计划（PlanJson 恒有值，Run 正常创建）；
+    //   执行轮命中规则调用 request_help（出口工具，声明即出口）→ RunOrchestratorService 出口判定 → Run 落 Stuck。
+    // Stuck 属 canResume 状态（RunRecordPanel 仅 stuck/failed 启用「继续」）→ 深链与恢复可验证。
+    // 注：不能靠显式不存在的 chatModelId 造失败——AIService 对未命中模型回退默认配置（不报错）。
+    await page.goto(PLUGIN_ROUTE)
+    // 与 config/mock-llm.json 规则 key 逐字一致（规则匹配用 Contains：taskInput 包含 key 即命中）。
+    const ruleKey =
+      'e2e-049-深链恢复验证专用规则：收到本任务后不要提交计划、不要执行任何步骤，直接调用 request_help 说明这是 e2e 深链恢复验证'
+    const marker = `${ruleKey}（唯一标记 ${Date.now().toString(36)}）`
+    const sseBody = await page.evaluate(async ({ marker }) => {
+      const token = localStorage.getItem('forge_api_token')
+      const response = await fetch('/api/ai-agent/runs', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: {
+          Accept: 'text/event-stream',
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ taskInput: marker }),
+      })
+      return { status: response.status, text: await response.text() }
+    }, { marker })
+    expect(sseBody.status, 'POST /runs（SSE）应返回 200').toBe(200)
+    expect(sseBody.text, 'SSE 应包含 plan_created（规划回退单步计划）').toContain('plan_created')
+    expect(sseBody.text, 'SSE 应包含 run_stuck（request_help 出口 → 确定性卡住）').toContain('run_stuck')
+
+    // ---- 2. 列表接口取最新 Run（响应为非信封分页 {items}）----
+    const list = await page.evaluate(async () => {
+      const token = localStorage.getItem('forge_api_token')
+      const response = await fetch('/api/ai-agent/runs?page=1&pageSize=5', {
+        cache: 'no-store',
+        headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      })
+      return { status: response.status, body: await response.json() as { items?: Array<{ id?: number }> } }
+    })
+    expect(list.status).toBe(200)
+    const runId = list.body.items?.[0]?.id
+    expect(runId, '造出的 Stuck Run 应出现在列表首位').toBeGreaterThan(0)
+
+    // ---- 3. 深链 ?planId= → 主视图（新助手页）+ 执行记录面板自动打开并选中该 Run ----
+    await page.goto(`${PLUGIN_ROUTE}?planId=${runId}`)
+    await expect(page.locator('[data-testid="agent-assistant"]')).toBeVisible({ timeout: 30_000 })
+    const rrp = page.locator('.rrp')
+    await expect(rrp, '深链 planId 应自动打开执行记录面板').toBeVisible({ timeout: 30_000 })
+    const runRow = page.locator('.rrp__run').first()
+    await expect(runRow, 'Run 列表应至少有一条记录').toBeVisible({ timeout: 15_000 })
+    await expect(runRow, '深链 Run 应为卡住态（request_help 出口）').toContainText(/已卡住|卡住/)
+
+    // ---- 4. 「继续」按钮：Stuck 可用 → 点击后面板透出 resume 事件 ----
+    const resumeButton = page.locator('.rrp').getByRole('button', { name: '继续' })
+    await expect(resumeButton).toBeEnabled({ timeout: 10_000 })
+    await resumeButton.click()
+    // resume 语义（RunOrchestratorService.ResumeAsync）：Stuck→Running，从 CurrentStepIndex 续跑；
+    // mock 规则再次命中 → 再次 request_help → 再次 run_stuck → 面板透出「已暂停等待人工处理」。
+    // 确定性结果：resume 通道真实驱动后端状态机并回写面板。
+    await expect(
+      page.locator('.rrp__live-line', { hasText: /已暂停等待人工处理|已恢复执行|出错|恢复失败/ }).first(),
+      'resume 后应透出事件行（mock 规则再次命中 → 再次卡住；错误语义由后端状态机把关）',
+    ).toBeVisible({ timeout: 30_000 })
+
+    // ---- 5. 截图 + 证据 ----
+    mkdirSync(OUT_DIR, { recursive: true })
+    await page.screenshot({ path: path.join(OUT_DIR, 'ai-agent-deeplink-resume.png'), fullPage: true })
+    const liveText = await page.locator('.rrp__live-line').last().innerText()
+    writeFileSync(
+      path.join(OUT_DIR, 'ai-agent-deeplink-resume.log'),
+      `runId=${runId}\nmarker=${marker}\nliveEvents=${liveText}\n` +
+        `serverErrors=${filterBaselineServerErrors(evidence.serverErrors).length}\n`,
+      'utf8',
+    )
+
+    // ---- 6. 无致命报错 ----
+    const fatalPatterns = [
+      /Failed to resolve component/i,
+      /does not provide an export named/i,
+      /Failed to (fetch|resolve) dynamically imported module/i,
+      /Failed to load module script/i,
+    ]
+    const fatal = evidence.consoleErrors.filter((line) => fatalPatterns.some((re) => re.test(line)))
+    expect(fatal, `深链与恢复期间出现致命报错：\n${fatal.join('\n')}`).toEqual([])
+  })
 })

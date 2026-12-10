@@ -13,7 +13,8 @@
 import { computed, inject, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import ExecutionTimeline from './ExecutionTimeline.vue'
 import * as store from '../store'
-import { listArtifactSets } from '../http'
+import { apiGet, listArtifactSets } from '../http'
+import { sessionLinkTarget } from '../deepLink'
 import { confirmAction } from '../confirm'
 import { showToast } from '../toast'
 import {
@@ -234,10 +235,42 @@ const dispatchPreview = computed(() => {
 })
 
 const openPage = inject<((path: string) => void) | null>('forgeOpenPage', null)
-function goRegister(): void {
+/** 宿主页桥跳转优先，独立预览时回退整页导航。 */
+function jumpToSession(path: string): void {
   const bridge = openPage ?? (window as unknown as { __FORGE_OPEN_PAGE__?: (p: string) => void }).__FORGE_OPEN_PAGE__
-  if (bridge) bridge('/agent-hub')
-  else location.assign('/agent-hub')
+  if (bridge) bridge(path)
+  else location.assign(path)
+}
+function goRegister(): void {
+  jumpToSession('/agent-hub')
+}
+
+const openingSession = ref(false)
+/**
+ * 打开下发 agent 的会话页（049）：下发后的会话标识直达对应页面，可看执行过程、输入纠正、停止。
+ * - builtin：agentTaskKey 形如 run:{runId}（TodoDispatchService 约定）→ /ai-agent?planId={runId} 执行记录面板；
+ * - agenthub：agentTaskKey 为 GUID，深链要数字任务 id → 先经 AgentHub 现成 by-key 端点换取，再跳 /agent-hub?id={id}。
+ */
+async function openAgentSession(): Promise<void> {
+  const key = props.task.agentTaskKey
+  if (!key) return
+  // builtin：直达 AIAgent 执行记录面板（run:{id} → planId）；外部 GUID 由下方 by-key 换数字 id
+  const target = sessionLinkTarget(props.task.agentEngine, key)
+  if (target) {
+    jumpToSession(target)
+    return
+  }
+  if (openingSession.value) return
+  openingSession.value = true
+  try {
+    const hubTask = await apiGet<{ id?: number }>(`/api/agent-hub/tasks/by-key/${encodeURIComponent(key)}`)
+    if (hubTask?.id && hubTask.id > 0) jumpToSession(`/agent-hub?id=${hubTask.id}`)
+    else showToast('会话不存在或已被清理', 'warning')
+  } catch (e) {
+    showToast(`打开会话失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+  } finally {
+    openingSession.value = false
+  }
 }
 
 function scrollToRecords(): void {
@@ -684,6 +717,9 @@ onMounted(() => {
               <span class="td-deleg-badge" :class="`tag-${agentBadge.type}`">{{ agentBadge.label || '读取中…' }}</span>
               <span v-if="terminalStatus && s.agent?.ok" class="td-dim">{{ terminalStatus }}</span>
               <el-button text class="td-link" @click="store.loadAgentStatus()">刷新</el-button>
+              <el-button text class="td-link" data-test="open-session" :loading="openingSession"
+                title="打开对应会话页：查看执行过程、输入纠正、停止"
+                @click="openAgentSession">打开会话</el-button>
               <el-button size="small" class="td-btn td-btn-sm" @click="doRecord">记为执行记录</el-button>
               <el-button text class="td-link" @click="scrollToRecords">查看执行记录 ↓</el-button>
             </div>

@@ -5,8 +5,8 @@ tags: [插件前端, Element-Plus, 构建产物, unplugin, 运行时崩溃]
 invariant: Plugins/<X>/web/src 的 SFC 模板用到 <el-*> 组件时必须显式 `import { ElXxx } from 'element-plus'` 并在 components 登记（或全局注册清单覆盖）；插件 web 是独立预编译产物，不享受宿主的 unplugin 自动导入
 status: guarded
 first_seen: 2026-11-23
-recurrences: []
-cases: [2026-11-23-plugin-dialog-elimport-missing]
+recurrences: [2026-12-10-todo-dispatch-elimport-full-scan]
+cases: [2026-11-23-plugin-dialog-elimport-missing, 2026-12-10-todo-dispatch-elimport-full-scan]
 signature:
   - {id: S1, kind: test, path: "ForgeSelf.Web/src/guards/plugin-ep-import.test.ts"}
 allowlist: []
@@ -32,8 +32,7 @@ lens:
 
 ## 2 特征签名与扫描方法
 
-- **S1**（类级守卫，G2）：`ForgeSelf.Web/src/guards/plugin-ep-import.test.ts`——静态扫查全部插件 SFC：出现 `<el-dialog` 用法 → 同文件必须含 `import { ElDialog } from 'element-plus'`。范围先锁 el-dialog（弹窗迁移 FR5 主组件），其余 el-* 组件按迁移批增量纳入。
-- 教训记录：首版 grep 负向 lookahead 签名方向写反（import 在用法之前，lookahead 向后看 400 字符永不命中 → 4 个已修文件全误报）且 grep 单正则表达不了「文件级有用法无导入」结构条件——**结构条件一律上 test 签名**，2026-11-23 W7 批实证。
+- **S1**（类级守卫，G2）：`ForgeSelf.Web/src/guards/plugin-ep-import.test.ts`——静态扫查全部插件 SFC：模板出现 `<el-xxx` 用法（剥 HTML 注释后）→ 同文件必须含 `ElXxx` 显式导入。**2026-12-10 扩面**：从「只锁 el-dialog」扩为**全量 el-\* 扫描**（EP 组件集合运行时从 element-plus 包导出抓取，零维护；kebab→Pascal 映射与官方导出一致，`el-select-v2` → `ElSelectV2`）；检测逻辑抽纯函数 `findMissingEpImports` 并配反模式单测（首版实现曾因转换漏 El 前缀全量假阴性，被反模式用例当场拦下——反模式用例是检测器自身的验收线，不可省）。教训记录：首版（2026-11-23）grep 负向 lookahead 签名方向写反且 grep 单正则表达不了「文件级有用法无导入」结构条件——**结构条件一律上 test 签名**。
 
 ## 3 修法
 

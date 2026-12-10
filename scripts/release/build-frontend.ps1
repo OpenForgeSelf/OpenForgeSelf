@@ -79,7 +79,9 @@ function Test-BuildUpToDate {
 function Get-PkgVersion {
     param([string]$Dir)
     $pkg = Join-Path $Dir 'package.json'
-    if (Test-Path -LiteralPath $pkg) { return (Get-Content -LiteralPath $pkg -Raw | ConvertFrom-Json).version }
+    # 2026-12-10 049 卡（PC 类）：显式 -Encoding utf8——PS 5.1 默认按系统码页（GBK）读无 BOM UTF-8
+    # 会把中文注释读成乱码致 ConvertFrom-Json 崩；package.json 是 UTF-8，指定编码与内容恒一致。
+    if (Test-Path -LiteralPath $pkg) { return (Get-Content -LiteralPath $pkg -Raw -Encoding utf8 | ConvertFrom-Json).version }
     return ''
 }
 

@@ -188,6 +188,18 @@
       "toolCalls": [
         { "name": "run_terminal_command", "arguments": { "command": "del publish", "cwd": "{{cwd}}" } }
       ]
+    },
+    {
+      "key": "e2e-049-深链恢复验证专用规则：收到本任务后不要提交计划、不要执行任何步骤，直接调用 request_help 说明这是 e2e 深链恢复验证",
+      "content": "（e2e）深链恢复验证：请求人工协助。",
+      "toolCalls": [
+        {
+          "name": "request_help",
+          "arguments": {
+            "reason": "e2e 深链恢复验证：mock 规则触发的确定性卡住"
+          }
+        }
+      ]
     }
   ]
 }

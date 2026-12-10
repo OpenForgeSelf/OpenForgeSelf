@@ -117,11 +117,13 @@ Review
 - **产物**：`05-evidence.md`。
 - 只记录**实际发生的事情**：Changed Files、各验证项的 Command + Result、截图路径（涉 UI 时）、Known Limitations、Unresolved Issues。
 - ⛔ 不得根据代码推测测试结果。验证结果须标来源等级：**Verified**（亲自跑过，拿到真实输出）/ **Inferred**（凭代码推断）/ **Unknown**（未验证）——三者禁止混用。
+- ⚠️ 上述字样同时是提交门禁的**机械校验点**（`scripts/verify-pilot-artifacts.ps1` §② 关键节抽查）：05-evidence.md 必须实际包含「Verified」字样，语义达标而字样缺失同样会被拦（2026-12-10 实测踩坑）。
 
 ### Stage 8：Review（审查）
 - **产物**：`06-review.md`。Reviewer 视角（可由测试审查岗或另一 Agent 承担）重查九问（第 9 问为 v1.2.0 增补）：
   1. 实现是否真正满足 Intent？2. 是否符合 Spec？3. 是否超出 Scope？4. 是否改了不该改的文件？5. 测试是否覆盖 Acceptance Criteria？6. 是否存在明显回归风险？7. 是否存在架构不一致？8. Evidence 是否足以证明任务完成？9.（缺陷类）**同类扫查与守卫是否落地**（命中表/守卫/case+PC 归档/悬空教训，按 `problem-class-closure` 出口清单逐项核）？
 - 输出：Requirement/Scope/Test/Architecture Check（PASS/FAIL）、Risk（L0~L4）、Findings（Critical/Major/Minor）、Final Decision（APPROVED / CHANGES_REQUIRED / BLOCKED）。
+- ⚠️ 门禁机械校验点（`scripts/verify-pilot-artifacts.ps1` §②，2026-12-10 实测明示）：`02-spec.md` 至少 5 个 `## ` 二级节；`04-task.md` 含「Allowed/Forbidden」；`05-evidence.md` 含「Verified」；`06-review.md` 含「Final Decision」（或 APPROVED/CHANGES_REQUIRED/BLOCKED）；`07-final-report.md` 含「Validation」或「Review」。仅语义达标、字样缺失会被硬拦——写工件时按上述字样落节。
 - CHANGES_REQUIRED → 回到对应阶段重跑闭环，不得带病交付。
 
 ---

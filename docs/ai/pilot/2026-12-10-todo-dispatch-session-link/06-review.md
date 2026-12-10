@@ -18,5 +18,6 @@ APPROVED——按需求文档 049（方案 A'）全量兑现，e2e 三用例全�
 
 ## 遗留
 
-- `config/mock-llm.json` 追加的规则仅服务 e2e 造数（gitignore 不入库，本地有效）；若未来 CI 需要同款造数，需把规则迁入受控配置。
+- ~~`config/mock-llm.json` 追加的规则仅服务 e2e 造数（gitignore 不入库，本地有效）；若未来 CI 需要同款造数，需把规则迁入受控配置。~~ **已解决（2026-12-10 15:1x）**：规则已同步进受控样例 `config/mock-llm.sample.json`（ignore 本体 / 入库样例的既有设计不变，CI 复现走复制样例）。
+- ~~工件节名硬校验（05 Verified/06 Final Decision/07 Validation）踩坑一次才知，无文档明示~~ **已解决（2026-12-10 15:1x）**：完整校验表已明示进 `docs/04-standards/ai-native-engineering-workflow.md` Stage 7/8。
 - TODO 两条 P2/P3 本卡收尾后勾销；基线卡 t_05fa6cdf 另行推进。

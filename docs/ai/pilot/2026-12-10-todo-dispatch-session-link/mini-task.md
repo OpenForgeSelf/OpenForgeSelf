@@ -18,9 +18,12 @@ expected_files:
   - ForgeSelf.Web/e2e/plugins/ai-agent/ai-agent.spec.ts
   - ForgeSelf.Web/src/guards/plugin-ep-import.test.ts
   - scripts/release/build-frontend.ps1
+  - ForgeSelf.Api.Tests/Plugins/TodoTracker/TodoDispatchFlowTests.cs
+  - scripts/test-baseline.txt
+  - docs/11-troubleshooting/cases/README.md
 ---
 
-# Mini Task — 待办下发会话深链与会话内操作（049）+ 缺漏收尾（PC-045 守卫扩面 / build 编码修复）
+# Mini Task — 待办下发会话深链与会话内操作（049）+ 缺漏收尾（PC-045 守卫扩面 / build 编码修复）+ 基线 v1.1 落位（e2e 增补 28 行 / 盘符断言修复 / 缩水 4 条复跑）
 
 > Task ID：2026-12-10-todo-dispatch-session-link｜标准形态（需求文档 + 实现 + e2e）+ 两条缺漏收尾｜risk: L1
 
@@ -32,6 +35,7 @@ expected_files:
 2. **AgentHub 任务会话输入框**：任务详情支持向会话发送新指令（`POST sessions/{sessionKey}/input`），终态拒绝原因透出；OAR 一次性委派 Succeeded 后会话转 Closed，输入框按设计禁用并提示原因。
 3. **AIAgent RunRecordPanel「继续」闭环**：深链 `/ai-agent?planId=` 直达执行记录面板；「继续」按钮调 resumeAgentRun SSE 真实驱动状态机（此前 emit('resume') 无人监听）。
 4. **缺漏收尾（049 e2e 过程暴露）**：① PC-045 守卫从「只锁 el-dialog」扩为全量 el-* 扫描（ElButton/ElSelect/ElOption 漏 import 二次翻车，e2e 才暴露）；② build-frontend.ps1 Get-PkgVersion 补 `-Encoding utf8`（PS 5.1 GBK 读 UTF-8 崩）。
+5. **基线 v1.1 落位（2026-12-10 增补批，用户授权按推荐方案执行）**：① e2e v1.1 增补 28 行进 `scripts/test-baseline.txt`（对表演练进 0，出 12 不放行）；② TodoDispatchFlowTests 盘符大小写敏感断言 ×3 处改等价比较（环境敏感：bash 拉起 testhost 盘符小写致红）；③ PC-011 cases/README.md 台账索引补行（ProblemClassRegistryTests 5/5 定向已验绿）。
 
 ## Spec
 
@@ -52,8 +56,8 @@ expected_files:
 
 ## Plan / Allowed
 
-- Allowed：上列 expected_files 全集（功能 9 文件 + e2e 3 文件 + 守卫 1 + 脚本 1）。
-- Forbidden：不动后端/契约/mock-llm.json 以外配置；不碰其他 spec 的 e2e 用例；不 push。
+- Allowed：上列 expected_files 全集（功能 9 文件 + e2e 3 文件 + 守卫 1 + 脚本 1 + 收尾批 3 文件：测试断言修复 / 基线 v1.1 / 台账索引）。
+- Forbidden：不动后端生产代码/契约/mock-llm.json 以外配置；不碰其他 spec 的 e2e 用例；不 push。
 
 ## Task
 

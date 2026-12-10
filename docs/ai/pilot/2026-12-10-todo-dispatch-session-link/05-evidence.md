@@ -41,3 +41,11 @@
 
 - CI 等价口径（workers=1）已本地复现，全并行口径下 runtime 探测可能超时（资源竞争，CI 无此问题）。
 - 存量基线红（全量 111 failed 等）归基线卡 t_05fa6cdf，本卡未触碰。
+
+### AC6 基线 v1.1 落位批（2026-12-10，用户授权按推荐方案执行）
+
+- **e2e v1.1 增补**：`.temp/e2e-baseline-v1.log`（4761 行）经 `.temp/baseline-diff-049-v11.cjs` 集合 diff → 进 28 条与 TODO 判责分组一一吻合；追加 `scripts/test-baseline.txt`（v1 93 + v1.1 28 = 121 e2e 行，5 组归属注释）。
+- **对表演练**：增补后复跑 diff 脚本 → **进 0**（109 失败全命中基线）/ 出 12 维持不放行。
+- **盘符断言修复实测**：`dotnet test --filter "FullyQualifiedName~TodoDispatchFlowTests|FullyQualifiedName~OarTransportTurnSettleTests|FullyQualifiedName~OarWorkerClientTests|FullyQualifiedName~Guards_ActivePaths"`（bash 环境 = 盘符小写形态 = 当初致红环境，`DOTNET_CLI_UI_LANGUAGE=en` + 重定向读日志）→ **69/69 passed，exit 0，13s**（日志 `/tmp/verify-rerun.log`）。含：修复的 TodoDispatchFlowTests 全类绿 + 缩水 4 条复跑全绿。
+- **缩水 4 条裁决**：单独过滤集稳定绿 + 本卡零后端代码改动（无修复 diff）→ 按「对表算法」flaky（全量并行态时序敏感）成立，**不放行出名单**（基线只增不减需另行 review）；下次全量再取数据点。
+- **PC-011 台账索引补行**：`docs/11-troubleshooting/cases/README.md` 表格补 `2026-12-10-todo-dispatch-elimport-full-scan` 行（上轮遗留未提交件，定向验证 `ProblemClassRegistryTests` 5/5 绿）。

@@ -95,7 +95,9 @@ public class TodoDispatchFlowTests : IClassFixture<XCodeTestFixture>
             Title = "建单随手写路径", ProjectPath = ToMsysForm(dir)
         });
         casual.ProjectId.Should().Be(0, "建单入口不登记宿主档案（登记是显式「关联」动作）");
-        casual.ProjectRoot.Should().Be(Path.GetFullPath(dir), "根仍要归一存下");
+        // 盘符大小写随运行环境漂移（AppContext.BaseDirectory 的盘符大小写不定，bash 拉起时盘符可呈小写形态），
+        // 而归一器回写固定大写盘符 —— 故等价性按忽略大小写判定（BeEquivalentTo 对字符串默认 OrdinalIgnoreCase）
+        casual.ProjectRoot.Should().BeEquivalentTo(Path.GetFullPath(dir), "根仍要归一存下（忽略盘符大小写）");
         registry.Count.Should().Be(0, "建单不该往宿主项目清单里塞档案");
 
         // 显式关联：必须登记并拿到真实 id
@@ -105,7 +107,8 @@ public class TodoDispatchFlowTests : IClassFixture<XCodeTestFixture>
         linked.Ok.Should().BeTrue(linked.Error ?? "显式关联应成功");
         linked.Data!.ProjectId.Should().BeGreaterThan(0,
             "关联必须登记宿主档案并拿到真实 id；0 会让详情面板显示「未关联项目」");
-        linked.Data.ProjectRoot.Should().Be(Path.GetFullPath(dir));
+        // MSYS 形式 /d/... 归一回 Windows 时盘符固定大写，期望侧保留环境大小写 —— 同按忽略大小写判定
+        linked.Data.ProjectRoot.Should().BeEquivalentTo(Path.GetFullPath(dir), "归一根等价于输入根（忽略盘符大小写）");
         linked.Data.ProjectName.Should().Be("Services", "档案名要回得来，界面才显示得出项目而不只是一串路径");
         registry.Count.Should().Be(1, "第一次关联该目录 ⇒ 宿主只多一条档案");
 
@@ -132,7 +135,8 @@ public class TodoDispatchFlowTests : IClassFixture<XCodeTestFixture>
         read.Should().NotBeNull();
         read!.Content.Length.Should().Be(12_000,
             "工件组装的正文可以远超旧 Remark 的量级；一旦被静默裁短，下发的内容就是残缺的而界面毫无提示");
-        read.ProjectRoot.Should().Be(RepoRoot.Replace('/', '\\').TrimEnd('\\'));
+        // 同上：盘符大小写随运行环境漂移（bash 拉起 testhost 时 RepoRoot 盘符可呈小写形态，归一器固定大写），按忽略大小写判定
+        read.ProjectRoot.Should().BeEquivalentTo(RepoRoot.Replace('/', '\\').TrimEnd('\\'), "根仍要归一存下（忽略盘符大小写）");
     }
 
     [Fact]

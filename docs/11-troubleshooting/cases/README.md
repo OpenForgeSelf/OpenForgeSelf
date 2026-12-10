@@ -4,6 +4,7 @@
 
 | case id | 日期 | 现象一句话 | PC | 证据 | 档案 |
 |---------|------|------------|----|------|------|
+| 2026-12-10-todo-dispatch-elimport-full-scan | 2026-12-10 | 插件 el-* 漏显式 import 复发（ElButton×3，视图渲染成无样式无角色自定义元素）：守卫只锁 el-dialog 留敞口，扩面全量扫描时首版 kebab 转换漏 El 前缀假阴性被反模式单测当场拦下 | [PC-045](../problem-classes/PC-045-plugin-ep-explicit-import.md) | Verified | [case](2026-12-10-todo-dispatch-elimport-full-scan.md) |
 | 2026-12-04-agenthub-session-model-not-recorded | 2026-12-04 | 任务详情长期显示「模型未记录」，运行时实际有模型却从未落库（折叠对象未解析 + 存活期无回写） | [PC-056](../problem-classes/PC-056-runtime-metadata-not-persisted-folded-shape.md) | Verified | [case](2026-12-04-agenthub-session-model-not-recorded.md) |
 | 2026-11-30-agenthub-readable-reply-projection | 2026-11-30 | CodeBuddy 任务成功且事件有完整标记，结果区先误报空回复、恢复后又把纯 text 分片错误换行 | [PC-055](../problem-classes/PC-055-readable-reply-evidence-projection.md) | Verified | [case](2026-11-30-agenthub-readable-reply-projection.md) |
 | 2026-11-26-runtime-board-list-not-shown | 2026-11-26 | 重新扫描的进程在下一次列表消失，脚本和工作流详情为空，智能体深链打开新会话 | [PC-052](../problem-classes/PC-052-runtime-board-list-not-the-list-shown.md) | Verified | [链接](2026-11-26-runtime-board-list-not-shown.md) |

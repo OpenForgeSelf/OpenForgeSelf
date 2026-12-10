@@ -172,3 +172,41 @@ e2e\ai-provider-chat.spec.ts:90:3 › AI 提供者 → 模型列表 → 聊天�
 e2e\ai-providers.spec.ts:114:3 › AI 提供方管理（真实后端） › 真实后端列表加载：默认 provider 卡片可见
 e2e\ai-providers.spec.ts:122:3 › AI 提供方管理（真实后端） › T019: Provider 卡片展开/折叠展示模型列表
 e2e\ai-providers.spec.ts:136:3 › AI 提供方管理（真实后端） › T021: 编辑 Provider 回填真实信息
+# [e2e] v1.1 = 2026-12-10 增补 28 行（049 卡收尾顺序全量 144 passed/109 failed/13 did-not-run/5 skipped，44.6m，workers=1 顺序跑；049 三用例保持绿）
+# as-of commit: f0a081d0（049 收尾批后 HEAD；本轮对 e2e 断言面零改动，红面增量 = 049 dist 重建暴露存量脱节 + 新 spec/新用例首跑即红）
+# 产出：.temp/baseline-diff-049-v11.cjs 集合 diff（key = spec 文件名 + 用例名末段，剥行号容忍漂移）；完整日志 .temp/e2e-baseline-v1.log（4761 行）
+# review 记录：docs/ai/pilot/2026-12-10-todo-dispatch-session-link/06-review.md 增补节（用户 2026-12-10 授权「按你推荐的来」）
+# 出 12 条经审计不放行出名单：9 条真缩水（token-init 1/agent-hub 3/todo H1·H3·H5/home 1/根 ai-agent.spec 3，非 049 修复，疑顺序跑 vs workers=4 时序差异）+ 改名对互抵旧名侧；增删名单另行 review
+# --- v1.1 归属① = 14 —— 新 spec/新文件首跑即红（基线 v1 时点不存在）：trust/feature-map-reach ×13 + plugins/home/map-reach ×1（同根因：功能地图点击后 getByRole heading level-3 not found，入口跳转/标题结构与断言脱节，陈旧断言）
+e2e\trust\feature-map-reach.spec.ts:68:3 › 首页 按功能地图打开
+e2e\trust\feature-map-reach.spec.ts:68:3 › 智能体 按功能地图打开
+e2e\trust\feature-map-reach.spec.ts:68:3 › Agent 中枢 按功能地图打开
+e2e\trust\feature-map-reach.spec.ts:68:3 › MCP 中心 按功能地图打开
+e2e\trust\feature-map-reach.spec.ts:68:3 › 待办事项 按功能地图打开
+e2e\trust\feature-map-reach.spec.ts:68:3 › 文件工具 按功能地图打开
+e2e\trust\feature-map-reach.spec.ts:68:3 › 数据库管理 按功能地图打开
+e2e\trust\feature-map-reach.spec.ts:68:3 › 智能终端 按功能地图打开
+e2e\trust\feature-map-reach.spec.ts:68:3 › 工具桥 按功能地图打开
+e2e\trust\feature-map-reach.spec.ts:68:3 › 设计系统 按功能地图打开
+e2e\trust\feature-map-reach.spec.ts:68:3 › 软件工程管理 按功能地图打开
+e2e\trust\feature-map-reach.spec.ts:68:3 › 成本观测 按功能地图打开
+e2e\trust\feature-map-reach.spec.ts:68:3 › 时钟徽标 按功能地图打开
+e2e\plugins\home\map-reach.spec.ts:3:1 › 首页按功能地图打开
+# --- v1.1 归属② = 5 —— file-tools 目录大小排行新用例（选择器少一层 input：.path-input fill 到 ElInput 根 div 报 not-an-input）
+e2e\plugins\file-tools\file-tools.spec.ts:167:3 › 文件工具 · 目录大小排行 › 主链路：真实扫描 → 排行降序 → 数字等于磁盘字节数 → 占比闭合
+e2e\plugins\file-tools\file-tools.spec.ts:216:3 › 文件工具 · 目录大小排行 › 钻取：以子目录为新根重扫，只看到它的下级
+e2e\plugins\file-tools\file-tools.spec.ts:279:3 › 文件工具 · 目录大小排行 › 空态分级：空目录与无权限/不存在路径文案各自独立
+e2e\plugins\file-tools\file-tools.spec.ts:291:3 › 文件工具 · 目录大小排行 › 快照：保存 → 列表出现 → 明细可看 → 删除只减数据库行
+e2e\plugins\file-tools\file-tools.spec.ts:314:3 › 文件工具 · 目录大小排行 › 零控制台错误（真实扫描链路不得有未捕获异常）
+# --- v1.1 归属③ = 2 —— 049 dist 重建暴露的存量 UI 脱节（上轮已判责 TODO 2026-12-10）：todo-tracker .tt-stage-select 渐进披露不存在 / agent-hub 模型弹窗 5s 超时
+e2e\plugins\todo-tracker\todo-tracker.spec.ts:42:3 › TodoTracker 插件主链路冒烟 › 真实宿主加载、流水线筛选、看板流转与抽屉渐进披露
+e2e\plugins\agent-hub\agent-hub.spec.ts:89:3 › AgentHub 主链路冒烟 › 已安装 Agent 选模型并委派，任务与会话读回模型和可读结果
+# --- v1.1 归属④ = 1 —— ai-agent:110 用例改名对（旧名「…三栏 + 版本徽标 + 左上角诊断」在 v1 名单，改名新名进名单，进出互抵）
+e2e\plugins\ai-agent\ai-agent.spec.ts:110:3 › 统一 e2e（插件层）：ai-agent 界面远程加载（真实后端，零 mock） › 远程插件界面、执行记录与三种外观
+# --- v1.1 归属⑤ = 6 —— 新用例/新文件红：plugin-store v版本号 + design-system 建项目链 getByText not found + smart-terminal:30 + tool-bridge:197 + quicklinks 根目录老 live 变体 + settings-network「已保存」提示 not found
+e2e\plugin-store.spec.ts:36:3 › 插件管理页走查（带真实 token） › 每张卡片显示 v版本号（035 发布带版本号）
+e2e\plugins\design-system\design-system.spec.ts:213:3 › 设计系统插件 v2 · 库驱动工作台全链路 › 远程加载 + 版本自洽 + 建项目→生成→改值→切主题→审计→导出→发布→图标→换肤→归档
+e2e\plugins\smart-terminal\smart-terminal.spec.ts:30:3 › smart-terminal smoke › route loads plugin view with title and assistant round has no 424
+e2e\plugins\tool-bridge\tool-bridge.spec.ts:197:3 › 工具桥插件（ToolBridge）实跑宿主 e2e › 工作根点即保存：非法值被拒并保留原值，危险根须确认后生效（AC15 / BC-11）
+e2e\quicklinks.spec.ts:84:3 › 快捷链接 CRUD（真实后端） › 添加链接：创建分类 → UI 表单保存 → 列表可见
+e2e\settings-network.spec.ts:131:3 › 网络设置面板（模型请求代理·三模式） › ③ 主链路：manual 保存 + 旁路添加/删除 + 刷新持久化（FR-1/FR-2/FR-4）

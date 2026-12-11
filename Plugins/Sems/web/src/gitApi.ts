@@ -15,6 +15,10 @@ export interface GitTreeNode {
   children?: GitTreeNode[]
   /** 目录节点：子树内文件数（G-AC3.1） */
   count?: number
+  /** 目录节点：是否因达到层级上限折叠（深层子目录不返回，2026-12-10） */
+  folded?: boolean
+  /** 目录节点：折叠未展开的深层条目数（提示用） */
+  foldedCount?: number
   /** 文件节点：状态字母 M / A / D / R / ? / U */
   status?: string
   /** 文件节点：重命名前的路径（G-AC2.3） */

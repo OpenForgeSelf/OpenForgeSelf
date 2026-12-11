@@ -5,6 +5,10 @@
 
 ## ⬜ 待办
 
+- [x] **git/status 深目录树超出 STJ MaxDepth=32 → 响应中途断流（P1，2026-12-10 拍板方案 A 已修复；2026-12-11 按用户指令折叠形态升级 + 前端提示）**：仓库含 ≥14 段深层未跟踪路径（如 `Tools/dotnet-counters/.store/**`）时，`BuildTree` 建 13+ 层目录树，System.Text.Json 默认 MaxDepth=32 在序列化中途抛 JsonException（响应头已发 → 连接掐断 → 前端拿到半截 JSON → DevTools 预览降级纯文本/UI 读取失败）。✅ 修复：`GitStatusParser.MaxTreeDepth=12` 封顶；✅ 形态升级（2026-12-11 用户指令）：达上限的目录节点标记 `folded=true`+`foldedCount=N`（WhenWritingDefault 省略 false/0，浅树 JSON 形状不变），深层子目录不返回（children=null），不再用合成文件叶；前端 `ProjectGitView` 折叠目录显示「深层 N 项已折叠」徽标、不可展开，`gitApi.ts` 类型同步。验证：单测 114/114（折叠形态 3 条改写 + 新增共存测试）、前端 vitest 42/42、全量 build 0 错误、sems dist 重建、隔离实例毒仓库端到端 200/24081B/JSON 合法/树恰 12 层/4 个折叠节点 folded 字段正确。
+
+- [ ] **git/status「无改动返回纯文本」报告未复现（P2，来源:2026-12-10 用户报告+四路排查）**：用户报告干净工作区 `/api/projects/{id}/git/status` 返回纯文本而非 JSON。四路证据均无纯文本路径：① 读码——Controller `Ok(new{success,data})`，Service 全部失败分支（目录不可达/非仓库/超时/未装 git）也是 HTTP 200+success=false JSON，干净工作区 Parse(空)→空 groups；② 单测覆盖干净仓库绿；③ 实测 51888 九项目（全脏）+ 隔离实例注册真实干净仓库（upstream +0-0）端到端均 application/json；④ 12-08/12-10 两版前端 dist 均 `.json()`，GitStatusService 双版结构一致。401/404 均空体非文本。阻塞于用户观测缺失：待提供实际状态码+Content-Type+响应体原文。备注：PS `Invoke-WebRequest` 的 `.Content` 恒为字符串属观察方式；11-29 7dabc2f6 前端「双重解包」bug（API 200+JSON、UI 报读取失败）形态相似已修，两发布版均含修复。
+
 - [x] **ForgeSelf.Api.Tests 陈旧断言：EngineeringPluginsControllerTests 期望 23 个工具，main 实际 24（P2，来源:2026-12-09 sems-git-remote-sync 全量对表）**：46b16c5f（第二大脑阶段 0，12-08）增补 `sems_git_log` 成第 24 工具未同步断言。✅ 已修复落 main：提交 8c1f6fc0（pilot 2026-12-09-sems-toolcount-assert-fix，经用户授权「把 46b16c5f 那个断言也同步到 main」），单跑 1/1 绿。
 
 - [ ] **B1 规格功能（v1.2.0）未发布未走查（P1，来源:输入7，2026-10-30 更新）**：9 个规格工具已实现，连同既有 13 个共 22 个 sems_* 工具；验收标准覆盖与注册守卫已有单测。2026-10-30 `.temp/results-sems-b1b/sems-b1b.trx` 为 passed=103 failed=0。剩余：冒烟 e2e、dev-stack 源码走查、本地目录发布（须用户同意）、`:51888` 只读复验。运行时匿名 401 仍 Unknown。

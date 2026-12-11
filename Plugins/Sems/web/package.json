@@ -1,6 +1,6 @@
 {
   "name": "forgeself-plugin-sems-web",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "private": true,
   "type": "module",
   "description": "sems 软件工程管理系统插件界面：项目工作台（11 屏）+ 原经典视图；构建为 ESM 由宿主加载",

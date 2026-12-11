@@ -69,7 +69,8 @@ function applyExpandDefaults(d: GitStatusData | null) {
 }
 
 function toggle(row: Row) {
-  if (row.node.type !== 'dir') return
+  // 折叠目录不展开：深层子目录后端不返回，无内容可展（2026-12-10 深目录折叠）
+  if (row.node.type !== 'dir' || row.node.folded) return
   const next = new Set(expanded.value)
   if (next.has(row.dirKey)) next.delete(row.dirKey)
   else next.add(row.dirKey)
@@ -252,10 +253,10 @@ async function doPush() {
           <li v-for="(row, i) in (group.key === 'unstaged' ? unstagedRows : stagedRows)"
               :key="group.key + i + row.dirKey"
               class="git-row"
-              :class="{ 'git-row--dir': row.node.type === 'dir', 'is-open': row.node.type === 'dir' && expanded.has(row.dirKey) }"
+              :class="{ 'git-row--dir': row.node.type === 'dir', 'is-open': row.node.type === 'dir' && expanded.has(row.dirKey), 'is-folded': row.node.folded }"
               :style="{ paddingLeft: 10 + row.depth * 16 + 'px' }"
-              :role="row.node.type === 'dir' ? 'button' : undefined"
-              :tabindex="row.node.type === 'dir' ? 0 : undefined"
+              :role="row.node.type === 'dir' && !row.node.folded ? 'button' : undefined"
+              :tabindex="row.node.type === 'dir' && !row.node.folded ? 0 : undefined"
               @click="toggle(row)"
               @keydown.enter.prevent="toggle(row)">
             <span class="git-row__chev" aria-hidden="true"><span v-html="ic('chevron', 'sm')"></span></span>
@@ -263,6 +264,11 @@ async function doPush() {
               {{ row.node.name }}
             </span>
             <span v-if="row.node.oldPath" class="git-row__old">{{ row.node.oldPath }} →</span>
+            <!-- 深目录折叠提示（2026-12-10）：层级达上限的目录，深层条目不返回 -->
+            <span v-if="row.node.folded" class="git-row__folded" data-test="git-folded-badge"
+                  :title="`目录层级过深，深层 ${row.node.foldedCount ?? 0} 项已折叠`">
+              深层 {{ row.node.foldedCount ?? 0 }} 项已折叠
+            </span>
             <span v-if="row.node.type === 'dir'" class="git-row__count">{{ row.node.count ?? 0 }}</span>
             <span v-else class="git-row__status" :class="'st-' + (row.node.status ?? '?')">{{ row.node.status }}</span>
           </li>
@@ -349,6 +355,14 @@ async function doPush() {
 .git-row__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .git-row__old { opacity: .5; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .git-row__count { margin-left: auto; opacity: .55; font-size: 12px; }
+/* 深目录折叠（2026-12-10）：折叠目录不可展开（深层不返回），徽标说明深层条目数 */
+.git-row.is-folded { cursor: default; }
+.git-row.is-folded .git-row__chev { visibility: hidden; }
+.git-row__folded {
+  margin-left: auto; font-size: 12px; border-radius: 4px;
+  padding: 1px 6px; background: var(--gold-tint); color: var(--el-text-color-secondary);
+}
+.git-row.is-folded .git-row__count { margin-left: 0; }
 .git-row__status {
   margin-left: auto; min-width: 18px; text-align: center; border-radius: 4px;
   font-family: ui-monospace, monospace; font-size: 12px; padding: 1px 4px;

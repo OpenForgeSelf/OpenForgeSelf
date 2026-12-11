@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ForgeSelf.Api.Plugins.Sems.Services;
 using Xunit;
 
@@ -265,6 +266,106 @@ public class GitStatusParserTests
     {
         // G-AC9.1 硬性文案
         Assert.Equal("未检测到 git，请安装后重试", GitStatusText.GitMissingMessage);
+    }
+
+    // ---------- 深目录折叠（2026-12-10 线上 bug：≥14 段路径击穿 STJ 默认 MaxDepth=32） ----------
+
+    private const string Header = "# branch.oid 1234567890abcdef\n# branch.head main";
+
+    [Fact]
+    public void BuildTree_PathAtExactlyMaxDepth_FullNestingNotCollapsed()
+    {
+        // 恰好 12 段（= MaxTreeDepth）不折叠，完整建树
+        var p12 = "a/b/c/d/e/f/g/h/i/j/k/l";
+        var data = Parse(Header + "\0? " + p12 + "\0");
+        var unstaged = data.Groups.Single(g => g.Key == "unstaged");
+        var n = Assert.Single(unstaged.Tree);
+        for (var i = 1; i < 12; i++)
+        {
+            Assert.Equal("dir", n.Type);
+            n = Assert.Single(n.Children!);
+        }
+        Assert.Equal("file", n.Type);
+        Assert.Equal("l", n.Name);
+        Assert.Equal(p12, n.Path);
+    }
+
+    [Fact]
+    public void BuildTree_PathBeyondMaxDepth_FoldsAtMaxDepthDir()
+    {
+        // 复刻线上毒数据形状：IOC_API Tools/dotnet-counters/.store/** 深层 untracked（14 段）
+        var deep = "a/b/c/d/e/f/g/h/i/j/k/l/m/n.txt";
+        var data = Parse(Header + "\0? " + deep + "\0");
+        var unstaged = data.Groups.Single(g => g.Key == "unstaged");
+        // 前 12 段正常建树
+        var n = Assert.Single(unstaged.Tree);
+        for (var i = 1; i < 12; i++)
+        {
+            Assert.Equal("dir", n.Type);
+            n = Assert.Single(n.Children!);
+        }
+        // 第 12 层目录标记 folded：深层子目录不返回（2026-12-10 拍板：用户不会看这么深）
+        Assert.Equal("dir", n.Type);
+        Assert.True(n.Folded);
+        Assert.Equal(1, n.FoldedCount);
+        Assert.Equal(1, n.Count);  // 折叠条目计入 count
+        Assert.Null(n.Children);   // 深层子目录不返回
+        Assert.Null(n.Status);     // 折叠条目的状态不落目录节点（不当假文件）
+    }
+
+    [Fact]
+    public void BuildTree_DeepFolded_NodeCountStillAggregates()
+    {
+        // 两个同点折叠的深层条目 + 一个浅层文件：折叠不影响目录 count 聚合（G-AC3.1）
+        var data = Parse(Header + "\0" +
+            "? a/b/c/d/e/f/g/h/i/j/k/l/m/x.ts\0" +
+            "? a/b/c/d/e/f/g/h/i/j/k/l/m/y.ts\0" +
+            "? top.txt\0");
+        var unstaged = data.Groups.Single(g => g.Key == "unstaged");
+        Assert.Equal(3, unstaged.Count); // 组 count 来自条目数，与树折叠无关
+        var top = unstaged.Tree.Single(t => t.Name == "top.txt");
+        Assert.Equal("file", top.Type);
+        var dir = unstaged.Tree.Single(t => t.Name == "a");
+        Assert.Equal(2, dir.Count); // 折叠条目计入祖先目录 count
+        // 下钻到第 12 层：目录折叠，深层条目数由 foldedCount 说明
+        var n = dir;
+        for (var i = 1; i < 12; i++) n = Assert.Single(n.Children!);
+        Assert.True(n.Folded);
+        Assert.Equal(2, n.FoldedCount);
+        Assert.Null(n.Children);
+    }
+
+    [Fact]
+    public void BuildTree_FoldedDir_CoexistsWithShallowFileLeaf()
+    {
+        // 第 11 层目录下：折叠目录（深层 14 段）与 12 段文件叶共存，count 与排序不受影响
+        var data = Parse(Header + "\0" +
+            "? a/b/c/d/e/f/g/h/i/j/k/l/m/n.txt\0" + // 14 段 → l 折叠
+            "? a/b/c/d/e/f/g/h/i/j/k/z.txt\0");     // 12 段 → k 下文件叶
+        var unstaged = data.Groups.Single(g => g.Key == "unstaged");
+        var k = unstaged.Tree.Single(t => t.Name == "a");
+        for (var i = 1; i < 11; i++) k = Assert.Single(k.Children!);
+        // k 的子节点：文件叶 z.txt 与折叠目录 l，按 Ordinal 排序
+        Assert.Equal(["l", "z.txt"], k.Children!.Select(c => c.Name));
+        var l = k.Children![0];
+        Assert.Equal("dir", l.Type);
+        Assert.True(l.Folded);
+        Assert.Equal(1, l.FoldedCount);
+        Assert.Equal(2, k.Count); // 1 折叠条目 + 1 浅文件叶
+    }
+
+    [Fact]
+    public void Parse_DeepPaths_HttpEnvelope_SerializesWithinDefaultMaxDepth()
+    {
+        // 反模式回归（修复前此测试抛 JsonException）：14/15 段深路径在 HTTP 包络
+        // Ok(new { success, data }) 的形状下，用 System.Text.Json 默认配置序列化
+        // 必须成功——修复前序列化中途超深抛异常 → 响应头已发出、连接被掐 → 前端拿到半截 JSON。
+        var deep14 = "a/b/c/d/e/f/g/h/i/j/k/l/m/n.txt";
+        var deep15 = deep14 + "/o.ts";
+        var data = Parse(Header + "\0? " + deep14 + "\0? " + deep15 + "\0");
+        var json = JsonSerializer.Serialize(new { success = true, data });
+        using var doc = JsonDocument.Parse(json);
+        Assert.True(doc.RootElement.GetProperty("success").GetBoolean());
     }
 
     // ---------- 需求 05-git-remote：branch.upstream / branch.ab 头解析 ----------

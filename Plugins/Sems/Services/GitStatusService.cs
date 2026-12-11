@@ -57,6 +57,16 @@ public class GitTreeNode
     /// <summary>仅目录节点：子节点；文件节点为 null。</summary>
     [JsonPropertyName("children")]
     public List<GitTreeNode>? Children { get; set; }
+
+    /// <summary>仅目录节点：是否因达到层级上限折叠（深层子目录不返回，2026-12-10 拍板：用户不会看这么深）。</summary>
+    [JsonPropertyName("folded")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Folded { get; set; }
+
+    /// <summary>仅目录节点：因折叠未展开的深层条目数（前端提示用，同时计入 count）。</summary>
+    [JsonPropertyName("foldedCount")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int FoldedCount { get; set; }
 }
 
 /// <summary>一个状态分组：组键、界面文案、文件数与该组自己的目录树（G-AC6.2：两组折叠互不影响）。</summary>
@@ -131,6 +141,15 @@ public sealed record GitEntry(string Path, string? OldPath, string Code, string 
 /// </summary>
 public static class GitStatusParser
 {
+    /// <summary>
+    /// 目录树最大层级（2026-12-10 线上 bug 拍板，方案 A）。
+    /// HTTP 包络 <c>Ok(new { success, data })</c> 下第 k 层树节点占 JSON 深度 2k+4，
+    /// System.Text.Json 默认 MaxDepth=32：路径 ≥14 段时序列化中途抛 JsonException——
+    /// 此时响应头已发出、连接被掐断，浏览器拿到半截 JSON（DevTools 预览降级为纯文本）。
+    /// 取 12 留安全余量（最深 2×12+4=28 &lt; 32）。
+    /// </summary>
+    public const int MaxTreeDepth = 12;
+
     /// <summary>解析 porcelain v2 -z 输出：恰两组 + 各自目录树 + 截断标记（G-AC1.1/2.x/3.x/9.4）。</summary>
     public static GitStatusData Parse(string? raw, int maxChanges)
     {
@@ -290,8 +309,10 @@ public static class GitStatusParser
     /// <summary>
     /// 由组内条目构建目录树（G-AC3.1/3.2）：路径正斜杠切分；目录节点聚合 count；
     /// 文件节点带状态与重命名旧路径；同组同路径去重（首见保留）。名称混排按 Ordinal 升序。
+    /// 超过 <paramref name="maxDepth"/> 层的条目在当前目录节点折叠：标记 folded 并停止返回
+    /// 深层子目录（2026-12-10 拍板：用户不会看这么深），与 500 条截断同一设计精神（G-AC9.4）。
     /// </summary>
-    public static List<GitTreeNode> BuildTree(List<GitEntry> entries)
+    public static List<GitTreeNode> BuildTree(List<GitEntry> entries, int maxDepth = MaxTreeDepth)
     {
         var byPath = new SortedDictionary<string, GitEntry>(StringComparer.Ordinal);
         foreach (var e in entries)
@@ -306,8 +327,21 @@ public static class GitStatusParser
             var segments = kv.Key.Split('/');
             var current = root;
             var prefix = new List<string>();
+            var foldedEntry = false;
             for (var i = 0; i < segments.Length; i++)
             {
+                // 深度封顶：达到层级上限且仍有剩余段时，当前目录节点标记 folded，
+                // 深层子目录不再返回，防止目录树层级击穿 System.Text.Json 默认 MaxDepth
+                // 导致序列化中断（2026-12-10 线上 bug）
+                if (i >= maxDepth)
+                {
+                    current.Folded = true;
+                    current.FoldedCount++;
+                    // 本分支保证第 maxDepth+1 层起从不建节点，children 恒空，置 null 消除噪音
+                    current.Children = null;
+                    foldedEntry = true;
+                    break;
+                }
                 prefix.Add(segments[i]);
                 current.Children ??= new List<GitTreeNode>();
                 var node = current.Children.FirstOrDefault(c => c.Name == segments[i]);
@@ -325,9 +359,13 @@ public static class GitStatusParser
                 }
                 current = node;
             }
-            current.Status = kv.Value.Code;
-            current.OldPath = kv.Value.OldPath;
-            current.Children = null;
+            // 折叠条目的状态不落到折叠目录节点（会把它变成假文件），条目数由 foldedCount 说明
+            if (!foldedEntry)
+            {
+                current.Status = kv.Value.Code;
+                current.OldPath = kv.Value.OldPath;
+                current.Children = null;
+            }
         }
 
         var tree = root.Children ?? new List<GitTreeNode>();
@@ -345,12 +383,16 @@ public static class GitStatusParser
         }
     }
 
-    /// <summary>后序统计目录节点 count（其下变更文件总数，G-AC3.1）。</summary>
+    /// <summary>后序统计目录节点 count（其下变更文件总数，G-AC3.1；折叠条目按 foldedCount 计入）。</summary>
     private static int FillCount(GitTreeNode node)
     {
-        if (node.Children == null) return 1;
-        var total = 0;
-        foreach (var child in node.Children) total += FillCount(child);
+        // 文件叶计 1（count 语义仅目录节点，文件叶不落 count）
+        if (node.Type == "file") return 1;
+        var total = node.FoldedCount;
+        if (node.Children != null)
+        {
+            foreach (var child in node.Children) total += FillCount(child);
+        }
         node.Count = total;
         return total;
     }

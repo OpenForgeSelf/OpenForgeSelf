@@ -101,6 +101,15 @@
           Inputs="@(RuntimeWorkerTs);RuntimeWorker\package.json;RuntimeWorker\tsconfig.json"
           Outputs="RuntimeWorker\dist\index.js">
     <Message Importance="high" Text="[AgentHub] RuntimeWorker TS 源码有变更（或产物缺失），执行 pnpm run build" />
+    <!-- CI / 新 clone 环境无 node_modules（dist 不入库 → CI 必走此 target），构建前自动补装：
+         以 typescript（tsc 提供者）是否就位判据，本地已装则跳过，行为不变（2026-12-11 CI 实证 tsc not found）。 -->
+    <Exec Condition="!Exists('RuntimeWorker\node_modules\typescript\package.json')"
+          Command="pnpm install --frozen-lockfile"
+          WorkingDirectory="$(MSBuildThisFileDirectory)RuntimeWorker" IgnoreExitCode="true">
+      <Output TaskParameter="ExitCode" PropertyName="RuntimeWorkerInstallExit" />
+    </Exec>
+    <Error Condition="'$(RuntimeWorkerInstallExit)' != '0'"
+           Text="RuntimeWorker 依赖安装失败（pnpm install exit=$(RuntimeWorkerInstallExit)）。请在该目录手动 pnpm install 后重试。" />
     <Exec Command="pnpm run build" WorkingDirectory="$(MSBuildThisFileDirectory)RuntimeWorker" IgnoreExitCode="true">
       <Output TaskParameter="ExitCode" PropertyName="RuntimeWorkerBuildExit" />
     </Exec>

@@ -20,7 +20,7 @@
 ## 4. Validation & Review
 
 - 本地冒烟（E4）：dotnet build 0 错误，已装场景幂等（install 分支跳过）。
-- CI 终判（E5）：tag `v2.4.22.2612111730`（重打）Release run 全绿，产物整包发布 GitHub Release（详见回填行）。
+- CI 终判（E5，已回填）：tag `v2.4.22.2612111741` Release run 48756549569 **success**（9 分钟），Release 产物 `OpenForgeSelf-2.4.22.2612111741-win-x64.zip`（339,269,266 B）+ SHA256SUMS.txt 自动发布，Release notes 含 tag annotation 与 recent commits。
 - Review：06 放行（Final Decision），判据/幂等/失败语义三项核对通过。
 
 ## 5. 教训

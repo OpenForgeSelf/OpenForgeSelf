@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { nextTick, onMounted, ref, watch } from 'vue'
 import { isLongReply, replyPreview, splitProse, toolExpandText } from './session.logic'
+import { createStickController, type ScrollMetrics } from './stickToBottom'
 import type { AgentStuck, AgentThreadItem } from './types'
 import { ElButton } from 'element-plus'
 
-defineProps<{
+const props = defineProps<{
   items: AgentThreadItem[]
 }>()
 const emit = defineEmits<{
@@ -50,10 +51,65 @@ const toolMark = { running: '◐', done: '✓', failed: '✕' } as const
 function toolMarkOf(item: AgentThreadItem & { kind: 'tool' }): string {
   return toolMark[item.tool.status] ?? '·'
 }
+
+/* ============ 流式自动滚动跟随（stick-to-bottom） ============
+ * 滚动容器就是本组件根节点 .aa-thread（assistant.css 中 overflow-y:auto）。
+ * 状态机抽在 stickToBottom.ts（纯函数，可单测）；此处只做 DOM 接线。 */
+
+const rootEl = ref<HTMLElement | null>(null)
+
+/** 读取滚动几何；容器未挂载时返回 null（状态机会忽略未知几何）。 */
+function readMetrics(): ScrollMetrics | null {
+  const el = rootEl.value
+  if (!el) return null
+  return { scrollTop: el.scrollTop, clientHeight: el.clientHeight, scrollHeight: el.scrollHeight }
+}
+
+/** 贴底：等 Vue patch 完（nextTick）再滚，保证刚追加的内容已在布局里。 */
+async function scrollToBottomNow() {
+  await nextTick()
+  const el = rootEl.value
+  if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'auto' })
+}
+
+const stick = createStickController(readMetrics, () => {
+  void scrollToBottomNow()
+})
+
+/** 滚动事件：唯一由「用户滚动位置」改写 sticky 的入口（滚回底部恢复、离底停跟）。 */
+function onThreadScroll() {
+  stick.onUserScroll()
+}
+
+// 流式 chunk 跟随：watch 用默认 pre 时机 —— 在 Vue patch DOM 之前触发。
+// sticky 只由用户滚动事件与 force 维护；内容增长造成的被动离底不会在这里
+// 被误判为「用户在阅读」（反死锁关键，详见 stickToBottom.ts 文件头注释）。
+// applyEvent 每个 SSE 事件都返回新 items 数组，监听数组身份变化即覆盖
+// 追加与流式文本增长两类更新。
+watch(
+  () => props.items,
+  () => {
+    stick.onChunk()
+  }
+)
+
+// 发送消息：新 user 条目入列即强制贴底（验收口径①，无视 sticky）。
+watch(
+  () => props.items.length,
+  (len) => {
+    const last = props.items[len - 1]
+    if (last && last.kind === 'user') stick.force()
+  }
+)
+
+// 挂载时定位到底部（打开会话/切会话看到最新内容）。
+onMounted(() => {
+  stick.force()
+})
 </script>
 
 <template>
-  <div class="aa-thread">
+  <div ref="rootEl" class="aa-thread" @scroll="onThreadScroll">
     <div class="aa-col">
       <template v-for="item in items" :key="item.id">
         <div v-if="item.kind === 'user'" class="aa-msg user">

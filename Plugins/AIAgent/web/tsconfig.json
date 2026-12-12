@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "jsx": "preserve",
+    "skipLibCheck": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "baseUrl": ".",
+    // 插件不装任何框架依赖（门禁 scripts/check-shared-deps.mjs），类型与构建一样
+    // 统一解析到宿主 ForgeSelf.Web/node_modules 这一份（对齐 SmartTerminal/web/tsconfig.json）。
+    "paths": { "*": ["../../../ForgeSelf.Web/node_modules/*"] },
+    "typeRoots": ["../../../ForgeSelf.Web/node_modules/@types", "../../../ForgeSelf.Web/node_modules"]
+  },
+  "include": ["src/**/*"]
+}

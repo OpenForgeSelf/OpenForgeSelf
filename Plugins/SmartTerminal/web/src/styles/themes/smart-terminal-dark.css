@@ -15,9 +15,17 @@
   --shadow-pop:0 24px 60px rgba(0,0,0,.65);
   /* PTY 真终端固定深色面：xterm 默认 ANSI 色板按深底设计，浅色宿主主题下半透明下沉面会变灰底白字（用户 2026-12-03 拍板终端面恒定深色，对齐 Windows Terminal 观感） */
   --pty-bg:#101014;--pty-fg:#C9CED8;--pty-bar-fg:#9AA0B4;--pty-bar-border:rgba(255,255,255,.08);--pty-thumb:rgba(255,255,255,.18);
+  /* xterm 画布恒透明：终端面衬底交给 .pty-panel 单层 CSS 承担（背景图模式透出背景图） */
+  --pty-canvas-bg:rgba(0,0,0,0);
   --font-display:"Noto Serif SC","LXGW WenKai","Songti SC",ui-serif,serif;
   --font-serif:"LXGW WenKai","Noto Serif SC","Songti SC",serif;
   --font-sans:"Inter","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
   --font-mono:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace;
   --dur-fast:160ms;--dur-base:220ms;--ease-out:cubic-bezier(.22,1,.36,1);
+}
+/* 背景图模式（宿主 App.vue 按 appearanceStore.backgroundImage 在 body 挂 .app-bg-image-mode）：
+   终端面由实色黑改为半透明深色衬底，让宿主背景图透出，同时保留 ANSI 浅字可读性。
+   纯色模式不受影响，仍用上方实色 #101014（2026-12-03 用户拍板终端面恒定深色）。 */
+body.app-bg-image-mode .smart-terminal{
+  --pty-bg:rgba(16,16,20,.55);--pty-bar-border:rgba(255,255,255,.06);
 }

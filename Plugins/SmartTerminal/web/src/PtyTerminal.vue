@@ -43,17 +43,22 @@ function setState(next: PanelState) {
   else if (next === 'exited' || next === 'closed') emit('status', 'disconnected')
 }
 
-/** 解析终端面配色供 xterm 使用（它不解析 CSS 变量）：底色读 .pty-panel 计算值，前景取 --pty-fg token */
+/**
+ * 解析终端面配色供 xterm 使用（它不解析 CSS 变量）。
+ * 画布底色恒为全透明：衬底完全交给 CSS 的 .pty-panel 单层承担，
+ * 这样宿主切换背景图模式时纯 CSS 即可透出背景图，无需重建终端或重设主题。
+ * 纯色模式下 .pty-panel 仍是实色底，视觉与之前一致。
+ * 前景仍取 --pty-fg token，保持与主题 token 单一真源。
+ */
 function resolvePanelTheme(): { background?: string; foreground?: string } {
   const el = hostEl.value
-  const out: { background?: string; foreground?: string } = {}
-  if (!el) return out
+  if (!el) return {}
   const src = el.closest('.pty-panel') ?? el
   const cs = getComputedStyle(src)
-  const bg = cs.backgroundColor
-  // 结尾 alpha=0 视为全透明，交给 xterm 默认底色
-  if (bg && !/0\)$/.test(bg.trim())) out.background = bg
+  const bg = cs.getPropertyValue('--pty-canvas-bg').trim()
   const fg = cs.getPropertyValue('--pty-fg').trim()
+  const out: { background?: string; foreground?: string } = {}
+  if (bg) out.background = bg
   if (fg) out.foreground = fg
   return out
 }
@@ -63,6 +68,8 @@ function ensureTerminal(): Terminal {
   term = new Terminal({
     convertEol: false,
     cursorBlink: true,
+    // 允许非不透明背景：画布恒透明，衬底交给 .pty-panel CSS（背景图模式透出背景图）。必须在 open() 前设。
+    allowTransparency: true,
     // xterm 自绘字体，CSS 变量不会被解析，必须给真实字体栈
     fontFamily: 'ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace',
     fontSize: 13,

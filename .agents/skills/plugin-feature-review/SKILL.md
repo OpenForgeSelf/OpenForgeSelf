@@ -294,7 +294,7 @@ pnpm -C ForgeSelf.Web design:check   # 裸色值 / token 族 / 主题守卫
 pnpm -C ForgeSelf.Web test            # vitest（含 token 对比度断言）
 
 # 插件前端
-cd Plugins/<X>/web && pnpm run build
+pwsh scripts/build-plugin-web.ps1 -Plugin <X>   # 出树构建（上游已删插件本地 build 脚本）
 
 # 视觉与端到端
 pnpm -C ForgeSelf.Web test:ct

@@ -61,6 +61,9 @@ public class GitBranchServiceIntegrationTests : IDisposable
             new ProjectInfo { Id = 1, Root = _root, Name = "repo" },
             new ProjectInfo { Id = 2, Root = Path.Combine(_dbDir, "plain"), Name = "plain" },
         ]);
+        // N+1 修复（S8）：分支服务按 id 直取项目（不再走 GetProjects 全表 + 每项目一次 GetCommands）
+        projects.Setup(x => x.GetProject(1)).Returns(new ProjectInfo { Id = 1, Root = _root, Name = "repo" });
+        projects.Setup(x => x.GetProject(2)).Returns(new ProjectInfo { Id = 2, Root = Path.Combine(_dbDir, "plain"), Name = "plain" });
         return new GitBranchService(projects.Object);
     }
 
@@ -184,6 +187,10 @@ public class GitBranchServiceIntegrationTests : IDisposable
     {
         var plain = Path.Combine(_dbDir, "plain");
         Directory.CreateDirectory(plain);
+        // 让该目录「确定不是任何仓库」：放一个指向不存在路径的 .git 文件。
+        // 不这么做的话，若临时目录恰好落在某个 git 仓库内（CI/沙箱都可能），
+        // git 会向上找到那个仓库并成功返回，测试就误判成「可用」。
+        File.WriteAllText(Path.Combine(plain, ".git"), "gitdir: " + Path.Combine(plain, "no-such-gitdir"));
 
         var svc = NewService();
         var result = svc.ListBranches(2);

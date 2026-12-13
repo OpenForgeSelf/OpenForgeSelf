@@ -88,7 +88,7 @@
 | 脚本 | 职责 |
 |------|------|
 | `release-local.ps1` | 一键编排：前端→宿主 publish→打包→发版说明（= CI 唯一构建入口） |
-| `build-frontend.ps1` | 宿主 web（→`ForgeSelf.Api/wwwroot`）+ 8 个插件 web（→`Plugins/<X>/web/dist`），逐包 `pnpm install --frozen-lockfile`；`-HostOnly/-PluginsOnly/-Plugin` 分步调试 |
+| `build-frontend.ps1` | 宿主 web（→`ForgeSelf.Api/wwwroot`）+ 8 个插件 web（→`Plugins/<X>/web/dist`）；插件 web 走出树构建 `scripts/build-plugin-web.ps1 -Plugin <X>`（依赖统一装宿主树，插件目录不再本地 `pnpm install --frozen-lockfile`）；`-HostOnly/-PluginsOnly/-Plugin` 分步调试 |
 | `publish-host.ps1` | `dotnet publish -c Release -r win-x64 --self-contained true -p:Version=<ver>`（下载即用 exe，无需装 .NET） |
 | `package-release.ps1` | 清 Data/Log/Config/_backups/pdb → zip + SHA256SUMS；`-Sign` 可选接 sign-publish.ps1（输入38：SQLite 运行时构件注入块已删除——驱动为包依赖，随发布外置） |
 | `make-release-notes.ps1` | tag 注解 + 上一 tag 以来 commit 生成 RELEASE-NOTES（需 fetch-depth 0） |

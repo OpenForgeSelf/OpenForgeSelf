@@ -88,7 +88,7 @@
         <el-option label="Issue" value="Issue" />
       </el-select>
       <el-input v-model="findRef" aria-label="反查标识" placeholder="commit、PR 或 Issue 标识" />
-      <el-button class="specs__btn" :disabled="finding || !findRef.trim()">{{ finding ? '查询中…' : '反查' }}</el-button>
+      <el-button class="specs__btn" native-type="submit" :disabled="finding || !findRef.trim()">{{ finding ? '查询中…' : '反查' }}</el-button>
     </form>
     <p v-if="findError" class="specs__hint specs__hint--error">{{ findError }}</p>
     <p v-else-if="findHits && findHits.length === 0" class="specs__hint">没有匹配的关联。</p>

@@ -7,6 +7,37 @@
 
 ---
 
+## 收口结论（2026-12-13 · 本批 15 张卡全部落地）
+
+> 证据链：`docs/ai/pilot/2026-12-13-sems-handoff-remediation/`（00–07 八件齐全，`verify-pilot-artifacts.ps1` PASS）。
+> **原文一律保留**（下面的卡片正文仍是原始问题描述，便于追溯；结论看本表）。
+
+| 卡 | 结论 | 落地要点（一句话） |
+|---|---|---|
+| S1 | **已修** | 根因翻案：非死锁，是 dev 模式 shadow-copy 在插件加载期「全量枚举+SHA256+全量复制」（AgentHub bin 95,539 文件 / 541 MB ≈ 10.5 分钟/次启动）→ 哈希与复制**共用同一份枚举** + 只按**目录名**排除 `node_modules`；宿主 **27.2 s 绑 7301**、三档 A/B 全 UP。 |
+| S2 | **已修** | `AgentHub.csproj` 的 `<Error Condition>` 补 `!= ''` 并拆两条文案；**全仓 build 0 错误**（4m39s）。 |
+| S3-A | **已修（治标）** | 插件 CSS 插到宿主样式**之前**（`insertBefore`）；浅色 `--el-color-primary` `#409eff`→`#B45309`、`--el-bg-color-page` `#f2f3f5`→`#F4EEDF`；暗色不变；AIAgent 同验 ⇒ 类级。 |
+| S3-B | **只交思路（待拍板）** | 产物层治本需架构决策（构建期不打包 EP base.css / 宿主统一托管 118 个 EP 变量）—— 属用户拍板项。 |
+| S3-C | **已落（故意红）** | 新 `scripts/check-plugin-style-tokens.mjs` 报红 5 插件 10 处 —— **设计意图**，不误伤 DesignSystem；**暂不接 CI**（接了当前基线秒红），已登记 TODO。 |
+| S4 | **已修（含前端）** | 后端写与读解耦（`OkWithRefreshFailure`：success 仍 true + `refreshFailed`/`refreshMessage`）；**前端消费由主代理补做**（HTTP 层把信封字段搬到 data + 两视图提示「已提交，但状态刷新失败」+ 单独再刷一次 + 5 例守卫）。 |
+| S5 | **已修** | 三个断点全修 + 新增 Git 主链路；**复跑 6 passed / 0 failed（23.6m，日志正文）**；唯一真缺陷（`SpecPanel.vue:91` 按钮不触发 submit）已加 `native-type="submit"`。 |
+| S6 | **已修** | 六处表面亮/暗两态**全部 ≥4.5:1**（最差 1.63:1 → 5.71:1）；spinner `animationName` `none`→`git-spin-fcca32fe`；`prefers-reduced-motion` 下归零；交出「S3 修好的 vs 插件自身」拆分表。 |
+| S7 | **已修** | 竞态世代守卫 / 总闸合并 / 错误可恢复 + 401 指引 / 分支名行内校验零请求 / 禁用原因可见 —— 真浏览器四场景实测 PASS；插件 vitest 10 文件 / 81 例全绿。 |
+| S8 | **已修** | `catch(Exception)` 全兜底 + 取消；`skip` 上限 1000；N+1 消除（`GetAll=0 GetCommands=0 Get=1`）；409 文案区分；分支名语义守卫；审计行进宿主日志。 |
+| S9 | **只交思路（待拍板）** | MCP 默认无鉴权属宿主级默认策略变更 → 只交思路，不擅自改。 |
+| S10 | **已修** | 新 `GitErrorSanitizer.cs` 单一实现点（URL userinfo 整段 / 盘符 / UNC / POSIX 路径）；探针 8 例全 PASS；**主代理补了 `GitStatusService.cs:416` 残留泄漏**（HTTP 与 MCP 共用出口）。 |
+| S11 | **已修** | 折叠深树守卫由**假阳性（永远绿）**改为真守卫 —— 先红后绿反证（32→PASS；改 64→FAIL；改回→PASS）；三端点补 HTTP 层矩阵；前端 3 文件 42 例 → 6 文件 60 例。 |
+| S12 | **已修（归因翻案）** | 实测推翻原报告的「实为 64」：上限确为 32，来源是 **ASP.NET Core MVC 的 `MvcJsonOptions.MaxDepth`**（STJ 库侧 0→生效 64）；两份需求文档补视觉条款、`ui-design-brief.md` 新增模块 22；**四处出处已补正（原文保留）**。 |
+| S13 | **已修** | 七项全落地；ARIA 照抄仓内 `ModeBar.vue`；面板改 `v-show` 常驻 DOM（`aria-controls` 目标存在）；design:check 色值 466 与 a=170 均未变。 |
+| S14 | **已修（剩 1 条需 ADR）** | `classify-risk.ps1` 加 `-Format json` + `-SelfTest`；`dev-stack.ps1` 路径绝对化；构建通道统一为 `scripts/build-plugin-web.ps1`；`check-agent-trust` FAIL **5→1**（剩 AGENTS.md 登记项需 ADR）；`style-token-baseline` 口径改**文件级增量**（空槽 2016→0）。 |
+| S15 | **已修** | `workshop-forge.contrast.test.ts` 补运行时级联校验；`it.fails` → 两条硬断言 + **带电证明**；新增 `normalizeStyleSheetOrder()` / `normalizeColor()`。 |
+
+**本批自办的三件事**：① S4 前端消费 `refreshFailed`（卡上原标「归 S6/S7 批」）；② `GitStatusService.cs:416` 残留泄漏（S10 点名、无权改）；③ `SpecPanel.vue:91` 提交语义（S5 e2e 唯一真缺陷）。
+
+**未做（不属本批可决）**：S3-B、S9、AGENTS.md 补信任闭环登记、AGENTS.md lint 基线登记值、CI 空转 install step、DESIGN.md 圆角口径、ADR-0005 / ADR-0006 —— 详见根 `TODO.md`。
+
+---
+
 ## 0. 速查表
 
 | # | 卡片 | 优先级 | 阻断什么 | 体量 | 依赖 |
@@ -287,7 +318,7 @@ pwsh scripts/build-plugin-web.ps1 -Plugin Sems
 
 **事实**：
 - `Plugins/Sems/docs/ui-design-brief.md` 只有一条通用 WCAG 条款（`:41`），**未**覆盖 Git 分支界面的五态与亮暗实测数值；`04-git-branches-requirements.md` / `05-git-remote-requirements.md` grep「对比度\|视觉\|暗色\|WCAG\|色差」= **0 命中** → 色差与明暗态**从未进入验收定义**（这是两份 pilot「全部 Verified」在定义上就不覆盖色差的根因）。
-- 折叠切片根因归因与 .NET 文档冲突：代码与 pilot 称「STJ 默认 MaxDepth=32」（`GitStatusService.cs:147`、`GitStatusParserTests.cs:271`），但 MS 文档 `JsonSerializerOptions.MaxDepth` 默认 0 → 生效 **64**，仓库内无任何 MaxDepth 赋值；pilot 自引异常文案「The maximum configured depth of 32 was exceeded」与「默认 64」互斥，必有一错。修复本身安全（12 层 → 深度 ≤28，64 限制下同样不溢出），但注释与证据会误导后来者。
+- 折叠切片根因归因（**2026-12-13 实测补正：数字对、归因错**）：原记「代码与 pilot 称 STJ 默认 MaxDepth=32，与 MS 文档（默认生效 64）冲突，必有一错」。实测裁定 —— 生效上限确为 **32**，但来源是 **ASP.NET Core MVC 的 `MvcJsonOptions.JsonSerializerOptions.MaxDepth` 默认值**（STJ 库侧 MaxDepth 默认 0 → 生效 64；宿主 `AppBuilder.cs` 的 `AddJsonOptions` 只改 Encoder 未改 MaxDepth → 插件控制器经宿主 MVC 管道出参 → 13 层树成功、**14 层树抛错**，与线上「≥14 段击穿」精确吻合）。原「实为 64」对宿主实际出参路径**不成立**。pilot 自引的异常文案 `The maximum configured depth of 32 was exceeded` 属 ≤.NET 6 时代措辞，非本运行时逐字文案（该运行时本机无，未复测）——**数字对、文案非实测**。
 
 **修法**：
 - `ui-design-brief.md` 补 Git 分支界面章节：五态（loading/loadError/unavailable/empty/detached/opError/commits-loading/error/empty/end）、亮/暗两态**实测数值**、token 用法约定；

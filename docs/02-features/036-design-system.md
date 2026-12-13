@@ -376,7 +376,8 @@ dotnet test ForgeSelf.Api.Tests --filter "FullyQualifiedName~DesignSystem" --log
 #   核对：报告"测试总数" == `--list-tests` 发现数，不等就是事故而不是通过
 
 # 插件前端：类型检查 / 单测（走宿主 vitest 入口，含样式类完整性守卫 classes.test.ts）/ 构建
-cd Plugins/DesignSystem/web && pnpm run check && pnpm run test && pnpm run build
+pwsh scripts/build-plugin-web.ps1 -Plugin DesignSystem   # 出树构建 → web/dist/index.js + web/dist/style.css
+cd Plugins/DesignSystem/web && pnpm run check && pnpm run test
 
 # 插件层 e2e（真实宿主 + 真实库，零 mock；三个 spec 文件：工作台 design-system.spec.ts / Agent design-system-agent.spec.ts / M2 展厅 design-system-showroom.spec.ts 的 A/B/C/D/E 片；每段都用 API 复核后端事实 + 截图读图）
 cd ForgeSelf.Web && pnpm exec playwright test --config=playwright.config.ts e2e/plugins/design-system

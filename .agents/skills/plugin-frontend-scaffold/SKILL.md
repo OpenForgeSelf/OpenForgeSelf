@@ -20,7 +20,7 @@ pwsh .agents/skills/plugin-frontend-scaffold/scripts/scaffold-plugin-frontend.ps
 
 1. 复制 `Plugins/<Template>/web/` → `Plugins/<Plugin>/web/`（排除 node_modules、dist）
 2. 跑宿主 `scripts/generate-shared-shims.mjs` 刷新共享依赖 shim（宿主升级 vue/element-plus 后需要）
-3. `cd Plugins/<Plugin>/web && pnpm i && pnpm run build` 产出 dist
+3. `pwsh scripts/build-plugin-web.ps1 -Plugin <Plugin>` 产出 `web/dist/index.js` + `web/dist/style.css`（出树构建）
 4. 跑宿主 `pluginViewLoader` 单测（`ForgeSelf.Web` 下 `pnpm run test` 对应用例）
 
 ## 之后
@@ -40,13 +40,17 @@ pwsh .agents/skills/plugin-frontend-scaffold/scripts/scaffold-plugin-frontend.ps
 
 ### 坑 1：`pnpm install` 报 `ERR_PNPM_IGNORED_BUILDS`（esbuild）
 
+> ⚠ **2026-12-03 起本条对「构建」已失效**：插件 web 的依赖统一进了宿主树，插件目录内不再本地安装/构建，
+> esbuild 的 pnpm v11 放行样板落在**宿主树** `ForgeSelf.Web/pnpm-workspace.yaml`（`allowBuilds.esbuild: true`）。
+> 本条保留作背景——插件目录内若仍需本地安装（如 CI 的类型检查步骤），会撞同一条 pnpm 规则。
+
 ```
 [ERR_PNPM_IGNORED_BUILDS] Ignored build scripts: esbuild@0.25.0
 [ERROR] Command failed with exit code 1: pnpm install
 ```
 
 pnpm 11 默认**拦截依赖的 postinstall 脚本**，而 esbuild 的 postinstall 负责把平台二进制放进
-`node_modules` ⇒ esbuild 不可用 ⇒ `vite build` 必挂；且 `pnpm install` 先退出 1，连带 `pnpm build` 一起失败。
+`node_modules` ⇒ esbuild 不可用 ⇒ `vite build` 必挂；且 `pnpm install` 先退出 1，连带后续构建一起失败。
 
 **修法（白名单放对文件）**：
 
@@ -93,5 +97,6 @@ build: {
 
 ### 沙箱说明（更新）
 
-§3.2 提到的「沙箱内 `pnpm i` 被 safe-delete 拦截」在 2026-10-06 实测**未复现**（插件目录内直接
-`pnpm install` + `pnpm build` 成功）。优先在插件目录内直接构建，失败再走宿主树内出树构建兜底。
+§3.2 提到的「沙箱内 `pnpm i` 被 safe-delete 拦截」在 2026-10-06 实测**未复现**——但**该结论已被上游通道变更作废**：
+2026-12-03 起插件 web **不再有本地 `build` 脚本与独立 devDeps**（依赖统一进宿主树），插件目录内已无从构建。
+**统一走宿主树内出树构建**：`pwsh scripts/build-plugin-web.ps1 -Plugin <Plugin>`（产物 `web/dist/index.js` + `web/dist/style.css`）。

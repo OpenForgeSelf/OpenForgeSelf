@@ -23,7 +23,7 @@
 5. **样式**：Vite lib 模式 CSS 不会被产物 JS 引用，配 `assetFileNames: 'style[extname]'` 固定输出 `style.css`，由宿主加载器按同目录注入 `<link>`（幂等，`data-plugin-style` 去重）。
 6. **入口导出**：入口模块 `export default` 或命名导出组件，导出名须与 `plugin.json` 的 `frontend.views[0]` 一致（如 `AiAgentView`）。
 7. **shim 维护**：宿主升级 `vue`/`element-plus` 版本后，跑 `node scripts/generate-shared-shims.mjs` 重新生成 `public/shared/*.js`（脚本从真实包自动枚举导出，**禁止手改**——漏导出只有运行期才报 "does not provide an export named X"，极难定位）。
-8. **构建**：`cd Plugins/<Dir>/web && pnpm i && pnpm run build` → 产物 `dist/index.js` + `dist/style.css`。
+8. **构建**：`pwsh scripts/build-plugin-web.ps1 -Plugin <Dir>`（出树构建；上游 2026-12-03 起插件 web 已无本地 build 脚本与独立 devDeps，依赖统一进宿主树）→ 产物 `Plugins/<Dir>/web/dist/index.js` + `web/dist/style.css`。
 9. **注册**：在 `plugin.json` 加
    ```json
    "frontend": { "route": "/<id>", "entry": "web/dist/index.js", "views": ["<ViewName>"], "menu": "...", "icon": "..." }
@@ -43,7 +43,7 @@
 - **单元**：`src/utils/__tests__/pluginViewLoader.test.ts` 钉住加载器解析逻辑。
 - **端到端**：`ForgeSelf.Web/e2e/plugin-remote-view.spec.ts` 对接真实 publish 宿主，断言版本徽标 / 入口脚本 / 静态资源 200、真实 LLM 对话气泡渲染。**版本断言须与 `plugin.json` 同步**（硬编码，升版本后改文件）。
 - **发布态验证**：走 `.agents/skills/plugin-publish-verify/` —— 全量发布 → 起 `publish/ForgeSelf.exe --console` → 只发插件 → 走版本化侧载 `POST /api/plugin/update/{id}` 热换载（不重启宿主）。
-- **开发态快速回路**：**环境一律 `pwsh scripts/dev-stack.ps1` 起**（plugin-development 铁律 20，禁止手敲 `dotnet` / `vite` 运行命令）——dev 宿主（`FORGESELF_DEV_MODE=1` + `--plugins-dir <repo>/Plugins`，脚本已保证 `--console` 在首参）+ 宿主前端 dev server，**端口被占用自动顺延**，实际端口与令牌写 `.temp/dev-stack.json`。改 UI 后 `pnpm run build`（或 `pnpm run dev` watch 构建）→ 内容指纹 `?v=` 自动破缓存，刷新页面即见新界面；`FORGESELF_DEV_WEB_SRC=1`（随总闸默认开）下 web 资源一律 no-store 双保险。插件前端要真 HMR 用 `scripts/dev-plugin-web.ps1`。
+- **开发态快速回路**：**环境一律 `pwsh scripts/dev-stack.ps1` 起**（plugin-development 铁律 20，禁止手敲 `dotnet` / `vite` 运行命令）——dev 宿主（`FORGESELF_DEV_MODE=1` + `--plugins-dir <repo>/Plugins`，脚本已保证 `--console` 在首参）+ 宿主前端 dev server，**端口被占用自动顺延**，实际端口与令牌写 `.temp/dev-stack.json`。改 UI 后 `pwsh scripts/build-plugin-web.ps1 -Plugin <Dir>`（出树构建；或 `pnpm run dev` watch 构建）→ 内容指纹 `?v=` 自动破缓存，刷新页面即见新界面；`FORGESELF_DEV_WEB_SRC=1`（随总闸默认开）下 web 资源一律 no-store 双保险。插件前端要真 HMR 用 `scripts/dev-plugin-web.ps1`。
 
 ## 五、反模式（踩过的坑，禁止）
 

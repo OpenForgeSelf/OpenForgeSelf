@@ -450,6 +450,134 @@ public class SemsControllerTests
     }
 
     [Fact]
+    public void GitRemote_Endpoints_Map_Service_Results()
+    {
+        // 需求 05-git-remote 三端点矩阵（前端 gitApi.ts:172-182 完全依赖该形状）：
+        // 成功 200 + { success:true, data }；设计内不可用 200 + { success:false, message }（无 data）；
+        // 项目不存在 404；远端领先 / 本地远端分叉被拒 409。
+        var remote = new Mock<IGitRemoteService>();
+        var controller = new ProjectsController(
+            new Mock<IProjectService>().Object, new Mock<IGitStatusService>().Object,
+            new Mock<IGitBranchService>().Object, remote.Object);
+
+        var fresh = new GitStatusData
+        {
+            IsGitRepo = true, Branch = "main", Head = "1234567",
+            Upstream = "origin/main", Ahead = 0, Behind = 0,
+        };
+        remote.Setup(r => r.Fetch(1)).Returns(SemsResult<GitStatusData>.Ok(fresh));
+        remote.Setup(r => r.Push(1)).Returns(SemsResult<GitStatusData>.Ok(fresh));
+        remote.Setup(r => r.Pull(1)).Returns(SemsResult<GitStatusData>.Ok(fresh));
+
+        var fetch = Decode(controller.FetchGit(1).Result);
+        fetch.Status.Should().Be(200);
+        fetch.Body.GetProperty("success").GetBoolean().Should().BeTrue();
+        fetch.Body.GetProperty("data").GetProperty("branch").GetString().Should().Be("main");
+
+        var push = Decode(controller.PushGit(1).Result);
+        push.Status.Should().Be(200);
+        push.Body.GetProperty("success").GetBoolean().Should().BeTrue();
+        push.Body.GetProperty("data").GetProperty("upstream").GetString().Should().Be("origin/main");
+
+        var pull = Decode(controller.PullGit(1).Result);
+        pull.Status.Should().Be(200);
+        pull.Body.GetProperty("success").GetBoolean().Should().BeTrue();
+        pull.Body.GetProperty("data").GetProperty("branch").GetString().Should().Be("main");
+
+        // 设计内不可用（非 git 仓库 / 未装 git / 无远端 / 网络失败）→ 200 + success=false + 可读原因，且**不带 data**
+        remote.Setup(r => r.Fetch(2))
+            .Returns(SemsResult<GitStatusData>.Fail(SemsOpStatus.GitUnavailable, "该目录不是 Git 仓库，无法获取远端状态。"));
+        var unavailable = Decode(controller.FetchGit(2).Result);
+        unavailable.Status.Should().Be(200);
+        unavailable.Body.GetProperty("success").GetBoolean().Should().BeFalse();
+        unavailable.Body.GetProperty("message").GetString().Should().Contain("不是 Git 仓库");
+        unavailable.Body.TryGetProperty("data", out _).Should().BeFalse();
+
+        // 项目不存在 → 404
+        remote.Setup(r => r.Push(3))
+            .Returns(SemsResult<GitStatusData>.Fail(SemsOpStatus.NotFound, "项目不存在：推送失败（3）。"));
+        var notFound = Decode(controller.PushGit(3).Result);
+        notFound.Status.Should().Be(404);
+        notFound.Body.GetProperty("success").GetBoolean().Should().BeFalse();
+        notFound.Body.GetProperty("message").GetString().Should().Contain("项目不存在");
+
+        // 远端领先 → 推送被拒 409（前端据此引导先拉取）
+        remote.Setup(r => r.Push(4)).Returns(SemsResult<GitStatusData>.Fail(
+            SemsOpStatus.Conflict, "推送被拒绝：远端有本地没有的新提交。请先拉取（Pull）合并后再推送。"));
+        var conflict = Decode(controller.PushGit(4).Result);
+        conflict.Status.Should().Be(409);
+        conflict.Body.GetProperty("success").GetBoolean().Should().BeFalse();
+        conflict.Body.GetProperty("message").GetString().Should().Contain("推送被拒绝");
+
+        // 本地与远端分叉 → 拉取被拒 409（本面板不产生合并提交）
+        remote.Setup(r => r.Pull(5)).Returns(SemsResult<GitStatusData>.Fail(
+            SemsOpStatus.Conflict, "拉取被拒绝：本地与远端已分叉，本面板不做合并提交。"));
+        var pullConflict = Decode(controller.PullGit(5).Result);
+        pullConflict.Status.Should().Be(409);
+        pullConflict.Body.GetProperty("success").GetBoolean().Should().BeFalse();
+        pullConflict.Body.GetProperty("message").GetString().Should().Contain("分叉");
+    }
+
+    [Fact]
+    public void GitRemote_Endpoints_Keep_Route_Prefix_And_Method()
+    {
+        // 前端 gitApi.ts 的 fetch/push/pull 完全依赖「POST /api/projects/{id}/git/{fetch|push|pull}」这一形状：
+        // 路由前缀、参数约束或 HTTP 方法任一改动，前端立刻 404 且无提示 → 这里把路由形状钉死。
+        typeof(ProjectsController).GetCustomAttribute<RouteAttribute>()!.Template
+            .Should().Be("api/[controller]", "控制器级路由前缀不得改动");
+
+        var cases = new[]
+        {
+            (Method: nameof(ProjectsController.FetchGit), Op: "fetch"),
+            (Method: nameof(ProjectsController.PushGit), Op: "push"),
+            (Method: nameof(ProjectsController.PullGit), Op: "pull"),
+        };
+
+        foreach (var (method, op) in cases)
+        {
+            var mi = typeof(ProjectsController).GetMethod(method);
+            mi.Should().NotBeNull($"{method} 端点应存在");
+            var post = mi!.GetCustomAttribute<HttpPostAttribute>();
+            post.Should().NotBeNull($"{method} 必须是 POST（前端用 apiPost）");
+            post!.Template.Should().Be("{id:int}/git/" + op, $"{method} 的路由模板不得改动");
+
+            // 控制器前缀 + 方法模板拼出的实际路径 = 前端硬编码的路径
+            var composed = "api/projects/" + post.Template.Replace("{id:int}", "{id}");
+            composed.Should().Be("api/projects/{id}/git/" + op);
+        }
+    }
+
+    [Fact]
+    public void Git_Endpoints_Carry_RefreshFailed_Flag_And_Keep_Old_Shape()
+    {
+        // S4 写与读解耦：写成功但状态回读失败 → 仍 200 + success=true，附 refreshFailed / refreshMessage；
+        // 旧字段（success / data）形状不变——前端 gitApi.ts 现有解析（解封 data）不受影响。
+        var branches = new Mock<IGitBranchService>();
+        branches.Setup(b => b.CreateBranch(1, "dev", It.IsAny<bool>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(SemsResult<GitBranchListData>.OkWithRefreshFailure(
+                new GitBranchListData
+                {
+                    Branches = [],
+                    RefreshFailed = true,
+                    RefreshMessage = "已创建分支，但状态刷新失败：git 列表回读失败。",
+                },
+                "已创建分支，但状态刷新失败：git 列表回读失败。"));
+        var controller = new ProjectsController(
+            new Mock<IProjectService>().Object, new Mock<IGitStatusService>().Object,
+            branches.Object, new Mock<IGitRemoteService>().Object);
+
+        var body = Decode(controller.CreateGitBranch(1, new GitBranchCreateRequest { Name = "dev" }).Result);
+
+        body.Status.Should().Be(200);
+        body.Body.GetProperty("success").GetBoolean().Should().BeTrue();
+        body.Body.GetProperty("refreshFailed").GetBoolean().Should().BeTrue();
+        body.Body.GetProperty("refreshMessage").GetString().Should().Contain("状态刷新失败");
+        // data 仍在且形状合法（旧前端解析路径不受影响）
+        body.Body.GetProperty("data").GetProperty("branches").GetArrayLength().Should().Be(0);
+        body.Body.GetProperty("data").GetProperty("refreshFailed").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
     public void All_Endpoints_Return_503_When_Seam_Unavailable()
     {
         var emptyCtx = new Mock<IContext>();

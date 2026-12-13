@@ -173,8 +173,8 @@
 - **@element-plus/icons-vue 在宿主共享桥下的 sizing 陷阱**：插件代码里写 `<Folder :size="14" />`，prop 转换依赖宿主打包器构建时处理，共享桥下不触发 → **必须给 SVG 添加 CSS 强制 `width: [N]px; height: [N]px;`**，否则图标被父容器撑大到默认尺寸（>20px）视觉失衡。
 - **Vite lib 模式的 CSS 不会被产物 JS 引用**：约定 `assetFileNames:'style[extname]'` 固定输出 `style.css`，由宿主加载器按「入口同目录」注入 `<link>`（幂等，`data-plugin-style` 去重）。
 - **plugin.json 序列化是 camelCase**：磁盘上写 `frontend.entry`（小写），反序列化到 C# 属性 `FrontendContributes.Entry`（PascalCase）。新插件 MUST 用 camelCase。
-- **插件 web/ 构建（pnpm v11 esbuild 放行）**：`pnpm build` 报 `ERR_PNPM_IGNORED_BUILDS` → pnpm v11 把构建白名单移到 `pnpm-workspace.yaml` 的 `allowBuilds` / `onlyBuiltDependencies` 字段。标准样板：插件 `web/` 下建 `pnpm-workspace.yaml`（`allowBuilds.esbuild: true` + `onlyBuiltDependencies: [esbuild]`）并删掉 `package.json` 里失效的 `pnpm` 字段。触发：新建/构建任何 `Plugins/*/web` 前端时直接照搬。
-- **sems 前端构建用 pnpm（非 npm）**：`Plugins/Sems/web` 所在仓库是 pnpm workspace（`link:` 协议），`npm install` 直接失败；命令 = `cd .../web && pnpm install && pnpm run build`。
+- **插件 web/ 构建（pnpm v11 esbuild 放行）**：插件 web 已无本地 `build` 脚本与独立 devDeps（2026-12-03 上游把依赖统一进宿主树），构建统一走 `pwsh scripts/build-plugin-web.ps1 -Plugin <X>`（出树构建，宿主 vite 驱动）。esbuild 的 pnpm v11 放行样板因此落在**宿主树** `ForgeSelf.Web/pnpm-workspace.yaml`（`allowBuilds.esbuild: true`）；插件 `web/` 下的同名文件只在还需插件目录本地安装（类型检查）时才有意义。
+- **sems 前端构建用 pnpm（非 npm）**：`Plugins/Sems/web` 所在仓库是 pnpm workspace（`link:` 协议），`npm install` 直接失败；构建命令 = `pwsh scripts/build-plugin-web.ps1 -Plugin Sems`（上游已删插件本地 `build` 脚本）。
 - **前端路由接管约定**：插件清单 `frontend.route` **直接作为最终路径**（`/ai-agent`），不前缀化；仅当被宿主静态路由占用时回退 `/plugin-view/<id>`（`MANIFEST_ROUTE_PREFIX`）。判定靠 `isPathTaken`（精确匹配 + 参数化路由同段数比对），冲突先回退、回退仍冲突则跳过，**绝不覆盖宿主页面**。
 - **宿主不再内置插件页**：插件界面一律由清单驱动远程加载，宿主不再手写插件页静态路由。
 - **pluginViewLoader 缓存键 = 版本号**：入口 URL `/plugins/{id}/web/dist/index.js?v={version}`；版本未变时浏览器从磁盘缓存取旧 bundle，**同版本内的纯前端改动（如文案/icon）用户看不到，需硬刷**。对策：(a) 纯文案/样式改 → 文档化为已知限制；(b) 行为变更 → 升 patch 版本触发重抓；(c) 未来优化缓存键为 `version + hash`。

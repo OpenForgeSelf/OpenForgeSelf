@@ -35,5 +35,5 @@
 ## 本地启用
 
 1. 按 01 / 03 在宿主中启用插件 `smart-terminal`
-2. `cd web && pnpm install && pnpm build`（`web/dist` 不入库，挂宿主前再构建）
+2. `pwsh scripts/build-plugin-web.ps1 -Plugin SmartTerminal`（`web/dist` 不入库，挂宿主前再构建）
 3. 打开 `/smart-terminal`

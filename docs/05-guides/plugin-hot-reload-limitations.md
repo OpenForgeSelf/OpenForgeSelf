@@ -14,7 +14,7 @@
 | 你改了 | 生效方式 |
 |--------|----------|
 | 插件 C#（入口 DLL） | `dotnet build Plugins/<X>` → `scripts/dev-plugin.ps1 -Plugin <X>`（= `POST /api/dev/plugin/{id}/reload`）。shadow-copy 装载：**无需 bump 版本、无 DLL 锁**，秒级生效 |
-| 插件 UI（web/src） | `pnpm run build`（或 `pnpm run dev` watch 构建）→ 内容指纹 `?v=` 自动破缓存，刷新页面即生效（dev 下 web 资源 no-store 双保险） |
+| 插件 UI（web/src） | `pwsh scripts/build-plugin-web.ps1 -Plugin <X>`（出树构建；或 `pnpm run dev` watch 构建）→ 内容指纹 `?v=` 自动破缓存，刷新页面即生效（dev 下 web 资源 no-store 双保险） |
 | 插件 UI（需保状态/秒级反馈） | opt-in 真 HMR：`scripts/dev-plugin-web.ps1 -Plugin <X>` + 宿主 `FORGESELF_DEV_WEB_HMR=1` |
 | 宿主本体 / Abstractions 契约 | 冷启动 dev 宿主 |
 

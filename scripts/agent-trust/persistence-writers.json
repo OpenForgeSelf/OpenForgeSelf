@@ -1,4 +1,5 @@
 {
+  "note": "持久化写入方登记册。stores[].symbol 必须在 stores[].writer 里且只在那里实现；kind=async（默认）匹配 `async Task Symbol(`，kind=sync 匹配同步方法声明（访问修饰符 + 返回类型 + 符号 + '('）。",
   "stores": [
     {
       "id": "todo.create",
@@ -11,6 +12,13 @@
       "symbol": "AppendAsync",
       "writer": "Plugins/TodoTracker/Services/TaskExecutionService.cs",
       "persists": "待办执行记录只在这一处追加。"
+    },
+    {
+      "id": "aiagent.session",
+      "symbol": "UpsertSession",
+      "kind": "sync",
+      "writer": "Plugins/AIAgent/Services/XCodeAgentFacadeSessionStore.cs",
+      "persists": "AIAgent 插件库 AgentSession 主表（一会话一行，按 SessionId upsert，落库走 entity.Save()）。同文件的 AppendEvent 追加 AgentSessionEvent 事件表；该方法名与 AgentHub 的 DelegationEvent AppendEvent 同名（跨域同名），只登记主表写入方，事件表靠同一文件唯一落库保证。"
     }
   ]
 }

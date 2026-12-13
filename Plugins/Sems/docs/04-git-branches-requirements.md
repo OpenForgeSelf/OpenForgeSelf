@@ -1,7 +1,7 @@
 ---
 title: Sems Git 分支管理页签需求文档（页签化 + 本地分支管理 + 提交分页）
 status: 已实现（分支管理 2026-12-02 随 sems 1.4.0 落地；提交分页随 sems 1.5.0 落地）
-last_updated: 2026-12-02
+last_updated: 2026-12-13
 plugin: sems
 plugin_version_at_writing: 1.5.0
 ---
@@ -103,6 +103,39 @@ plugin_version_at_writing: 1.5.0
 - C-AC3.3 分支不存在 → 404 + 中文原因（git stderr `unknown revision / ambiguous argument / invalid reference` 归入 NotFound）；
   非法名 → 400（复用 `GitBranchNames.Validate`）；非 git 仓库等 → HTTP 200 + success=false（设计内不可用口径不变）。
 - C-AC3.4 skip 超出历史长度返回空列表 + `hasMore=false`（git 原生行为，非错误）。
+
+## 3c. 视觉与明暗态验收（`B-VIS*`，2026-12-12 回填）
+
+> **为什么补这一节**：本节之前，本文档 grep「对比度/视觉/暗色/WCAG/色差」= **0 命中** → **色差与明暗态从未进入验收定义**，
+> 这是「分支管理」pilot 证据全 Verified 却在**定义上就不覆盖色差**的根因。本节把色差写成**可测阈值**：阈值缺失即视为未验收。
+
+**B-VIS1** 分支管理界面在**亮/暗两态**均须满足可测对比度阈值。
+
+- B-VIS1.1 **正文与次要文字**：亮/暗两态对比度 **≥4.5:1**（WCAG AA）。**取值口径**：`getComputedStyle` 取实际计算色（含 `opacity` 合成后的实际呈现色）后实算对比度，**禁止目测估算**。
+- B-VIS1.2 **实测数值必须进证据**：每次改动本界面样式后，亮/暗两态各取一次实算数值，写入对应 pilot 的 `05-evidence.md`，并注明**实测基线提交号**；未写数值的样式改动按**未验收**处理。
+- B-VIS1.3 **数值基线过期即失效**：基线提交变更后，上一版实测数值视为「已过期」，不得沿用；须在新基线上重测并整表替换。
+- B-VIS1.4 **UI 组件/图形类**（徽标底色、边框、禁用态）：对比度 **≥3:1**。
+- B-VIS1.5 **禁用态可读**：禁用主按钮文字对比度 **≥4.5:1**，且禁用必须同时给出可读原因（承接 B-AC6.3）。
+
+**B-VIS2** 颜色与 token 用法。
+
+- B-VIS2.1 **不写裸色值**：只用 `--el-*` 语义 token 与既有主题 token（`--gold-tint` / `--cinnabar-400` 等），亮暗两态由 token 自身切换。
+- B-VIS2.2 **禁用 opacity 降级**：次要文案（`.br-hint` / `.br-row__head` / `.br-row__reason`）不得用 `opacity:.5~.55` 做「变淡」——opacity 降级不可测，且实测亮色对比度仅 2.80~3.18:1；改用**实色 secondary token**（`--el-text-color-secondary`）。
+- B-VIS2.3 **禁用态文字色**：禁用主按钮文字用 `--el-text-color-placeholder`，不得用半透明白字。
+- B-VIS2.4 **徽标底字成对取 token**：「当前」徽标 = `--el-color-primary` 底 + `--el-bg-color` 字。
+- B-VIS2.5 **禁胶囊徽标**：`border-radius:999px` 违反 DESIGN.md，徽标圆角 **≤6px**。
+- B-VIS2.6 **字号只用主题字号阶梯**：提交面板现混用 12 / 12.5 / 13px，其中 `12.5px` 非主题字号 → 统一到主题字号阶梯；同一组件必须写 `line-height`。
+- B-VIS2.7 **状态不只靠颜色**：每个状态除颜色外必须带文字或图标。
+
+**B-VIS3** 状态面完整。
+
+- B-VIS3.1 分支管理须画出 **10 个状态**：loading / loadError / unavailable / empty / detached / opError / commits-loading / commits-error / commits-empty / 提交结束。
+- B-VIS3.2 每个状态须有独立视觉表现（不得共用同一句文案或同一占位块），固定文案见 `ui-design-brief.md` 模块 22。
+
+**B-VIS4** 基线声明。
+
+- B-VIS4.1 当前实测基线见 `ui-design-brief.md` 模块 22 的对比度表（**基线 `8a75a011` 实测**；当前基线 `9e2a369b` **未复测**——宿主在该基线起不来，AgentHub 单独加载即挂）。
+- B-VIS4.2 因此：**复测前不得宣称本节已验收**；复测须在宿主可启动的基线上完成，亮/暗两态各测一遍。
 
 ## 4. 实现落点
 

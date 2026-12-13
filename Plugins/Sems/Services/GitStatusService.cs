@@ -144,9 +144,13 @@ public static class GitStatusParser
     /// <summary>
     /// 目录树最大层级（2026-12-10 线上 bug 拍板，方案 A）。
     /// HTTP 包络 <c>Ok(new { success, data })</c> 下第 k 层树节点占 JSON 深度 2k+4，
-    /// System.Text.Json 默认 MaxDepth=32：路径 ≥14 段时序列化中途抛 JsonException——
+    /// 出参走 ASP.NET Core MVC 管道：<c>MvcJsonOptions.JsonSerializerOptions.MaxDepth</c> 默认 32——
+    /// **不是 System.Text.Json 库默认**（库侧 MaxDepth 默认 0 → 生效 64；32 来自 MVC 的 JsonOptions 默认值；
+    /// 宿主 <c>ForgeSelf.Api/AppBuilder.cs</c> 的 <c>AddJsonOptions</c> 只改了 Encoder，未改 MaxDepth）。
+    /// 实测（隔离探针 .temp/s12-depthprobe，.NET 10.0.12 / 8.0.27 / 7.0.20 三档一致）：同一包络形状下
+    /// 13 层树序列化成功、**14 层树抛 JsonException**（节点属性深度 2k+5 超过 32）→ 路径 ≥14 段时序列化中途抛错，
     /// 此时响应头已发出、连接被掐断，浏览器拿到半截 JSON（DevTools 预览降级为纯文本）。
-    /// 取 12 留安全余量（最深 2×12+4=28 &lt; 32）。
+    /// 取 12 留安全余量（最深 2×12+4=28，写到该节点标量属性为 29 ≤ 32）。
     /// </summary>
     public const int MaxTreeDepth = 12;
 
@@ -331,8 +335,8 @@ public static class GitStatusParser
             for (var i = 0; i < segments.Length; i++)
             {
                 // 深度封顶：达到层级上限且仍有剩余段时，当前目录节点标记 folded，
-                // 深层子目录不再返回，防止目录树层级击穿 System.Text.Json 默认 MaxDepth
-                // 导致序列化中断（2026-12-10 线上 bug）
+                // 深层子目录不再返回，防止目录树层级击穿 MVC 出参管道默认 MaxDepth=32
+                // 导致序列化中断（2026-12-10 线上 bug；实测见 MaxTreeDepth 注释）
                 if (i >= maxDepth)
                 {
                     current.Folded = true;
@@ -409,8 +413,15 @@ public static class GitStatusText
     {
         "not-a-repo" => "该目录不是 Git 仓库，无法查看变更。可在项目根执行 git init 并完成首次提交后重试。",
         "timeout" => "读取 Git 状态超时，请稍后重试。",
-        _ => "git status 执行失败：" + (string.IsNullOrWhiteSpace(detail) ? "未知错误" : detail.Trim()),
+        _ => "git status 执行失败：" + DescribeGitErrorDetail(detail),
     };
+    /// <summary>git stderr 详情 → 脱敏后的可读文案（S10：URL 内嵌凭据与本机绝对路径不得进响应体 / 界面 / 日志；多行只取首行）。</summary>
+    private static string DescribeGitErrorDetail(string? detail)
+    {
+        if (string.IsNullOrWhiteSpace(detail)) return GitErrorSanitizer.UnknownError;
+        var safe = GitErrorSanitizer.Sanitize(GitErrorSanitizer.FirstLine(detail));
+        return string.IsNullOrEmpty(safe) ? GitErrorSanitizer.UnknownError : safe;
+    }
 
     /// <summary>把 git stderr 分类为 reason（not-a-repo / git-error）。</summary>
     public static string ClassifyGitError(string? stderr) =>

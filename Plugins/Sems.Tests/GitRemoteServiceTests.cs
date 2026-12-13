@@ -181,6 +181,8 @@ public class GitRemoteServiceTests : IDisposable
         [
             new ProjectInfo { Id = 1, Root = _root, Name = "repo" },
         ]);
+        // N+1 修复（S8）：远端服务按 id 直取项目
+        projects.Setup(x => x.GetProject(1)).Returns(new ProjectInfo { Id = 1, Root = _root, Name = "repo" });
         return projects;
     }
 

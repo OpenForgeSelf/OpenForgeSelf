@@ -1,4 +1,4 @@
-param(
+﻿param(
   [Parameter(Mandatory = $true)][string]$Plugin,
   [string]$Template = 'AIAgent',
   [switch]$Force
@@ -26,13 +26,11 @@ Write-Host "[scaffold] refresh shared dependency shims (host-side)"
 $shimScript = Join-Path $repo "ForgeSelf.Web/scripts/generate-shared-shims.mjs"
 if (Test-Path $shimScript) { node $shimScript } else { Write-Warning "shim script missing: $shimScript" }
 
-Write-Host "[scaffold] install + build plugin frontend"
-Push-Location $dst
-try {
-  pnpm i
-  pnpm run build
-}
-finally { Pop-Location }
+Write-Host "[scaffold] build plugin frontend (out-of-tree build channel)"
+# 2026-12-03 上游起插件 web 不再有本地 build 脚本与独立 devDeps（依赖统一进宿主树），
+# 插件目录内不再本地安装/构建；统一走宿主树内出树构建。
+& pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'scripts/build-plugin-web.ps1') -Plugin $Plugin
+if ($LASTEXITCODE -ne 0) { throw "build-plugin-web.ps1 failed (exit=$LASTEXITCODE)" }
 
 Write-Host "[scaffold] run pluginViewLoader unit test (host-side)"
 Push-Location (Join-Path $repo "ForgeSelf.Web")

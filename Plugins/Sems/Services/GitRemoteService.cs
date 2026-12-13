@@ -1,6 +1,6 @@
 using System.Diagnostics;
-using System.Text;
 using ForgeSelf.Abstractions;
+using Microsoft.Extensions.Logging;
 
 namespace ForgeSelf.Api.Plugins.Sems.Services;
 
@@ -22,17 +22,27 @@ public static class GitRemoteOps
 /// <summary>远端操作（fetch/push/pull）错误分类：git stderr → (状态, 中文说明)。HTTP 消费面共用，单测可直测。</summary>
 public static class GitRemoteErrors
 {
-    /// <summary>把 git stderr 分类为 (status, 中文说明)；未识别的错误兜底为 GitUnavailable + 单行 stderr。</summary>
-    public static (SemsOpStatus Status, string Message) Classify(string operation, string? stderr)
+    /// <summary>
+    /// 网络不可达类文案（S10）：<c>unable to access</c> / <c>could not read from remote repository</c> 归此类。
+    /// 该类**不携带原始 stderr**——远端 URL 常内嵌凭据（<c>https://user:token@host/x.git</c>），
+    /// git 的原文含整条 URL，原样回显等于把凭据送进响应体与浏览器 DevTools。
+    /// </summary>
+    public const string NetworkUnreachableMessage =
+        "远端不可达或凭据被拒：请确认网络连通、仓库地址正确，并在终端对该仓库完成一次 git fetch/push（缓存凭据）后重试。";
+
+    /// <summary>
+    /// 把 git stderr 分类为 (status, 中文说明)；未识别的错误兜底为 GitUnavailable +
+    /// <c>git {op} 执行失败（退出码 {exit}）：{脱敏首行}</c>（脱敏见 <see cref="GitErrorSanitizer"/>）。
+    /// </summary>
+    public static (SemsOpStatus Status, string Message) Classify(string operation, string? stderr, int? exitCode = null)
     {
         var detail = (stderr ?? string.Empty).Trim();
-        var oneLine = detail.Length > 0 ? detail.ReplaceLineEndings(" ") : "未知错误";
 
         if (detail.Contains("not a git repository", StringComparison.OrdinalIgnoreCase))
             return (SemsOpStatus.GitUnavailable, GitStatusText.Describe("not-a-repo", null));
-        // Execute 超时给的可读文案已含上限秒数，直接透传
+        // Execute 超时给的可读文案已含上限秒数，直接透传（脱敏仅兜底，不改可读文案）
         if (detail.Contains("git 执行超时", StringComparison.Ordinal))
-            return (SemsOpStatus.GitUnavailable, detail);
+            return (SemsOpStatus.GitUnavailable, GitErrorSanitizer.Sanitize(detail));
         if (detail.Contains("Not possible to fast-forward", StringComparison.OrdinalIgnoreCase) ||
             detail.Contains("divergent branches", StringComparison.OrdinalIgnoreCase))
             return (SemsOpStatus.Conflict,
@@ -60,9 +70,13 @@ public static class GitRemoteErrors
             detail.Contains("Permission denied", StringComparison.OrdinalIgnoreCase))
             return (SemsOpStatus.GitUnavailable,
                 "远端认证失败：请在终端对该仓库完成一次 git fetch/push（缓存凭据）后重试。");
+        // 网络不可达：git 原文含整条远端 URL（可能内嵌凭据）→ 只回分类文案，不回显原文
+        if (detail.Contains("unable to access", StringComparison.OrdinalIgnoreCase) ||
+            detail.Contains("could not read from remote repository", StringComparison.OrdinalIgnoreCase))
+            return (SemsOpStatus.GitUnavailable, NetworkUnreachableMessage);
         if (detail.Contains("Couldn't find remote ref", StringComparison.OrdinalIgnoreCase))
             return (SemsOpStatus.NotFound, "远端上找不到对应分支，可能尚未推送过。");
-        return (SemsOpStatus.GitUnavailable, $"git {operation}执行失败：{oneLine}");
+        return (SemsOpStatus.GitUnavailable, GitErrorSanitizer.FallbackMessage(operation, exitCode, stderr));
     }
 }
 
@@ -76,13 +90,13 @@ public static class GitRemoteErrors
 public interface IGitRemoteService
 {
     /// <summary>fetch：刷新远端认知（不改动本地分支与工作区）。</summary>
-    SemsResult<GitStatusData> Fetch(int projectId);
+    SemsResult<GitStatusData> Fetch(int projectId, string? actor = null, CancellationToken cancellationToken = default);
 
     /// <summary>push：推送当前分支；未设置上游时自动 push -u origin HEAD（对标 VS Code publish）。</summary>
-    SemsResult<GitStatusData> Push(int projectId);
+    SemsResult<GitStatusData> Push(int projectId, string? actor = null, CancellationToken cancellationToken = default);
 
     /// <summary>pull --ff-only：仅快进合并；本地远端分叉时被拒并给中文引导，不产生合并提交。</summary>
-    SemsResult<GitStatusData> Pull(int projectId);
+    SemsResult<GitStatusData> Pull(int projectId, string? actor = null, CancellationToken cancellationToken = default);
 }
 
 public class GitRemoteService : IGitRemoteService
@@ -97,122 +111,192 @@ public class GitRemoteService : IGitRemoteService
     private readonly IGitStatusService _status;
     private readonly TimeSpan _networkTimeout;
     private readonly TimeSpan _pushTimeout;
+    private readonly IGitCommandRunner _runner;
+    private readonly ILogger<GitRemoteService>? _logger;
 
     public GitRemoteService(
         IProjectService projects,
         IGitStatusService status,
         TimeSpan? networkTimeout = null,
-        TimeSpan? pushTimeout = null)
+        TimeSpan? pushTimeout = null,
+        ILogger<GitRemoteService>? logger = null,
+        IGitCommandRunner? runner = null)
     {
         _projects = projects;
         _status = status;
         _networkTimeout = networkTimeout ?? TimeSpan.FromSeconds(DefaultNetworkTimeoutSeconds);
         _pushTimeout = pushTimeout ?? TimeSpan.FromSeconds(DefaultPushTimeoutSeconds);
+        _logger = logger;
+        _runner = runner ?? new GitCommandRunner();
     }
 
     /// <inheritdoc />
-    public SemsResult<GitStatusData> Fetch(int projectId) =>
-        WithRoot(projectId, root => RunGit(root, projectId, new[] { "fetch" }, "fetch", _networkTimeout));
+    public SemsResult<GitStatusData> Fetch(int projectId, string? actor = null, CancellationToken cancellationToken = default) =>
+        Guard(() => WithRoot(projectId, root => RunGit(root, projectId, new[] { "fetch" }, "fetch", _networkTimeout, actor, cancellationToken)), projectId);
 
     /// <inheritdoc />
-    public SemsResult<GitStatusData> Push(int projectId) =>
-        WithRoot(projectId, root => RunPush(root, projectId));
+    public SemsResult<GitStatusData> Push(int projectId, string? actor = null, CancellationToken cancellationToken = default) =>
+        Guard(() => WithRoot(projectId, root => RunPush(root, projectId, actor, cancellationToken)), projectId);
 
     /// <inheritdoc />
-    public SemsResult<GitStatusData> Pull(int projectId) =>
-        WithRoot(projectId, root => RunGit(root, projectId, new[] { "pull", "--ff-only" }, "pull", _networkTimeout));
+    public SemsResult<GitStatusData> Pull(int projectId, string? actor = null, CancellationToken cancellationToken = default) =>
+        Guard(() => WithRoot(projectId, root => RunGit(root, projectId, new[] { "pull", "--ff-only" }, "pull", _networkTimeout, actor, cancellationToken)), projectId);
+
+    /// <summary>
+    /// 服务层统一兜底（S8 异常逃逸）：任何未预期异常都转成「HTTP 200 + success=false + 中文原因」，
+    /// 绝不逃出服务层——宿主无全局异常中间件，逃出去就是生产 500 空响应体。
+    /// </summary>
+    private SemsResult<T> Guard<T>(Func<SemsResult<T>> action, int projectId)
+    {
+        try
+        {
+            return action();
+        }
+        catch (OperationCanceledException)
+        {
+            _logger?.LogWarning("Sems Git 远端操作被取消：项目 {ProjectId}", projectId);
+            return SemsResult<T>.Fail(SemsOpStatus.GitUnavailable, GitBranchService.CancelledMessage);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Sems Git 远端操作异常：项目 {ProjectId}", projectId);
+            return SemsResult<T>.Fail(SemsOpStatus.GitUnavailable,
+                $"服务内部异常（{ex.GetType().Name}）：{GitErrorSanitizer.Sanitize(ex.Message)}。请稍后重试或查看宿主日志。");
+        }
+    }
 
     /// <summary>项目 id → 根目录；项目不存在 / 目录不可达不尝试执行 git（与分支服务同型）。</summary>
     private SemsResult<GitStatusData> WithRoot(int projectId, Func<string, SemsResult<GitStatusData>> action)
     {
-        var project = _projects.GetProjects().FirstOrDefault(p => p.Id == projectId);
+        // N+1 修复（S8）：按 id 直取项目（单条查询），不再走 GetProjects 全表 + 每项目一次 GetCommands
+        var project = _projects.GetProject(projectId);
         if (project == null)
             return SemsResult<GitStatusData>.Fail(SemsOpStatus.NotFound,
                 $"项目 id={projectId} 不存在，请先在 sems 登记项目");
         if (!Directory.Exists(project.Root))
-            return SemsResult<GitStatusData>.Fail(SemsOpStatus.GitUnavailable, $"项目目录不可达：{project.Root}");
+            return SemsResult<GitStatusData>.Fail(SemsOpStatus.GitUnavailable,
+                $"项目目录不可达：{GitErrorSanitizer.Sanitize(project.Root)}");
         return action(project.Root);
     }
 
-    /// <summary>执行 git 操作；成功后回读状态；失败按 GitRemoteErrors 分类（不抛）。</summary>
+    /// <summary>
+    /// 执行 git 操作；成功后回读状态；失败按 GitRemoteErrors 分类（不抛）。
+    /// <b>写与读解耦（S4）</b>：远端已更新 / 本地已快进后，状态回读失败<b>不改变</b>成败语义——
+    /// 改为「成功 + refreshFailed 提示」，面板刷新交给前端单独触发。
+    /// </summary>
     private SemsResult<GitStatusData> RunGit(
-        string root, int projectId, string[] args, string operation, TimeSpan timeout)
+        string root, int projectId, string[] args, string operation, TimeSpan timeout,
+        string? actor, CancellationToken cancellationToken)
     {
-        var exec = Execute(root, args, timeout);
-        if (exec == null)
-            return SemsResult<GitStatusData>.Fail(SemsOpStatus.GitUnavailable, GitStatusText.GitMissingMessage);
-        var (exit, _, stderr) = exec.Value;
-        if (exit != 0)
+        var sw = Stopwatch.StartNew();
+        var exec = _runner.Run(root, args, timeout, cancellationToken);
+        if (exec.Status != GitExecStatus.Completed)
         {
-            var (status, message) = GitRemoteErrors.Classify(operation, stderr);
+            var (status, message) = DescribeExecFailure(operation, exec);
+            Audit(actor, operation, projectId, false, sw.ElapsedMilliseconds, message);
             return SemsResult<GitStatusData>.Fail(status, message);
         }
-        return _status.GetStatus(projectId);
+        if (exec.ExitCode != 0)
+        {
+            var (status, message) = GitRemoteErrors.Classify(operation, exec.Stderr, exec.ExitCode);
+            Audit(actor, operation, projectId, false, sw.ElapsedMilliseconds, message);
+            return SemsResult<GitStatusData>.Fail(status, message);
+        }
+
+        // 写已落地：状态回读失败不改写成败语义（只附提示）
+        var refreshed = _status.GetStatus(projectId);
+        if (!refreshed.Success)
+        {
+            var hint = $"已{operation}，但状态刷新失败：{refreshed.Error}。请手动刷新 Git 状态后确认。";
+            Audit(actor, operation, projectId, true, sw.ElapsedMilliseconds, $"回读失败（写已落地）：{refreshed.Error}");
+            return SemsResult<GitStatusData>.OkWithRefreshFailure(UnknownStatus(), hint);
+        }
+
+        Audit(actor, operation, projectId, true, sw.ElapsedMilliseconds, null);
+        return refreshed;
     }
 
     /// <summary>push 两步：先裸推；失败且原因为「无上游」时自动 push -u origin HEAD 重试（首次发布分支）。</summary>
-    private SemsResult<GitStatusData> RunPush(string root, int projectId)
+    private SemsResult<GitStatusData> RunPush(string root, int projectId, string? actor, CancellationToken cancellationToken)
     {
-        var exec = Execute(root, new[] { "push" }, _pushTimeout);
-        if (exec == null)
-            return SemsResult<GitStatusData>.Fail(SemsOpStatus.GitUnavailable, GitStatusText.GitMissingMessage);
-        var (exit, _, stderr) = exec.Value;
-        if (exit != 0)
+        var sw = Stopwatch.StartNew();
+        var exec = _runner.Run(root, new[] { "push" }, _pushTimeout, cancellationToken);
+        if (exec.Status != GitExecStatus.Completed)
         {
-            var retry = GitRemoteOps.NextPushArgs(stderr);
-            if (retry != null)
-                return RunGit(root, projectId, retry, "push", _pushTimeout);
-
-            var (status, message) = GitRemoteErrors.Classify("push", stderr);
+            var (status, message) = DescribeExecFailure("push", exec);
+            Audit(actor, "push", projectId, false, sw.ElapsedMilliseconds, message);
             return SemsResult<GitStatusData>.Fail(status, message);
         }
-        return _status.GetStatus(projectId);
+        if (exec.ExitCode != 0)
+        {
+            var retry = GitRemoteOps.NextPushArgs(exec.Stderr);
+            if (retry != null)
+                return RunGit(root, projectId, retry, "push", _pushTimeout, actor, cancellationToken);
+
+            var (status, message) = GitRemoteErrors.Classify("push", exec.Stderr, exec.ExitCode);
+            Audit(actor, "push", projectId, false, sw.ElapsedMilliseconds, message);
+            return SemsResult<GitStatusData>.Fail(status, message);
+        }
+
+        // 写已落地：状态回读失败不改写成败语义（只附提示）
+        var refreshed = _status.GetStatus(projectId);
+        if (!refreshed.Success)
+        {
+            var hint = $"已push，但状态刷新失败：{refreshed.Error}。请手动刷新 Git 状态后确认。";
+            Audit(actor, "push", projectId, true, sw.ElapsedMilliseconds, $"回读失败（写已落地）：{refreshed.Error}");
+            return SemsResult<GitStatusData>.OkWithRefreshFailure(UnknownStatus(), hint);
+        }
+
+        Audit(actor, "push", projectId, true, sw.ElapsedMilliseconds, null);
+        return refreshed;
     }
 
     /// <summary>
-    /// 在项目根执行 git（参数列表传递，不经 shell）；git 不存在返回 null；
-    /// 超时先 kill 整树再按超时 stderr 返回（GitRemoteErrors 归 GitUnavailable）。
-    /// 注入 GIT_TERMINAL_PROMPT=0：无终端凭据提示，避免子进程悬挂（GCM 图形弹窗不受影响）。
+    /// 回读失败时的兜底状态：形状合法（两组空分组）、值全空——
+    /// 前端据此知道「状态未知」而不是「无变更」，也不会因缺字段解析失败。
     /// </summary>
-    private static (int exit, string stdout, string stderr)? Execute(string root, string[] args, TimeSpan timeout)
+    private static GitStatusData UnknownStatus() => new()
     {
-        var psi = new ProcessStartInfo("git")
-        {
-            WorkingDirectory = root,
-            CreateNoWindow = true,
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-        };
-        psi.EnvironmentVariables["GIT_TERMINAL_PROMPT"] = "0";
-        foreach (var a in args) psi.ArgumentList.Add(a);
-
-        Process? process;
-        try
-        {
-            process = Process.Start(psi);
-        }
-        catch (System.ComponentModel.Win32Exception)
-        {
-            return null;
-        }
-        if (process == null) return null;
-
-        using (process)
-        {
-            // 双流异步读避免管道缓冲写满死锁；超时先 kill 整树再返回
-            var stdoutTask = process.StandardOutput.ReadToEndAsync();
-            var stderrTask = process.StandardError.ReadToEndAsync();
-            if (!process.WaitForExit((int)timeout.TotalMilliseconds))
+        IsGitRepo = true,
+        Branch = null,
+        Head = null,
+        Upstream = null,
+        Ahead = null,
+        Behind = null,
+        Groups =
+        [
+            new GitStatusGroup
             {
-                try { process.Kill(entireProcessTree: true); } catch { /* 已退出则忽略 */ }
-                return (128, string.Empty, $"git 执行超时（上限 {(int)timeout.TotalSeconds} 秒），请稍后重试");
-            }
-            return (process.ExitCode,
-                stdoutTask.GetAwaiter().GetResult(),
-                stderrTask.GetAwaiter().GetResult());
-        }
+                Key = GitStatusGroupKeys.Unstaged, Label = GitStatusGroupKeys.UnstagedLabel,
+                Count = 0, Tree = new List<GitTreeNode>(),
+            },
+            new GitStatusGroup
+            {
+                Key = GitStatusGroupKeys.Staged, Label = GitStatusGroupKeys.StagedLabel,
+                Count = 0, Tree = new List<GitTreeNode>(),
+            },
+        ],
+        Truncated = false,
+    };
+
+    /// <summary>子进程层失败 → (状态, 中文原因)：git 不存在 / 超时 / 取消 / 其它异常。</summary>
+    private static (SemsOpStatus Status, string Message) DescribeExecFailure(string operation, GitExecResult exec) => exec.Status switch
+    {
+        GitExecStatus.GitMissing => (SemsOpStatus.GitUnavailable, GitStatusText.GitMissingMessage),
+        GitExecStatus.TimedOut => (SemsOpStatus.GitUnavailable, GitErrorSanitizer.Sanitize(exec.Stderr)),
+        GitExecStatus.Cancelled => (SemsOpStatus.GitUnavailable, GitErrorSanitizer.Sanitize(exec.Stderr)),
+        _ => (SemsOpStatus.GitUnavailable, $"git {operation} 执行异常：{GitErrorSanitizer.Sanitize(exec.Stderr)}"),
+    };
+
+    /// <summary>
+    /// 远端写操作审计留痕（S8：写操作无留痕 → 不可追溯）。
+    /// 字段：操作人 / 操作 / 项目 / 结果 / 耗时 / 原因；不记远端 URL 与绝对路径（S10 脱敏口径）。
+    /// </summary>
+    private void Audit(string? actor, string operation, int projectId, bool success, long elapsedMs, string? reason)
+    {
+        var line = $"Sems Git 远端写操作审计 | 操作人={(string.IsNullOrWhiteSpace(actor) ? "未提供调用方身份" : actor)}"
+                 + $" | 操作={operation} | 项目={projectId} | 结果={(success ? "成功" : "失败")}"
+                 + $" | 耗时={elapsedMs}ms | 备注={(string.IsNullOrWhiteSpace(reason) ? "-" : reason)}";
+        GitAudit.Write(_logger, line);
     }
 }

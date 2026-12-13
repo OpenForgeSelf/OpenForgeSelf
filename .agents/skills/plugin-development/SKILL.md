@@ -252,15 +252,16 @@ description: 新建 / 维护 OpenForgeSelf 插件的端到端指南（后端 + �
     ③ 任何插件 route 改名/增删必须同步更新 e2e/menu-route-consistency.spec.ts（§四门禁清单加一条）；
     ④ 纯后端无界面插件不得声明界面菜单（撤销或待界面立项后恢复）。
 20. **【新建带界面插件·lockfile 铁律】`Plugins/<X>/web/` 必须带 `pnpm-lock.yaml` + `pnpm-workspace.yaml`，否则发布链在 CI 红。**
-    `scripts/release/build-frontend.ps1` 对每个 `Plugins/*/web`（glob 自动发现，无需登记）跑
-    `pnpm install --frozen-lockfile && pnpm build`（`:39/:41`）——**没有 lockfile 时 `--frozen-lockfile` 直接失败**，
-    红在 frontend 段（本地出树构建能过 ⇒ 极易漏检，2026-10-06 ToolBridge 实证）。
+    `scripts/release/build-frontend.ps1` 对每个 `Plugins/*/web`（glob 自动发现，无需登记）走**出树构建**
+    `pwsh scripts/build-plugin-web.ps1 -Plugin <X>`（2026-12-03 上游起插件 web 已无独立 build 脚本/devDeps，依赖统一装宿主树）——
+    **CI 的 `frontend-check.yml` 仍在插件 web 目录跑 `pnpm install --frozen-lockfile`**（类型检查需要 vue），
+    **没有 lockfile 时该步直接失败**，红在 frontend 段（本地出树构建能过 ⇒ 极易漏检，2026-10-06 ToolBridge 实证）。
     最小可用组合（照抄 `Plugins/QuickLinks/web/`）：`package.json` devDependencies 只放
     `@vitejs/plugin-vue` + `vite`；`pnpm-workspace.yaml` 写 `allowBuilds.esbuild: true` 与
     `onlyBuiltDependencies: [esbuild]`（缺前者 esbuild postinstall 被跳过，vite 起不来）。
     本机装 lock：`cd Plugins/<X>/web && TEMP=<repo>\.temp\tmp pnpm install --offline`
     （store 已有同版本包时离线即可生成 lock；直连 registry 会被本机代理 TLS 证书拦）。
-    **交付前按 CI 同参数复现一次**：`pnpm install --frozen-lockfile && pnpm build`。
+    **交付前按 CI 同参数复现一次**：`pwsh scripts/build-plugin-web.ps1 -Plugin <X>`（出树构建，产物 `web/dist/index.js` + `web/dist/style.css`）。
 
 21. **【输入形状矩阵铁律】凡"解析用户/外部文本"的功能，用例必须由**真实外部产物**驱动，且每种形状 × 「有无代码围栏」× 「裸发（无围栏）」各一条。**
     实证（2026-10-06 ToolBridge，被用户当场抓住）：单测 **140/140 绿**，用户把网页 AI 的回复粘进界面点「解析」却报
@@ -392,13 +393,13 @@ Plugins/<PascalCase>/
 
 ```powershell
 pwsh .agents/skills/plugin-frontend-scaffold/scripts/scaffold-plugin-frontend.ps1 -Plugin <PascalCase>
-cd Plugins/<PascalCase>/web && pnpm i && pnpm run build
+pwsh scripts/build-plugin-web.ps1 -Plugin <PascalCase>
 ```
 
-> **沙箱内构建兜底（2026-09-22 实证）**：本环境插件目录内 `pnpm i && pnpm run build` 跑不通——
-> 插件 `web/node_modules` 是残缺副本（`vite` 包缺 package.json/bin），而 `pnpm install` 重建 node_modules
-> 会被沙箱 safe-delete 拦截器拦下（`SAFE_DELETE_BULK_CONFIRM_REQUIRED`）。**改用宿主树内出树构建**：
-> 把插件 `web/src` + `vite.config.ts` 复制到 `ForgeSelf.Web/.plugin-build-<id>/`，以包装配置
+> **插件前端构建通道（2026-12-03 上游变更）**：插件 `web/` **不再有本地 `build` 脚本与独立 devDeps**
+> （依赖统一进宿主树），插件目录内已无从构建——**统一走宿主树内出树构建**：
+> `pwsh scripts/build-plugin-web.ps1 -Plugin <X>`。
+> 它把插件 `web/src` + `vite.config.ts` 复制到 `ForgeSelf.Web/.plugin-build-<id>/`，以包装配置
 > （`{ ...base, publicDir: false }`）驱动宿主 vite：
 > `node ForgeSelf.Web/node_modules/vite/bin/vite.js build --config <临时目录>/vite.wrapper.config.ts --outDir <插件>/web/dist --emptyOutDir`
 > **`publicDir: false` 必给**（否则宿主 `public/` 的 favicon/logo/shared 会被误拷进插件产物），
@@ -493,7 +494,7 @@ cd Plugins/<PascalCase>/web && pnpm i && pnpm run build
 > 以 `FORGESELF_DEV_MODE=1 --plugins-dir <repo>/Plugins` 起 dev 宿主后：
 > - 改插件 C#：`dotnet build Plugins/<X>` → `pwsh scripts/dev-plugin.ps1 -Plugin <X>`
 >   （shadow-copy 同版本热重载，秒级生效、无需 bump plugin.json 版本；`-All` 全量）；
-> - 改插件 UI：`pnpm run build`（或 watch 构建）→ 刷新页面即生效（内容指纹破缓存 + dev no-store）；
+> - 改插件 UI：`pwsh scripts/build-plugin-web.ps1 -Plugin <X>`（出树构建；或 watch 构建）→ 刷新页面即生效（内容指纹破缓存 + dev no-store）；
 > - 诊断：`GET /api/dev/diagnostics`（插件状态/最近错误/shadow 统计/日志尾，日志带 `[plugin:<id>]` 前缀）。
 > 完整闭环仍是**交付门禁**，快速回路只替代其中的"本地看效果"环节。
 
@@ -514,7 +515,7 @@ cd Plugins/<PascalCase>/web && pnpm i && pnpm run build
 >
 > **四条必知的坑（2026-10-07 todo-tracker 预览实测）**
 > - **插件 UI 是远程加载的** ⇒ 预览前必须已 `dotnet build`（把 `plugin.json` + `web/dist/*` 落进
->   `ForgeSelf.Api/bin/Debug/net10.0/Plugins/<Id>/`）且插件前端 `pnpm build` 过。缺产物时页面落在
+>   `ForgeSelf.Api/bin/Debug/net10.0/Plugins/<Id>/`）且插件前端已出树构建过（`pwsh scripts/build-plugin-web.ps1 -Plugin <Id>`）。缺产物时页面落在
 >   `.plugin-view-state--error`；全新 worktree 里 `Plugins/*/web/dist` **一个都没有**（gitignored，见 `e2e-testing` §失败排查）。
 > - **鉴权**：插件管理面 API 带 `[Authorize("ApiKeyPolicy")]` ⇒ 浏览器要已有 `forge_api_token`。
 >   前端 `services/authInit.ts` 首启会自动打 `GET /api/init-token` 落 localStorage，正常不用管；
@@ -567,7 +568,7 @@ cd Plugins/<PascalCase>/web && pnpm i && pnpm run build
    旧 dist 直接进 zip（2026-12-05 三插件实证）。
 1. **门禁（单测 + 集成测试）**
    - 前端：`cd ForgeSelf.Web && pnpm run check && pnpm run test`
-   - 插件前端：`cd Plugins/<X>/web && pnpm run build`（沙箱内改用 §3.2 的出树构建兜底）
+   - 插件前端：`pwsh scripts/build-plugin-web.ps1 -Plugin <X>`（出树构建，见 §3.2）
    - 后端：`cd ForgeSelf.Api && dotnet build`
    - 插件后端测试：`dotnet test ForgeSelf.Api.Tests --filter "FullyQualifiedName~<X>"`
      （涉及插件实体的改动**必须**跑该插件测试，并确认跨插件串扰已排除，见铁律 10/11）

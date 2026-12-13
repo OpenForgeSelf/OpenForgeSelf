@@ -46,17 +46,23 @@
     </None>
   </ItemGroup>
 
-  <!-- RuntimeWorker 源码随包分发（随打包一起构建后发布）：ts 源 + manifest + 生产依赖进输出目录。
-       node_modules 必须随构建输出走：宿主发布链 StageAllPlugins 从 bin 整树 staged，若只在
-       package-plugin.ps1 打包链装依赖，宿主发布包里的插件会缺 oar 依赖（2026-12-06 :51888
-       实测事故，Worker 启动即退出且报 Cannot find package）。此处要求源码目录已有生产依赖
-       （打包脚本或开发者先 pnpm install 生产依赖），缺依赖时构建告警而非失败（允许纯 DLL 开发迭代）。-->
+  <!-- RuntimeWorker 分发（2026-12-13 瘦身改：发布包仍必须带依赖）：
+       node_modules（生产依赖树）**不再进构建产物**。旧做法把整棵依赖树直拷 bin：
+       95,539 文件 / 541 MB → 每次 dotnet build 复制 9.5 万文件（单工程 1m37s），
+       且宿主 dev shadow-copy 装载期要「全量枚举 + 逐文件 SHA256 + 全量复制」
+       （≈178 文件/s → 宿主走不到绑定端口）。
+       依赖改由**发布/打包链在出包时刻**从源码目录取（生产依赖、hoisted 扁平树）：
+         - 插件更新包：scripts/package-plugin.ps1（装 prod 依赖 + hoisted 扁平布局 → robocopy 进包）
+         - 宿主发布包：scripts/release/publish-host.ps1（同配方 → 进发布输出 plugins/AgentHub/）
+       2026-12-06 :51888 实测事故的教训保留：发布包缺 oar 依赖 → Worker 启动即退出
+       （Cannot find package）。发布链装依赖失败即 fail closed，绝不出半成品包。
+       守卫：scripts/check-plugin-bin-size.ps1（单个 bin/<cfg>/<tfm> 文件数 ≤ 2000）。-->
 
-  <!-- RuntimeWorker 随构建产物分发：源码 + dist + 生产 node_modules 全部直拷本工程 bin
+  <!-- RuntimeWorker 的**小体量**部分（ts 源 + dist + manifest，约 30 个文件）随构建产物直拷本工程 bin
        （供宿主 StageAllPlugins 从插件 bin 整树 staged）。
        不用 Content/None 类型：它们会经 GetCopyToOutputDirectoryItems 流转到引用工程输出根
        （Api bin 根多一份脏 RuntimeWorker 进发布 zip，2026-12-07 实测）；Target 直拷零流转。
-       缺 node_modules 只告警不失败（允许纯 DLL 开发迭代）。 -->
+       大体量的生产依赖树（node_modules）**不走这里**——见上方分发约定与下方清理 target。 -->
   <Target Name="StageRuntimeWorkerAssets"
           AfterTargets="Build"
           Inputs="RuntimeWorker\package.json;RuntimeWorker\tsconfig.json;RuntimeWorker\src\**\*.ts;RuntimeWorker\dist\**\*.js"
@@ -72,20 +78,23 @@
     <MakeDir Directories="$(OutDir)RuntimeWorker" />
     <Touch Files="$(OutDir)RuntimeWorker\.staged" AlwaysCreate="true" ForceTouch="true" />
   </Target>
-  <Target Name="StageRuntimeWorkerDeps"
+  <!-- 清掉旧版 StageRuntimeWorkerDeps 留在构建产物里的 node_modules 副本。
+       改分发位置后，旧 bin 里的 9.5 万文件不会自动消失（Copy 只增不删），
+       会让守卫 scripts/check-plugin-bin-size.ps1 继续报红、dev shadow 装载继续变慢。
+       构建后清一次即可，之后 bin 恒定不含依赖树（依赖由发布/打包链带入）。
+       位置约束：本 target 必须排在任何「往 $(OutDir) 写 node_modules」的 target 之后。
+       清理失败不失败构建（ContinueOnError）：清理是 housekeeping，残留由守卫拦，
+       不能因为一次瞬时文件占用（杀毒/索引器）把构建打红（2026-12-13 实测 MSB3231）。 -->
+  <Target Name="CleanStaleRuntimeWorkerDeps"
           AfterTargets="Build"
-          Condition="Exists('RuntimeWorker\node_modules\@botiverse\oar\package.json')">
-    <ItemGroup>
-      <_RuntimeWorkerDepFiles Include="RuntimeWorker\node_modules\**\*.*" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_RuntimeWorkerDepFiles)"
-          DestinationFiles="@(_RuntimeWorkerDepFiles->'$(OutDir)RuntimeWorker\node_modules\%(RecursiveDir)%(Filename)%(Extension)')"
-          SkipUnchangedFiles="true" />
+          Condition="Exists('$(OutDir)RuntimeWorker\node_modules')">
+    <Message Importance="high" Text="[AgentHub] 清理构建产物里的旧 RuntimeWorker/node_modules 副本（生产依赖改由发布/打包链带入）" />
+    <RemoveDir Directories="$(OutDir)RuntimeWorker\node_modules" ContinueOnError="true" />
   </Target>
   <Target Name="WarnRuntimeWorkerDepsMissing"
           AfterTargets="Build"
           Condition="!Exists('RuntimeWorker\node_modules\@botiverse\oar\package.json')">
-    <Warning Text="RuntimeWorker/node_modules 缺 @botiverse/oar：本机开发可跳过，但宿主发布包的 Worker 将无法启动。出包前先在 RuntimeWorker 内 pnpm install --prod。" />
+    <Warning Text="RuntimeWorker/node_modules 缺 @botiverse/oar：本机开发可跳过（生产依赖已不进构建产物）；发布/打包链会自行 pnpm install --prod 装生产依赖，装不上则发布链 fail closed。" />
   </Target>
 
   <!-- RuntimeWorker 随包构建（2026-12-05 用户立）：src 或 tsconfig 比任一 dist 产物新就重建，
@@ -108,8 +117,17 @@
           WorkingDirectory="$(MSBuildThisFileDirectory)RuntimeWorker" IgnoreExitCode="true">
       <Output TaskParameter="ExitCode" PropertyName="RuntimeWorkerInstallExit" />
     </Exec>
-    <Error Condition="'$(RuntimeWorkerInstallExit)' != '0'"
-           Text="RuntimeWorker 依赖安装失败（pnpm install exit=$(RuntimeWorkerInstallExit)）。请在该目录手动 pnpm install 后重试。" />
+    <!-- 安装 Exec 有跳过条件（typescript 已就位即跳过）⇒ 未执行时 RuntimeWorkerInstallExit 保持空串，
+         空串 ≠ '0'，旧写法把「未执行」当「失败」判红，全仓构建红（2026-12-13 实测复现:
+         AgentHub.csproj(111,5) error : RuntimeWorker 依赖安装失败（pnpm install exit=））。
+         修法：跳过分支显式置 0（未执行 ≠ 失败），并把「未执行」与「执行失败」拆成两条文案。 -->
+    <PropertyGroup Condition="Exists('RuntimeWorker\node_modules\typescript\package.json') And '$(RuntimeWorkerInstallExit)' == ''">
+      <RuntimeWorkerInstallExit>0</RuntimeWorkerInstallExit>
+    </PropertyGroup>
+    <Error Condition="'$(RuntimeWorkerInstallExit)' == ''"
+           Text="RuntimeWorker 依赖安装未执行：pnpm install 未运行且无退出码（RuntimeWorkerInstallExit 为空）。请检查 RuntimeWorker 依赖目录与 pnpm 是否可用后重试。" />
+    <Error Condition="'$(RuntimeWorkerInstallExit)' != '' AND '$(RuntimeWorkerInstallExit)' != '0'"
+           Text="RuntimeWorker 依赖安装失败：pnpm install 已执行但退出码非 0（exit=$(RuntimeWorkerInstallExit)）。请在该目录手动 pnpm install 后重试。" />
     <Exec Command="pnpm run build" WorkingDirectory="$(MSBuildThisFileDirectory)RuntimeWorker" IgnoreExitCode="true">
       <Output TaskParameter="ExitCode" PropertyName="RuntimeWorkerBuildExit" />
     </Exec>

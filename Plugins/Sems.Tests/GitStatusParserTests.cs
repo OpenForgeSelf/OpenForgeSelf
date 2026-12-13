@@ -268,7 +268,9 @@ public class GitStatusParserTests
         Assert.Equal("未检测到 git，请安装后重试", GitStatusText.GitMissingMessage);
     }
 
-    // ---------- 深目录折叠（2026-12-10 线上 bug：≥14 段路径击穿 STJ 默认 MaxDepth=32） ----------
+    // ---------- 深目录折叠（2026-12-10 线上 bug：≥14 段路径击穿宿主出参序列化上限） ----------
+    // 上限来源：ASP.NET Core MVC 的 MvcJsonOptions.JsonSerializerOptions.MaxDepth 默认 32，
+    // **不是** System.Text.Json 库默认（库侧 MaxDepth=0 → 生效 64）——实测依据见下方 MvcEnvelopeOptions 注释。
 
     private const string Header = "# branch.oid 1234567890abcdef\n# branch.head main";
 
@@ -354,18 +356,100 @@ public class GitStatusParserTests
         Assert.Equal(2, k.Count); // 1 折叠条目 + 1 浅文件叶
     }
 
-    [Fact]
-    public void Parse_DeepPaths_HttpEnvelope_SerializesWithinDefaultMaxDepth()
+    // ---------- 出参序列化上限守卫（2026-12-12 S11：修「假阳性、永远绿」的折叠守卫） ----------
+
+    /// <summary>
+    /// 宿主出参序列化的**生效**深度上限 = 32。
+    /// <para>
+    /// 来源：ASP.NET Core MVC 的 <c>MvcJsonOptions.JsonSerializerOptions.MaxDepth</c> 默认值，
+    /// **不是** System.Text.Json 库默认（库侧 <c>MaxDepth</c> 默认 0 → 生效 64）。
+    /// 宿主 <c>ForgeSelf.Api/AppBuilder.cs</c> 的 <c>AddJsonOptions</c> 只改了 Encoder、未改 MaxDepth。
+    /// </para>
+    /// <para>
+    /// 实测依据（隔离探针 <c>.temp/s12-depthprobe/run.log</c>，本机 .NET 10.0.12 读数）：
+    /// 反射读数 <c>Microsoft.AspNetCore.Mvc.JsonOptions.JsonSerializerOptions.MaxDepth = 32</c>；
+    /// 同一包络形状下 MVC 选项与显式 <c>MaxDepth=32</c> 读数**完全一致**
+    /// （最大成功树层级 13、首个失败树层级 14）；库侧默认选项读数为
+    /// 最大成功树层级 29、首个失败树层级 30 → **14/15 段深路径都不抛错**，
+    /// 这正是此前那条「反模式回归」用裸 <c>JsonSerializer.Serialize</c> 写法**永远绿、锁不住根因**的原因。
+    /// </para>
+    /// </summary>
+    private static readonly JsonSerializerOptions MvcEnvelopeOptions = new() { MaxDepth = 32 };
+
+    /// <summary>
+    /// 反模式形状的树层数：未折叠的深树占 JSON 深度 2k+4、其标量属性落在 2k+5。
+    /// 14 层 → 标量属性落在 33 &gt; 32 → 在 MVC 生效上限下**必抛** JsonException；
+    /// 同时 14 层远低于库侧上限 64 → 一旦把上限写回 64/裸序列化，本守卫立刻红（证明它不是假阳性）。
+    /// </summary>
+    private const int UnfoldedAntipatternLevels = 14;
+
+    /// <summary>
+    /// 构造「未折叠」的深树（反模式形状）：节点 1 = 顶层目录，节点 k+1 = 节点 k 的唯一子节点，
+    /// 末节点为文件叶。形状与生产 DTO（<see cref="GitTreeNode"/> / <see cref="GitStatusGroup"/> /
+    /// <see cref="GitStatusData"/>）一致，故 JSON 深度与真实出参一致。
+    /// </summary>
+    private static GitStatusData BuildUnfoldedTree(int nodeLevels)
     {
-        // 反模式回归（修复前此测试抛 JsonException）：14/15 段深路径在 HTTP 包络
-        // Ok(new { success, data }) 的形状下，用 System.Text.Json 默认配置序列化
-        // 必须成功——修复前序列化中途超深抛异常 → 响应头已发出、连接被掐 → 前端拿到半截 JSON。
+        GitTreeNode node = new() { Type = "file", Name = "leaf.txt", Path = "leaf.txt", Status = "?" };
+        for (var k = nodeLevels; k >= 2; k--)
+        {
+            node = new GitTreeNode
+            {
+                Type = "dir",
+                Name = "d" + (k - 1),
+                Path = "d" + (k - 1),
+                Count = 1,
+                Children = [node],
+            };
+        }
+
+        return new GitStatusData
+        {
+            IsGitRepo = true,
+            Branch = "main",
+            Head = "1234567",
+            Groups =
+            [
+                new GitStatusGroup { Key = "unstaged", Label = "更改", Count = 1, Tree = [node] },
+            ],
+        };
+    }
+
+    [Fact]
+    public void Parse_DeepPaths_HttpEnvelope_SerializesWithinMvcMaxDepth32()
+    {
+        // 折叠后的树在宿主 MVC 生效上限 32 下必须序列化成功：
+        // 修复前（不折叠）14 段路径的树占 JSON 深度 32、其标量属性落在 33 → 序列化中途抛 JsonException，
+        // 此时响应头已发出、连接被掐 → 前端拿到半截 JSON。
+        // 本用例即「折叠不可回退」的守卫：一旦去掉折叠，序列化在此抛错 → 用例红。
         var deep14 = "a/b/c/d/e/f/g/h/i/j/k/l/m/n.txt";
         var deep15 = deep14 + "/o.ts";
         var data = Parse(Header + "\0? " + deep14 + "\0? " + deep15 + "\0");
-        var json = JsonSerializer.Serialize(new { success = true, data });
+
+        var json = JsonSerializer.Serialize(new { success = true, data }, MvcEnvelopeOptions);
+
         using var doc = JsonDocument.Parse(json);
         Assert.True(doc.RootElement.GetProperty("success").GetBoolean());
+
+        // 折叠确实发生：下钻到第 12 层应是 folded 目录（否则说明折叠回退，本用例的守卫已失效）
+        var node = doc.RootElement.GetProperty("data").GetProperty("groups")[0].GetProperty("tree")[0];
+        for (var i = 1; i < 12; i++) node = node.GetProperty("children")[0];
+        Assert.True(node.GetProperty("folded").GetBoolean());
+    }
+
+    [Fact]
+    public void Unfolded_DeepTree_ExceedsMvcMaxDepth32_Throws_JsonException()
+    {
+        // 反模式守卫（2026-12-12 S11 修「假阳性」）：此前本用例用裸 JsonSerializer.Serialize
+        // （库侧生效上限 64）→ 14/15 段深路径**都不抛错** → 守卫永远绿、锁不住根因。
+        // 现按宿主 MVC 的生效上限 32 复刻「未折叠」的深树：未折叠的 14 层树占 JSON 深度 32、
+        // 其标量属性落在 33 > 32 → **必抛** JsonException。
+        // 反证：把上限写回 64（或改回裸序列化）→ 14 层树不再抛错 → 本用例立刻红。
+        var unfolded = BuildUnfoldedTree(UnfoldedAntipatternLevels);
+
+        var ex = Assert.Throws<JsonException>(
+            () => JsonSerializer.Serialize(new { success = true, data = unfolded }, MvcEnvelopeOptions));
+        Assert.Contains("depth", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     // ---------- 需求 05-git-remote：branch.upstream / branch.ab 头解析 ----------

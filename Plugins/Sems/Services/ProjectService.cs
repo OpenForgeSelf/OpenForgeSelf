@@ -38,6 +38,15 @@ public class SemsResult<T>
     /// <summary>结果数据（失败时为默认值）。</summary>
     public T? Data { get; init; }
 
+    /// <summary>
+    /// 写操作已成功、但操作后的状态回读失败（S4「写与读解耦」）。
+    /// <c>true</c> = 写已落地，<c>data</c> 只是兜底值（可能不是最新），前端应单独再触发一次刷新。
+    /// </summary>
+    public bool RefreshFailed { get; init; }
+
+    /// <summary>回读失败的中文提示（可展示给用户）；正常路径为 null。</summary>
+    public string? RefreshMessage { get; init; }
+
     /// <summary>是否成功。</summary>
     public bool Success => Status == SemsOpStatus.Ok;
 
@@ -58,6 +67,14 @@ public class SemsResult<T>
 
     /// <summary>失败。</summary>
     public static SemsResult<T> Fail(SemsOpStatus status, string? error) => new() { Status = status, Error = error };
+
+    /// <summary>
+    /// 写已落地、但回读失败（S4 写与读解耦）：仍是<b>成功</b>（success=true / HTTP 200），
+    /// 只把「状态刷新失败」作为提示附上（<see cref="RefreshFailed"/> + <see cref="RefreshMessage"/>）。
+    /// 绝不能因为回读失败把已落地的写操作报成失败——否则用户重试会拿到 409 / 误判远端没推上去。
+    /// </summary>
+    public static SemsResult<T> OkWithRefreshFailure(T? data, string? refreshMessage) =>
+        new() { Status = SemsOpStatus.Ok, Data = data, RefreshFailed = true, RefreshMessage = refreshMessage };
 }
 
 /// <summary>目录浏览条目（仅目录，不含文件）。</summary>
@@ -99,6 +116,13 @@ public interface IProjectService
 
     /// <summary>全部已登记项目（按最近活动倒序）。接缝不可用返回空列表（降级，不抛）。</summary>
     List<ProjectInfo> GetProjects();
+
+    /// <summary>
+    /// 按 id 直取项目（含运行命令）；不存在返回 null。
+    /// <b>N+1 修复入口（S8）</b>：<see cref="GetProjects"/> 是「全表 + 每项目一次 GetCommands」，
+    /// 按 id 取单个项目必须走本方法（宿主注册表单条查询即含命令），否则项目数一多查询数线性膨胀。
+    /// </summary>
+    ProjectInfo? GetProject(int id);
 
     /// <summary>项目数（供首页统计）。</summary>
     int Count { get; }
@@ -171,6 +195,18 @@ public class ProjectService : IProjectService
         foreach (var project in all)
             project.Commands = registry.GetCommands(project.Id);
         return all;
+    }
+
+    /// <summary>
+    /// 按 id 直取项目（含运行命令）——N+1 修复（S8）。
+    /// 宿主 <see cref="IProjectRegistry.Get"/> 单条查询即附带该项目的命令，
+    /// 与 <see cref="GetProjects"/> 的「全表 + N 次 GetCommands」相比，查询数与项目总数无关。
+    /// </summary>
+    public ProjectInfo? GetProject(int id)
+    {
+        var registry = Registry;
+        if (registry == null) return null;
+        return registry.Get(id);
     }
 
     public SemsResult<ProjectInfo> Register(string root, string? name = null)

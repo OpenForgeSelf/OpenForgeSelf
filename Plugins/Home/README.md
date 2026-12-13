@@ -14,7 +14,7 @@
 - 构建入口 `web/dist/index.js`，样式 `web/dist/style.css`。
 - `web/src/index.ts` 默认导出 `views: ['HomeView']`，与 `plugin.json.frontend.views` 对齐。
 - `web/vite.config.ts` 的 `rollupOptions.external` 必须含 `vue` / `vue-router` / `pinia` / `element-plus`，由宿主 import map 解析到**同一实例**，防止 Vue 双实例。
-- `web/dist/` 由 `pnpm build` 生成，已被 `web/.gitignore` 忽略，**不入库**；源码在 `web/src/`，发布时宿主构建。
+- `web/dist/` 由 `pwsh scripts/build-plugin-web.ps1 -Plugin Home`（出树构建）生成，已被 `web/.gitignore` 忽略，**不入库**；源码在 `web/src/`，发布时宿主构建。
 
 ## 导航桥契约
 
@@ -48,7 +48,7 @@
 
 ## 发布部署
 
-- 构建：`cd web && pnpm build` → 产物 `web/dist/`。
+- 构建：`pwsh scripts/build-plugin-web.ps1 -Plugin Home` → 产物 `web/dist/index.js` + `web/dist/style.css`。
 - 部署：拷贝到运行宿主 `Plugins/Home/web/dist/`。宿主静态服务直读磁盘、`no-cache`，**无需重启即时生效**。
 - 版本：改 `plugin.json.Version`；`frontend` 块 `entry` 固定 `web/dist/index.js`。
 

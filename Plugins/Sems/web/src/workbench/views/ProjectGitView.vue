@@ -8,21 +8,50 @@
  * 获取（fetch）/ 拉取（pull --ff-only）/ 推送（push，确认弹窗），操作后回读刷新计数。
  * 「分支管理」页签：本地分支列表（标识当前）+ 创建 / 切换 / 安全删除（GitBranchesView）。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { ic } from '../icons'
 import { currentProject, go } from '../workbenchStore'
 import {
   getGitStatus, fetchGitRemote, pushGitRemote, pullGitRemote,
+  refreshFailedOf, refreshMessageOf,
   type GitStatusData, type GitTreeNode,
 } from '../../gitApi'
 import { confirmDialog } from '../../confirm'
 import { errorMessage, pushBranchMessage, runWithConfirm } from '../../confirmOps'
+import { showToast } from '../../toast'
 import GitBranchesView from './GitBranchesView.vue'
 import { ElButton } from 'element-plus'
 
 type GitTab = 'changes' | 'branches'
+/** 页签顺序（方向键循环切换用）。 */
+const TABS: GitTab[] = ['changes', 'branches']
 /** 默认显示「改动」页签（需求 04-git-branches B-FR1）。 */
 const tab = ref<GitTab>('changes')
+/** 页签容器：方向键切换后把焦点移到新选中页签。 */
+const tabList = ref<HTMLElement | null>(null)
+
+/**
+ * 选中页签。roving tabindex：只有选中页签在 Tab 序内（未选中 tabindex=-1），
+ * 配合 aria-controls 指向对应面板 id。
+ */
+function selectTab(t: GitTab, moveFocus = false): void {
+  tab.value = t
+  if (moveFocus) void nextTick(() => focusSelectedTab())
+}
+
+/** 焦点移到当前选中页签（方向键切换后保持焦点连续）。 */
+function focusSelectedTab(): void {
+  tabList.value?.querySelector<HTMLElement>('.git-tab[aria-selected="true"]')?.focus()
+}
+
+/**
+ * 左右方向键在页签间循环切换并移动焦点
+ * （WAI-ARIA tabs 模式；范式抄 Plugins/DesignSystem/web/src/shell/ModeBar.vue）。
+ */
+function moveTab(step: number): void {
+  const i = TABS.indexOf(tab.value)
+  selectTab(TABS[(i + step + TABS.length) % TABS.length], true)
+}
 
 const p = computed(() => currentProject())
 const loading = ref(false)
@@ -125,8 +154,11 @@ const pendingCount = computed(() => (unstaged.value?.count ?? 0) + (staged.value
 
 /** 远端操作进行中（fetch/push/pull 共用互斥，避免并发网络操作）。 */
 const opBusy = ref(false)
-/** 操作留痕：成功/失败各一条，下次操作覆盖（§3.4「操作成败可见」）。 */
-const opNote = ref<{ kind: 'ok' | 'err'; text: string } | null>(null)
+/**
+ * 远端操作失败留痕（常驻，可关闭；§3.4「操作成败可见」）。
+ * 成功走 toast —— 与同页分支管理（GitBranchesView）同一反馈范式，避免同一页两套反馈。
+ */
+const opError = ref<string | null>(null)
 
 /** 把操作返回的刷新状态落回视图（与 refresh 同口径：重建首层展开）。 */
 function applyFreshStatus(d: GitStatusData) {
@@ -134,18 +166,44 @@ function applyFreshStatus(d: GitStatusData) {
   applyExpandDefaults(d)
 }
 
+/**
+ * 远端操作「已提交但状态刷新失败」的统一处理（S4 写与读解耦）。
+ *
+ * 后端语义：git 命令**已落地**（success=true），只是操作后的状态回读失败 →
+ * 返回的是**兜底状态**（两组空分组、计数全空）。若界面直接铺上去，用户会看到
+ * 「0 项待提交」「无变更」——误以为远端没推上去（真去重试 → 可能引发二次副作用）。
+ *
+ * 这里做两件事：
+ * 1. toast 明确告知「已提交，但状态刷新失败：<原因>」；
+ * 2. **单独再触发一次**状态刷新（GET /git/status）——用真实状态覆盖兜底值。
+ *
+ * @param d 写操作返回的状态数据
+ * @param action 文案里的动作名（如「推送」）
+ */
+function handleRefreshFailed(d: GitStatusData | undefined, action: string): boolean {
+  if (!refreshFailedOf(d)) return false
+  const reason = refreshMessageOf(d, '请手动刷新 Git 状态后确认。')
+  showToast(`${action}已提交，但状态刷新失败：${reason}`, 'warning')
+  // 兜底状态不可信 → 单独再取一次真实状态
+  void refresh()
+  return true
+}
+
 /** 获取 / 拉取（无破坏性，不弹确认；无上游时按钮已禁用，这里兜底拦一道）。 */
 async function runRemoteOp(kind: 'fetch' | 'pull') {
   const project = p.value
   if (!project || opBusy.value || !data.value?.upstream) return
   opBusy.value = true
-  opNote.value = null
+  opError.value = null
   try {
     const fresh = kind === 'fetch' ? await fetchGitRemote(project.id) : await pullGitRemote(project.id)
     applyFreshStatus(fresh)
-    opNote.value = { kind: 'ok', text: kind === 'fetch' ? '已获取，↑↓ 计数已按远端刷新' : '已拉取并快进合并' }
+    if (!handleRefreshFailed(fresh, kind === 'fetch' ? '获取' : '拉取')) {
+      showToast(kind === 'fetch' ? '已获取，↑↓ 计数已按远端刷新' : '已拉取并快进合并', 'success')
+    }
   } catch (e) {
-    opNote.value = { kind: 'err', text: errorMessage(e) }
+    opError.value = errorMessage(e)
+    showToast(`${kind === 'fetch' ? '获取' : '拉取'}失败：${opError.value}`, 'error')
   } finally {
     opBusy.value = false
   }
@@ -163,10 +221,14 @@ async function doPush() {
   })
   if (result.outcome === 'cancelled') return
   if (result.outcome === 'done') {
-    applyFreshStatus(result.data as GitStatusData)
-    opNote.value = { kind: 'ok', text: '已推送，↑ 计数已归零' }
+    const fresh = result.data as GitStatusData
+    applyFreshStatus(fresh)
+    if (!handleRefreshFailed(fresh, '推送')) {
+      showToast('已推送，↑ 计数已归零', 'success')
+    }
   } else {
-    opNote.value = { kind: 'err', text: result.error ?? '推送失败' }
+    opError.value = result.error ?? '推送失败'
+    showToast(`推送失败：${opError.value}`, 'error')
   }
 }
 </script>
@@ -187,19 +249,37 @@ async function doPush() {
     </div>
   </div>
 
-  <!-- 页签：改动（默认）/ 分支管理 -->
-  <div class="git-tabs" role="tablist" aria-label="Git 视图页签">
-    <button class="git-tab" :class="{ selected: tab === 'changes' }" role="tab" data-test="git-tab-changes"
-            :aria-selected="tab === 'changes'" @click="tab = 'changes'">
+  <!-- 页签：改动（默认）/ 分支管理（WAI-ARIA tabs：aria-controls + roving tabindex + 方向键切换） -->
+  <div ref="tabList" class="git-tabs" role="tablist" aria-label="Git 视图页签">
+    <button id="git-tab-changes" type="button" class="git-tab" :class="{ selected: tab === 'changes' }"
+            role="tab" data-test="git-tab-changes"
+            :aria-selected="tab === 'changes'"
+            aria-controls="git-panel-changes"
+            :tabindex="tab === 'changes' ? 0 : -1"
+            @click="selectTab('changes')"
+            @keydown.left.prevent="moveTab(-1)"
+            @keydown.right.prevent="moveTab(1)"
+            @keydown.home.prevent="selectTab(TABS[0], true)"
+            @keydown.end.prevent="selectTab(TABS[TABS.length - 1], true)">
       改动
     </button>
-    <button class="git-tab" :class="{ selected: tab === 'branches' }" role="tab" data-test="git-tab-branches"
-            :aria-selected="tab === 'branches'" @click="tab = 'branches'">
+    <button id="git-tab-branches" type="button" class="git-tab" :class="{ selected: tab === 'branches' }"
+            role="tab" data-test="git-tab-branches"
+            :aria-selected="tab === 'branches'"
+            aria-controls="git-panel-branches"
+            :tabindex="tab === 'branches' ? 0 : -1"
+            @click="selectTab('branches')"
+            @keydown.left.prevent="moveTab(-1)"
+            @keydown.right.prevent="moveTab(1)"
+            @keydown.home.prevent="selectTab(TABS[0], true)"
+            @keydown.end.prevent="selectTab(TABS[TABS.length - 1], true)">
       分支管理
     </button>
   </div>
 
-  <div v-if="tab === 'changes'" class="proj-canvas">
+  <!-- 面板：两个 tabpanel 常驻 DOM（v-show 隐藏），保证 aria-controls 指向的 id 始终存在 -->
+  <div v-show="tab === 'changes'" id="git-panel-changes" role="tabpanel" aria-labelledby="git-tab-changes"
+       class="proj-canvas">
     <div v-if="loading && !data" class="git-empty">读取 Git 状态中…</div>
     <div v-else-if="loadError" class="git-empty git-warn">读取失败：{{ loadError }}</div>
     <div v-else-if="unavailable" class="git-empty">{{ unavailable }}</div>
@@ -236,9 +316,12 @@ async function doPush() {
         </span>
       </div>
 
-      <div v-if="opNote" class="git-opnote" data-test="git-op-note"
-           :class="opNote.kind === 'ok' ? 'git-opnote--ok' : 'git-opnote--err'">
-        {{ opNote.text }}
+      <!-- 远端操作失败留痕（常驻，可关闭）；成功走 toast，与分支管理同一反馈范式 -->
+      <div v-if="opError" class="git-op-error" data-test="git-op-error">
+        <span class="git-op-error__text">{{ opError }}</span>
+        <el-button text class="git-op-error__close" aria-label="关闭错误提示" @click="opError = null">
+          <span v-html="ic('close', 'sm')"></span>
+        </el-button>
       </div>
 
       <div v-if="truncNote" class="git-truncated">{{ truncNote }}</div>
@@ -277,15 +360,23 @@ async function doPush() {
     </template>
   </div>
 
-  <GitBranchesView v-else ref="branchesView" />
+  <!-- 分支管理面板：外壳常驻（aria-controls 目标 id），子组件仍按需挂载（不预取分支数据） -->
+  <div v-show="tab === 'branches'" id="git-panel-branches" role="tabpanel" aria-labelledby="git-tab-branches"
+       class="git-panel">
+    <GitBranchesView v-if="tab === 'branches'" ref="branchesView" />
+  </div>
 </template>
 
 <style scoped>
 .proj-tools { display: flex; align-items: center; gap: 8px; }
+/* 页签条：flex:none 防止在纵向 flex 列里被压缩（PC-019 家族） */
 .git-tabs {
   display: flex; gap: 2px; padding: 0 24px; background: var(--el-bg-color);
   border-bottom: 1px solid var(--el-border-color);
+  flex: none;
 }
+/* 分支管理面板外壳：透传高度/滚动（子组件自带 .proj-canvas） */
+.git-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .git-tab {
   appearance: none; background: none; border: none; cursor: pointer;
   font: inherit; font-size: 13px; font-weight: 500; color: var(--el-text-color-secondary);
@@ -302,11 +393,11 @@ async function doPush() {
 .git-meta { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .git-branch { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
 .git-branch--detached { font-weight: 400; opacity: .7; }
-.git-head { opacity: .55; font-family: ui-monospace, monospace; font-size: 12px; }
+.git-head { color: var(--el-text-color-secondary); font-family: ui-monospace, monospace; font-size: 12px; }
 /* ↑↓ 同步徽标（需求 05）：↑ 待推送 / ↓ 待拉取；无上游显示占位说明 */
 .git-sync { display: inline-flex; gap: 4px; }
 .git-sync__up, .git-sync__down {
-  min-width: 20px; text-align: center; border-radius: 999px;
+  min-width: 20px; text-align: center; border-radius: var(--radius-md);
   font-size: 12px; font-weight: 600; padding: 1px 7px;
 }
 .git-sync__up { background: var(--gold-tint); color: var(--gold-400); }
@@ -314,21 +405,21 @@ async function doPush() {
   background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
   color: var(--el-color-primary);
 }
-.git-sync-none { font-size: 12px; opacity: .55; }
+.git-sync-none { font-size: 12px; color: var(--el-text-color-secondary); }
 .git-pending { font-size: 12px; opacity: .65; }
 .git-ops { margin-left: auto; display: inline-flex; gap: 8px; }
 .git-ops__wrap { display: inline-flex; }
 /* disabled 按钮吞鼠标事件会让 span 的 title 失效，pointer-events 交还父级 */
 .git-ops__wrap .el-button.is-disabled { pointer-events: none; }
-.git-opnote { margin-bottom: 10px; padding: 6px 10px; border-radius: 6px; font-size: 12px; }
-.git-opnote--ok {
-  background: color-mix(in srgb, var(--el-color-success) 12%, transparent);
-  color: var(--el-color-success);
-}
-.git-opnote--err {
-  background: color-mix(in srgb, var(--el-color-danger) 10%, transparent);
+/* 远端失败留痕：与分支管理 .br-error 同一范式（页内常驻 + 可关闭） */
+.git-op-error {
+  display: flex; align-items: flex-start; gap: 8px; margin: 10px 0;
+  padding: 8px 10px; border-radius: var(--radius-md); font-size: 13px; line-height: 1.55;
+  background: color-mix(in srgb, var(--el-color-danger) 8%, transparent);
   color: var(--el-color-danger);
 }
+.git-op-error__text { flex: 1; white-space: pre-wrap; word-break: break-all; }
+.git-op-error__close { color: var(--el-color-danger); min-height: 20px; height: 20px; }
 .git-truncated {
   margin-bottom: 10px; padding: 6px 10px; border-radius: 6px;
   background: var(--gold-tint);
@@ -338,7 +429,7 @@ async function doPush() {
 .git-group__head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
 .git-group__label { font-weight: 600; }
 .git-group__count {
-  min-width: 20px; text-align: center; border-radius: 999px;
+  min-width: 20px; text-align: center; border-radius: var(--radius-md);
   background: var(--gold-tint);
   font-size: 12px; padding: 1px 7px;
 }
@@ -353,8 +444,8 @@ async function doPush() {
 .git-row:not(.git-row--dir) .git-row__chev { visibility: hidden; }
 .git-row.is-open > .git-row__chev :deep(svg) { transform: rotate(180deg); }
 .git-row__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.git-row__old { opacity: .5; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.git-row__count { margin-left: auto; opacity: .55; font-size: 12px; }
+.git-row__old { color: var(--el-text-color-secondary); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.git-row__count { margin-left: auto; color: var(--el-text-color-secondary); font-size: 12px; }
 /* 深目录折叠（2026-12-10）：折叠目录不可展开（深层不返回），徽标说明深层条目数 */
 .git-row.is-folded { cursor: default; }
 .git-row.is-folded .git-row__chev { visibility: hidden; }
@@ -373,6 +464,14 @@ async function doPush() {
 .st-R { background: color-mix(in srgb, var(--cinnabar-400) 10%, transparent); color: var(--cinnabar-400); }
 .st-U { background: color-mix(in srgb, var(--el-color-warning) 12%, transparent); color: var(--el-color-warning); }
 .st-\? { background: var(--gold-tint); opacity: .8; }
-.spin { animation: git-spin 1s linear infinite; }
+/* 图标由 v-html 注入（ic() 生成的 <svg class="ic spin">），拿不到 scoped 的 data-v 属性
+   → scoped 下的 .spin 会编译成 .spin[data-v-xxx]，永远匹配不到（2026-12-13 S6 实测：
+   animationName=none、getAnimations().length=0）。必须用 :deep 命中注入的 svg。 */
+:deep(svg.ic.spin) { animation: git-spin 1s linear infinite; }
 @keyframes git-spin { to { transform: rotate(360deg); } }
+/* 动效降级（2026-12-13 S6）：范式抄 DbAdmin/DbAdminView.vue 与 AgentHub/AgentHubConversation.vue */
+@media (prefers-reduced-motion: reduce) {
+  :deep(svg.ic.spin) { animation: none; }
+  .git-row__chev { transition: none; }
+}
 </style>

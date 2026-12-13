@@ -6,7 +6,7 @@
 .DESCRIPTION
   build.ps1 全量发布只构建宿主前端（ForgeSelf.Web），不构建插件前端。
   本脚本补齐这个缺口：
-    1) 若插件含 web/package.json -> pnpm install(缺 node_modules 时) + pnpm run build
+    1) 若插件含 web/package.json -> scripts/build-plugin-web.ps1 出树构建（宿主 vite 驱动，产物 web/dist）
     2) 调用 .agents/skills/plugin-publish-verify/scripts/run-plugin-publish-verify.ps1
        （全量发布 -> 确保 publish 宿主 -> 单插件发布 -> 覆盖触发热重载 -> 验证）
 
@@ -40,19 +40,24 @@ $pluginDir = Join-Path $repoRoot "Plugins/$Plugin"
 if (-not (Test-Path $pluginDir)) { throw "plugin dir not found: $pluginDir" }
 
 # ---- 1) 插件前端构建（build.ps1 不覆盖这一步）----
+# 2026-12-13：插件 web 的本地 build 脚本与独立 devDeps 已被上游删除（12-03 bdb844ff），
+# 旧的「pnpm install + pnpm run build」必然失败（ERR_PNPM_NO_SCRIPT）。
+# 改走统一出树通道 scripts/build-plugin-web.ps1（宿主 vite 驱动，cwd=ForgeSelf.Web），
+# 与 scripts/release/build-frontend.ps1 的插件段同源；产物落点不变：Plugins/<Plugin>/web/dist/。
 $webDir = Join-Path $pluginDir 'web'
 if (Test-Path (Join-Path $webDir 'package.json')) {
     Write-Host "[1/2] plugin frontend build: $webDir" -ForegroundColor Cyan
-    Push-Location $webDir
-    try {
-        if (-not (Test-Path (Join-Path $webDir 'node_modules'))) {
-            Write-Host "  node_modules missing -> pnpm install"
-            & pnpm install
-            if ($LASTEXITCODE -ne 0) { throw "pnpm install failed (exit=$LASTEXITCODE)" }
-        }
-        & pnpm run build
-        if ($LASTEXITCODE -ne 0) { throw "pnpm build failed (exit=$LASTEXITCODE)" }
-    } finally { Pop-Location }
+    $buildWeb = Join-Path $repoRoot 'scripts/build-plugin-web.ps1'
+    if (-not (Test-Path $buildWeb)) { throw "build script not found: $buildWeb" }
+    # 出树构建用宿主树的依赖（vite 等）。宿主依赖缺失时给出可执行报错；
+    # 此处不跑 pnpm install：宿主 node_modules 的 store 版本可能与当前 pnpm 不一致，
+    # install 可能触发 purge 删掉用户 node_modules——宿主依赖由发布链 build-frontend.ps1 负责补。
+    $hostVite = Join-Path $repoRoot 'ForgeSelf.Web/node_modules/vite/bin/vite.js'
+    if (-not (Test-Path $hostVite)) {
+        throw "host frontend deps missing ($hostVite) -> run: pnpm install --dir ForgeSelf.Web"
+    }
+    & pwsh -NoProfile -ExecutionPolicy Bypass -File $buildWeb -Plugin (Split-Path $pluginDir -Leaf)
+    if ($LASTEXITCODE -ne 0) { throw "plugin web build failed (exit=$LASTEXITCODE)" }
     Write-Host "  dist ready: $(Join-Path $webDir 'dist')" -ForegroundColor Green
 } else {
     Write-Host "[1/2] no web/package.json - skip frontend build" -ForegroundColor Gray

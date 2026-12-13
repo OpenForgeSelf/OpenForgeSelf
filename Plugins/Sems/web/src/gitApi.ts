@@ -48,6 +48,13 @@ export interface GitStatusData {
   groups: GitStatusGroup[]
   /** 超过上限 500 被截断（G-AC9.4） */
   truncated: boolean
+  /**
+   * S4「写与读解耦」：写操作已落地、但操作后的状态回读失败。
+   * true = 写**成功**，但本对象只是兜底值（groups 为空、计数全空）——界面须提示用户并单独再刷一次。
+   */
+  refreshFailed?: boolean
+  /** 回读失败时的中文提示（可展示给用户）；正常路径为 undefined。 */
+  refreshMessage?: string
 }
 
 export interface GitStatusResult {
@@ -68,6 +75,51 @@ function isStatusData(resp: unknown): resp is GitStatusData {
   return !!resp && typeof resp === 'object' && Array.isArray((resp as GitStatusData).groups)
 }
 
+/* ------------------------------------------------------------------ *
+ * 展示前脱敏（S10 安全缺陷）
+ * 界面只展示后端给的**分类文案**（后端 GitRemoteErrors / GitBranchErrors 已把
+ * git stderr 归类、不回显原文）；这里再兜一层，把可能混入的 URL 内嵌凭据
+ * 与本机绝对路径遮掉（规则与后端 GitErrorSanitizer 同口径）。
+ * ------------------------------------------------------------------ */
+
+/** URL 凭据段占位：userinfo 整段替换（不只遮密码）。 */
+const CREDENTIAL_PLACEHOLDER = '***'
+/** 本机绝对路径占位（避免泄漏盘符与用户名）。 */
+const PATH_PLACEHOLDER = '<项目根>'
+
+/** URL 内嵌凭据：scheme://<userinfo>@ → scheme://***@。 */
+function maskUrlCredentials(text: string): string {
+  return text.replace(/:\/\/[^\s/@'"<>]+@/g, () => `://${CREDENTIAL_PLACEHOLDER}@`)
+}
+
+/**
+ * Windows 盘符绝对路径（<盘符>:\... / <盘符>:/...）。
+ * 前一个字符是字母数字下划线时视为 URL 片段（如 https: 的 s:），不动。
+ */
+function maskWindowsPath(text: string): string {
+  return text.replace(/[A-Za-z]:[\\/][^\r\n'"<>]*/g, (m: string, offset: number, full: string) => {
+    const prev = offset > 0 ? full.charAt(offset - 1) : ''
+    return /[A-Za-z0-9_]/.test(prev) ? m : PATH_PLACEHOLDER
+  })
+}
+
+/**
+ * POSIX / MSYS 绝对路径（斜杠起始的多段系统路径）。
+ * 前一个字符是字母数字下划线或 :/ 时视为 URL 路径段，不动。
+ */
+function maskPosixPath(text: string): string {
+  return text.replace(/\/(?:[^\s/'"<>\\]+\/)+[^\r\n'"<>]*/g, (m: string, offset: number, full: string) => {
+    const prev = offset > 0 ? full.charAt(offset - 1) : ''
+    return /[A-Za-z0-9_:/\\]/.test(prev) ? m : PATH_PLACEHOLDER
+  })
+}
+
+/** 展示前脱敏：URL 内嵌凭据 → ://***@；本机绝对路径 → <项目根>；其余原样保留。 */
+export function sanitizeGitMessage(message: string): string {
+  if (!message) return message
+  return maskPosixPath(maskWindowsPath(maskUrlCredentials(message)))
+}
+
 export async function getGitStatus(projectId: number): Promise<GitStatusResult> {
   // http.ts request() 已解封 {success, data} → data（G-AC1.1）；success=false 无 data 字段时原样透传。
   const resp = await apiGet<GitStatusData | GitUnavailable>(`/api/projects/${projectId}/git/status`)
@@ -75,7 +127,7 @@ export async function getGitStatus(projectId: number): Promise<GitStatusResult> 
     return { available: true, data: resp }
   }
   if (resp && typeof resp === 'object' && (resp as GitUnavailable).success === false) {
-    return { available: false, reason: (resp as GitUnavailable).message ?? 'Git 状态不可用' }
+    return { available: false, reason: sanitizeGitMessage((resp as GitUnavailable).message ?? 'Git 状态不可用') }
   }
   if (resp && typeof resp === 'object' && (resp as { data?: GitStatusData }).data) {
     // 防御：http.ts 未解封时兜底取 data
@@ -101,6 +153,13 @@ export interface GitBranchListData {
   branches: GitBranchInfo[]
   /** HEAD 游离（detached）：有分支但无一为当前 */
   detached: boolean
+  /**
+   * S4「写与读解耦」：写操作已落地、但操作后的列表回读失败。
+   * true = 写**成功**，但 branches 只是兜底值（可能是空列表）——界面须提示用户并单独再刷一次列表。
+   */
+  refreshFailed?: boolean
+  /** 回读失败时的中文提示（可展示给用户）；正常路径为 undefined。 */
+  refreshMessage?: string
 }
 
 export interface GitBranchListResult {
@@ -114,23 +173,61 @@ function isBranchList(resp: unknown): resp is GitBranchListData {
   return !!resp && typeof resp === 'object' && Array.isArray((resp as GitBranchListData).branches)
 }
 
-/** 写操作统一拆包：成功返回刷新后的列表；success=false（200 设计内不可用）转抛中文原因。 */
+/**
+ * 写操作统一拆包：成功返回刷新后的列表；success=false（200 设计内不可用）转抛中文原因。
+ *
+ * 「刷新失败」元信息（S4）在两条来源上取，data 自带的优先、信封的补位：
+ * - 分支路径：后端把 refreshFailed / refreshMessage 写进 data（GitBranchListData）；
+ * - 远端路径：只在信封上 → http.ts 拆封时已搬到 data。
+ * 兼容路径（http.ts 未解封、data 套在 resp.data 里）时，从信封补位。
+ */
 function unwrapBranchOp(resp: unknown, fallback: string): GitBranchListData {
   if (isBranchList(resp)) return resp
   if (resp && typeof resp === 'object' && (resp as GitUnavailable).success === false) {
-    throw new Error((resp as GitUnavailable).message ?? fallback)
+    throw new Error(sanitizeGitMessage((resp as GitUnavailable).message ?? fallback))
   }
-  if (isBranchList((resp as { data?: unknown })?.data)) {
-    return (resp as { data: GitBranchListData }).data
+  const inner = (resp as { data?: unknown })?.data
+  if (isBranchList(inner)) {
+    const d = inner as GitBranchListData
+    const env = (resp ?? {}) as { refreshFailed?: boolean; refreshMessage?: string }
+    if (d.refreshFailed === undefined && env.refreshFailed !== undefined) {
+      return { ...d, refreshFailed: env.refreshFailed, refreshMessage: d.refreshMessage ?? env.refreshMessage }
+    }
+    return d
   }
   throw new Error(`${fallback}：后端未返回分支数据`)
+}
+
+/**
+ * 写操作结果的「刷新失败」判据（S4 写与读解耦）。
+ *
+ * 后端在写成功但回读失败时返回 success=true，并带 refreshFailed / refreshMessage：
+ * - 分支路径：字段同时在 data 内（GitBranchListData.RefreshFailed）与信封上；
+ * - 远端路径：字段只在信封上（GitStatusData 无此字段）→ http.ts 已把它们搬到 data 上。
+ * 两种路径统一从 data 上读；都没有 → 视为刷新正常。
+ */
+export function refreshFailedOf(d: { refreshFailed?: boolean } | undefined): boolean {
+  return d?.refreshFailed === true
+}
+
+/**
+ * 刷新失败的**原因**部分（不含「已X，但状态刷新失败：」前缀）。
+ *
+ * 后端原文形如「已创建分支，但状态刷新失败：xxx。请手动刷新分支列表后确认。」——
+ * 前端自己要拼「已提交，但状态刷新失败：」这句统一文案，直接用原文会重复，
+ * 故剥掉前导从句只取原因；后端没给原因时用兜底（不编造原因）。
+ */
+export function refreshMessageOf(d: { refreshMessage?: string } | undefined, fallback: string): string {
+  const m = d?.refreshMessage?.trim()
+  if (!m) return fallback
+  return m.replace(/^已[^，]*，但状态刷新失败：/, '')
 }
 
 export async function getGitBranches(projectId: number): Promise<GitBranchListResult> {
   const resp = await apiGet<GitBranchListData | GitUnavailable>(`/api/projects/${projectId}/git/branches`)
   if (isBranchList(resp)) return { available: true, data: resp }
   if (resp && typeof resp === 'object' && (resp as GitUnavailable).success === false) {
-    return { available: false, reason: (resp as GitUnavailable).message ?? 'Git 分支不可用' }
+    return { available: false, reason: sanitizeGitMessage((resp as GitUnavailable).message ?? 'Git 分支不可用') }
   }
   if (isBranchList((resp as { data?: unknown })?.data)) {
     // 防御：http.ts 未解封时兜底取 data
@@ -168,15 +265,25 @@ export async function deleteGitBranch(projectId: number, name: string): Promise<
  * 设计内不可用（200 + success=false，含 push 被拒 / 分叉 / 认证失败等分类文案）转抛中文原因。
  * ------------------------------------------------------------------ */
 
-/** 远端操作统一拆包：成功返回刷新后状态；success=false 转抛后端中文分类文案。 */
+/**
+ * 远端操作统一拆包：成功返回刷新后状态；success=false 转抛后端中文分类文案。
+ *
+ * 「刷新失败」元信息（S4）：远端路径的 refreshFailed / refreshMessage **只在信封上**
+ * （GitStatusData 无此字段）→ http.ts 拆封时已搬到 data 上；兼容路径（未解封）从信封补位。
+ */
 function unwrapRemoteOp(resp: unknown, fallback: string): GitStatusData {
   if (isStatusData(resp)) return resp
   if (resp && typeof resp === 'object' && (resp as GitUnavailable).success === false) {
-    throw new Error((resp as GitUnavailable).message ?? fallback)
+    throw new Error(sanitizeGitMessage((resp as GitUnavailable).message ?? fallback))
   }
-  if (isStatusData((resp as { data?: unknown })?.data)) {
-    // 防御：http.ts 未解封时兜底取 data
-    return (resp as { data: GitStatusData }).data
+  const inner = (resp as { data?: unknown })?.data
+  if (isStatusData(inner)) {
+    const d = inner as GitStatusData
+    const env = (resp ?? {}) as { refreshFailed?: boolean; refreshMessage?: string }
+    if (d.refreshFailed === undefined && env.refreshFailed !== undefined) {
+      return { ...d, refreshFailed: env.refreshFailed, refreshMessage: d.refreshMessage ?? env.refreshMessage }
+    }
+    return d
   }
   throw new Error(`${fallback}：后端未返回 Git 状态`)
 }
@@ -239,7 +346,7 @@ export async function getGitBranchCommits(
     `/api/projects/${projectId}/git/branches/commits?${qs}`)
   if (isCommitList(resp)) return resp
   if (resp && typeof resp === 'object' && (resp as GitUnavailable).success === false) {
-    throw new Error((resp as GitUnavailable).message ?? '读取提交历史失败')
+    throw new Error(sanitizeGitMessage((resp as GitUnavailable).message ?? '读取提交历史失败'))
   }
   if (isCommitList((resp as { data?: unknown })?.data)) {
     // 防御：http.ts 未解封时兜底取 data

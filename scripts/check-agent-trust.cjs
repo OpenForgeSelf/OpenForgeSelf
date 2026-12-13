@@ -240,6 +240,28 @@ function checkBoundaries(repoRoot, violations) {
   }
 }
 
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// 登记项的「实现定义」匹配：
+//   kind=async（默认，沿用原口径）：`async Task ... Symbol(`。
+//   kind=sync：同步方法声明（访问修饰符 + 返回类型 + 符号 + '('）→ 同步写入方也能登记。
+//     刻意不匹配「调用点」与「接口声明」（接口无访问修饰符）→ 既能登记同步写入方，
+//     又仍能查出第二处实现（同步写入方的单写者约束不被削弱）。
+function definitionPattern(symbol, kind) {
+  const escaped = escapeRegExp(symbol);
+  if (kind === 'sync') {
+    return new RegExp(
+      '^[ \\t]*(?:public|internal|private|protected)\\s+'
+      + '(?:(?:static|sealed|override|virtual|async|new|partial|extern|unsafe)\\s+)*'
+      + `(?:[A-Za-z_][\\w<>,\\[\\]\\.?]*\\s+)+${escaped}\\s*(?:<[^>\\n]*>)?\\s*\\(`,
+      'm',
+    );
+  }
+  return new RegExp(`${'\\' + 'b'}async\\s+Task(?:<[^>]+>)?\\s+${escaped}\\s*\\(`);
+}
+
 function checkWriters(repoRoot, violations, product) {
   const registryPath = path.join(repoRoot, 'scripts', 'agent-trust', 'persistence-writers.json');
   if (!exists(registryPath)) {
@@ -265,6 +287,11 @@ function checkWriters(repoRoot, violations, product) {
     }
   }
   const definitions = new Map();
+  const patterns = new Map();
+  for (const store of stores) {
+    if (!store.symbol) continue;
+    patterns.set(store.symbol, definitionPattern(store.symbol, store.kind));
+  }
   walkCode(repoRoot, (file) => {
     if (!file.endsWith('.cs')) return;
     const relPath = rel(repoRoot, file);
@@ -272,9 +299,7 @@ function checkWriters(repoRoot, violations, product) {
     const text = readText(file);
     for (const store of stores) {
       if (!store.symbol) continue;
-      const boundary = '\\' + 'b';
-      const ws = '\\' + 's';
-      const re = new RegExp(`${boundary}async${ws}+Task(?:<[^>]+>)?${ws}+${store.symbol}${ws}*\\(`);
+      const re = patterns.get(store.symbol);
       if (re.test(text)) {
         const list = definitions.get(store.symbol) || [];
         list.push(relPath);
@@ -303,21 +328,57 @@ function checkWriters(repoRoot, violations, product) {
   }
 }
 
-function quotedLabels(section) {
+// 文档里「像路径」的标记（如 ForgeSelf.Web/src/views/MemoryView.vue）：
+// 它是**被引用的文件**，不是界面文案 → 判据是「文件真实存在 + 已登记进 selector-sources」，
+// 而不是「这串字符出现在出处文件的内容里」（后者对路径恒假 → 上游漂移型误报）。
+const PATH_MARKER_RE = /^[A-Za-z0-9_.\-]+(?:\/[A-Za-z0-9_.\-]+)*\.[A-Za-z0-9]{1,10}$/;
+
+function isPathMarker(value) {
+  return value.includes('/') && !value.startsWith('/') && PATH_MARKER_RE.test(value);
+}
+
+/** 把一节里的 `反引号` / 「书名号」标记拆成「界面文案」与「文件路径」两类。 */
+function splitMarkers(section) {
   const labels = [];
+  const paths = [];
   for (const match of section.matchAll(/`([^`\n]+)`/g)) {
     const value = match[1].trim();
-    if (value && !value.startsWith('/')) labels.push(value);
+    if (!value || value.startsWith('/')) continue;
+    if (isPathMarker(value)) paths.push(value);
+    else labels.push(value);
   }
   for (const match of section.matchAll(/「([^」\n]+)」/g)) {
     const value = match[1].trim();
-    if (value && value !== '出处文件没有快捷键') labels.push(value);
+    if (!value || value === '出处文件没有快捷键') continue;
+    if (isPathMarker(value)) paths.push(value);
+    else labels.push(value);
   }
-  return labels;
+  return { labels, paths };
 }
 
-function checkUsageAndShortcuts(relPath, entry, usage, sources, corpus, violations) {
-  const labels = quotedLabels(usage);
+/** 文件路径标记的核对：必须真实存在，且必须登记进 selector-sources（文档的出处清单要全）。 */
+function checkPathMarkers(repoRoot, relPath, paths, sources, violations) {
+  for (const marker of paths) {
+    if (!exists(path.join(repoRoot, marker))) {
+      violations.push({
+        rule: 'trust.feature-map',
+        file: relPath,
+        message: `引用的文件不存在：${marker}`,
+      });
+      continue;
+    }
+    if (!sources.includes(marker)) {
+      violations.push({
+        rule: 'trust.feature-map',
+        file: relPath,
+        message: `引用的文件未登记到 selector-sources：${marker}`,
+      });
+    }
+  }
+}
+
+function checkUsageAndShortcuts(repoRoot, relPath, entry, usage, sources, corpus, violations) {
+  const { labels, paths } = splitMarkers(usage);
   const hasUiSource = sources.some((source) => source.endsWith('.vue') || source.includes('/e2e/'));
   if (hasUiSource && labels.length === 0) {
     violations.push({
@@ -335,6 +396,7 @@ function checkUsageAndShortcuts(relPath, entry, usage, sources, corpus, violatio
       });
     }
   }
+  checkPathMarkers(repoRoot, relPath, paths, sources, violations);
   const blob = `${entry}\n${usage}`;
   const shortcuts = [...blob.matchAll(/(?:Ctrl|Alt|Shift|Meta)(?:\+[A-Za-z0-9]+)+/g)].map((match) => match[0]);
   if (shortcuts.length === 0) {
@@ -361,20 +423,24 @@ function checkUsageAndShortcuts(relPath, entry, usage, sources, corpus, violatio
 function entryTokens(section) {
   const labels = [];
   const routes = [];
+  const paths = [];
   for (const match of section.matchAll(/`([^`\n]+)`/g)) {
     const value = match[1].trim();
     if (!value) continue;
     if (value.startsWith('/')) routes.push(value);
+    else if (isPathMarker(value)) paths.push(value);
     else labels.push(value);
   }
   for (const match of section.matchAll(/「([^」\n]+)」/g)) {
     const value = match[1].trim();
-    if (value) labels.push(value);
+    if (!value) continue;
+    if (isPathMarker(value)) paths.push(value);
+    else labels.push(value);
   }
   for (const match of section.matchAll(/(^|[^A-Za-z0-9])(\/[A-Za-z0-9][A-Za-z0-9-]*)/g)) {
     routes.push(match[2]);
   }
-  return { labels, routes };
+  return { labels, routes, paths };
 }
 
 function checkFeatureMaps(repoRoot, violations, product) {
@@ -434,11 +500,13 @@ function checkFeatureMaps(repoRoot, violations, product) {
       }
       corpus += `\n${readText(full)}`;
     }
-    const needles = [...selector.matchAll(/`([^`\n]+)`/g)].map((match) => match[1]);
-    if (needles.length === 0) {
+    const markers = [...selector.matchAll(/`([^`\n]+)`/g)]
+      .map((match) => match[1].trim())
+      .filter(Boolean);
+    if (markers.length === 0) {
       violations.push({ rule: 'trust.feature-map', file: relPath, message: '选择器节没有任何可核对的标记' });
     }
-    for (const needle of needles) {
+    for (const needle of markers.filter((marker) => !isPathMarker(marker))) {
       if (!corpus.includes(needle)) {
         violations.push({
           rule: 'trust.feature-map',
@@ -447,6 +515,7 @@ function checkFeatureMaps(repoRoot, violations, product) {
         });
       }
     }
+    checkPathMarkers(repoRoot, relPath, markers.filter(isPathMarker), sources, violations);
     const entry = sectionBody(text, '如何进入');
     if (entry != null) {
       const tokens = entryTokens(entry);
@@ -466,10 +535,11 @@ function checkFeatureMaps(repoRoot, violations, product) {
           });
         }
       }
+      checkPathMarkers(repoRoot, relPath, tokens.paths, sources, violations);
     }
     const usage = sectionBody(text, '如何使用');
     if (entry != null && usage != null) {
-      checkUsageAndShortcuts(relPath, entry, usage, sources, corpus, violations);
+      checkUsageAndShortcuts(repoRoot, relPath, entry, usage, sources, corpus, violations);
     }
   }
 }

@@ -248,7 +248,13 @@ token 兜底走 `real-auth.ts#readLatestStateToken()`（读 state.json，跨进�
   复制到 `build/runtime/Plugins/`。
   ② **所有** `Plugins/*/web/dist` 是 gitignored ⇒ 新 worktree 一个插件前端产物都没有，远程入口 404，表现为
   「`menu-route-consistency` 某路由停在 `.plugin-view-state--error`」「首页面板 `.todo-panel` 不存在」，
-  **与被测改动无关**。先跑 `for d in Plugins/*/web; do (cd "$d" && pnpm install && pnpm build); done`。
+  **与被测改动无关**。先逐插件**出树构建**（上游 2026-12-03 已删插件 web 的本地 `build` 脚本与独立 devDeps，依赖统一进宿主树）：
+  ```powershell
+  Get-ChildItem Plugins -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'web/vite.config.ts') } | ForEach-Object {
+    pwsh scripts/build-plugin-web.ps1 -Plugin $_.Name
+  }
+  ```
+  产物 = `Plugins/<X>/web/dist/index.js` + `web/dist/style.css`（宿主按「入口同目录 style.css」注入）。
 - `宿主构建失败` → 看 globalSetup 报错；多为编译错误需 `dotnet restore`。
 - `等待宿主启动超时` → 看 `.temp/e2e/<ts>/backend.log`（DB 连不上、插件加载崩多在此暴露）。
 - `401 鉴权失败` → token 唯一真源是 `ForgeSetting.config` 的 `ApiToken`（AES 解密），非 appsettings 的 `ApiKey`（易错点，见 MEMORY）。

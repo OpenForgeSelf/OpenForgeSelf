@@ -32,7 +32,7 @@ param(
   [int]$BackendPort = 7301,
   [int]$FrontendPort = 7399,
   [string]$PluginsDir,          # 缺省 <repo>/Plugins（dev 模式加载源码插件）
-  [string]$DataRoot,            # 缺省 <repo>/.temp/dev-stack/data（隔离数据根）
+  [string]$DataRoot,            # 缺省 <repo>/.temp/dev-stack/data（隔离数据根）；相对路径按调用方当前目录解析成绝对路径
   [string]$OpenPath = '/',      # 打开浏览器时的前端路径（token 走 #token=，与托盘拉起主界面一致）
   [string]$InstanceId = 'dev-stack', # 全局 Mutex 后缀；本机已有同名实例时另给一个
   [switch]$SkipBuild,
@@ -58,6 +58,20 @@ $frontendLog = Join-Path $stateDir 'dev-stack-frontend.log'
 
 if (-not $PluginsDir) { $PluginsDir = Join-Path $repo 'Plugins' }
 if (-not $DataRoot)   { $DataRoot   = Join-Path $stateDir 'dev-stack/data' }
+
+# 相对路径 → 绝对路径（S14-d 修法点）：
+# 宿主子进程的 WorkingDirectory = $binDir（ForgeSelf.Api/bin/Debug/net10.0），
+# 而宿主侧 HostDataRoot.Resolve 原样返回 FORGESELF_DATA_ROOT 字符串，不做规范化
+# ⇒ 传相对路径时会被子进程按 bin 目录解析，数据落进宿主 bin/ 里（2026-12-05 实测事故）。
+# 故此处统一解析成绝对路径，再交给宿主 / 状态文件。
+function Resolve-FullPath {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return $Path }
+    try { return (Resolve-Path -LiteralPath $Path -ErrorAction Stop).ProviderPath }
+    catch { return [System.IO.Path]::GetFullPath((Join-Path (Get-Location).Path $Path)) }
+}
+$PluginsDir = Resolve-FullPath $PluginsDir
+$DataRoot   = Resolve-FullPath $DataRoot
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 工具函数
@@ -165,6 +179,11 @@ function Stop-DevStack {
 # -Stop：清理即退出
 # ─────────────────────────────────────────────────────────────────────────────
 if ($Stop) { Stop-DevStack; return }
+
+# 回显实际生效的路径（S14-d）：相对路径已在上方解析成绝对路径，这里打印出来供对账
+# （起宿主前就能看清数据根到底落在哪，不用等探活超时）
+Write-Host "[dev-stack] 数据根（生效）: $DataRoot"
+Write-Host "[dev-stack] 插件源（生效）: $PluginsDir"
 
 New-Item -ItemType Directory -Force -Path $stateDir | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $web '.temp') | Out-Null

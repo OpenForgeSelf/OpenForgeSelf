@@ -129,9 +129,8 @@ Plugins/DesignSystem/
 ### 3.2 本地构建与门禁
 
 ```bash
+pwsh scripts/build-plugin-web.ps1 -Plugin DesignSystem   # → web/dist/index.js + web/dist/style.css（宿主按「入口同目录 style.css」注入；出树构建）
 cd Plugins/DesignSystem/web
-pnpm install
-pnpm run build      # → dist/index.js + dist/style.css（宿主按「入口同目录 style.css」注入）
 pnpm run check      # vue-tsc 类型检查（借宿主的 vue-tsc；见 package.json）
 pnpm run test       # vitest 单测（宿主 include 已含 Plugins/*/web/src/**/*.test.ts）
 

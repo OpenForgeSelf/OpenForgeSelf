@@ -18,6 +18,7 @@
 
 selector-sources:
 - Plugins/MemorySystem/plugin.json
+- ForgeSelf.Web/src/views/MemoryView.vue
 
 - `记忆`
 - `/memory`

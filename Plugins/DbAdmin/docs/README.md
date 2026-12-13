@@ -14,14 +14,14 @@
 
 ## 技术锁定
 
-- 执行：XCode `DAL`（`DAL.AddConnStr` → `DAL.Create` → `Tables` / `Query` / `Execute`，参数化）  
-- 系统库只读；用户连接 ConnName `DbAdminU_*`  
+- 执行：XCode `DAL`（`DAL.AddConnStr` → `DAL.Create` → `Tables` / `Query` / `Execute`，参数化）
+- 系统库只读；用户连接 ConnName `DbAdminU_*`
 - 引擎：SQLite（实测）；MySQL / PostgreSQL / SQL Server / Oracle 等（未实测；驱动不随插件打包，2026-11-06 起驱动预检关闭，由 XCode 连接期获取，失败回显底层错误）
 
 ## Agent 工具
 
-Must：`db_list_connections` / `db_list_tables` / `db_describe_table` / `db_query_readonly` / `db_execute_write`  
-Should：`db_set_permission_mode`（审批不给 Agent，只在 UI）  
+Must：`db_list_connections` / `db_list_tables` / `db_describe_table` / `db_query_readonly` / `db_execute_write`
+Should：`db_set_permission_mode`（审批不给 Agent，只在 UI）
 实现：`Services/DbAdminToolFunctions.cs`（`DbAdminPlugin.Apply` 注册进 `ToolExtensions`）；契约与权限级别见 [04 §4](./04-权限与审计.md)；评测集见 [07](./07-Agent工具评测.md)。
 
 ## HTTP
@@ -34,9 +34,9 @@ Should：`db_set_permission_mode`（审批不给 Agent，只在 UI）
 
 ## 本地启用（实现后）
 
-1. `dotnet build Plugins/DbAdmin/DbAdmin.csproj`  
-2. `cd Plugins/DbAdmin/web && pnpm install && pnpm build`  
-3. 宿主全量构建经 `StageAllPlugins` 暂存  
+1. `dotnet build Plugins/DbAdmin/DbAdmin.csproj`
+2. `pwsh scripts/build-plugin-web.ps1 -Plugin DbAdmin`
+3. 宿主全量构建经 `StageAllPlugins` 暂存
 4. 插件管理页启用 **数据库管理**，打开 `/db-admin`
 
 ## CT 画廊

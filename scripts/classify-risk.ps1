@@ -11,6 +11,7 @@
 .EXAMPLE
   pwsh scripts/classify-risk.ps1 -Base origin/main
   pwsh scripts/classify-risk.ps1 -Staged -Format json
+  pwsh scripts/classify-risk.ps1 -SelfTest    # json 模式冒烟自检（不依赖 git）
 #>
 [CmdletBinding()]
 param(
@@ -18,12 +19,69 @@ param(
     [string]$Head = 'WORKTREE',
     [switch]$Staged,
     [ValidateSet('text', 'json')][string]$Format = 'text',
-    [string]$RepoRoot = ''
+    [string]$RepoRoot = '',
+    [switch]$SelfTest          # 自检：不碰 git，只跑 json 序列化夹具（json 模式冒烟入口）
 )
 
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 if (-not $RepoRoot) { $RepoRoot = Split-Path -Parent $PSScriptRoot }
+
+# ---- json 载荷构造（S14-b 修法点）----
+# byLevel 的键必须字符串：$school 是 Hashtable，键是 int（level），
+# 直接丢给 ConvertTo-Json 会抛「类型 System.Collections.Hashtable 不支持字典的序列化或反序列化。键必须是字符串。」。
+# 修法：json 模式统一走本函数，键转成 "L<n>" 字符串并保序（[ordered]）。text 模式不受影响。
+function New-RiskJsonPayload {
+    param(
+        [string]$LevelName,
+        [int]$FileCount,
+        [int]$LineCount,
+        [bool]$SizeTriggered,
+        [string[]]$ContentHits = @(),
+        [string[]]$Forbidden = @(),
+        [string[]]$Unmatched = @(),
+        [hashtable]$School = @{},
+        [string]$Base = '',
+        [string]$Head = ''
+    )
+    $byLevel = [ordered]@{}
+    foreach ($lv in ($School.Keys | Sort-Object)) { $byLevel["L$lv"] = @($School[$lv]) }
+    return [ordered]@{
+        level         = $LevelName
+        fileCount     = $FileCount
+        lineCount     = $LineCount
+        sizeTriggered = $SizeTriggered
+        contentHits   = @($ContentHits)
+        forbidden     = @($Forbidden)
+        unmatched     = @($Unmatched)
+        byLevel       = $byLevel
+        base          = $Base
+        head          = $Head
+    }
+}
+
+# ---- 自检（-SelfTest）：json 模式冒烟，不依赖 git ----
+# 夹具刻意用 int 键 Hashtable（S14-b 崩溃形态）；跑不通即说明 json 通道又坏了。
+if ($SelfTest) {
+    $fixture = @{ 2 = @('docs/a.md [文档]'); 3 = @('src/b.cs [测试]') }
+    try {
+        $payload = New-RiskJsonPayload -LevelName 'L3' -FileCount 2 -LineCount 42 -SizeTriggered $false `
+            -ContentHits @() -Forbidden @() -Unmatched @() -School $fixture -Base 'SELFTEST' -Head 'SELFTEST'
+        $json = $payload | ConvertTo-Json -Depth 6
+        $rt = $json | ConvertFrom-Json
+        if ($rt.level -ne 'L3') { throw "level 断言失败（实际 '$($rt.level)'）" }
+        if ($null -eq $rt.byLevel.PSObject.Properties['L2']) { throw 'byLevel 缺少 L2 键（int 键未转字符串）' }
+        if ($null -eq $rt.byLevel.PSObject.Properties['L3']) { throw 'byLevel 缺少 L3 键（int 键未转字符串）' }
+        if (@($rt.byLevel.'L2').Count -ne 1) { throw 'byLevel.L2 条目数断言失败' }
+        Write-Host 'classify-risk self-test: PASS（json 模式：int 键 Hashtable → 字符串键有序表，序列化成功）'
+        Write-Host $json
+        exit 0
+    }
+    catch {
+        Write-Host ('classify-risk self-test: FAIL - ' + $_.Exception.Message) -ForegroundColor Red
+        exit 1
+    }
+}
 
 # git 可执行文件解析：Windows 下 pwsh 的 PATH / $env:ProgramFiles 未必可靠（Git Bash 的 PATH 不继承，32/64 位重定向会偏），故同时查文字路径。
 $script:GitExe = $null
@@ -181,18 +239,9 @@ if ($maxLevel -ge 4) { $levelName = 'L4' }
 
 # ---- 输出 ----
 if ($Format -eq 'json') {
-    $obj = [ordered]@{
-        level          = $levelName
-        fileCount      = $fileCount
-        lineCount      = $lineCount
-        sizeTriggered  = $sizeTriggered
-        contentHits    = $contentHits
-        forbidden      = $forbidden
-        unmatched      = $unmatched
-        byLevel        = $school
-        base           = $Base
-        head           = $(if ($Staged) { 'STAGED' } else { $Head })
-    }
+    $obj = New-RiskJsonPayload -LevelName $levelName -FileCount $fileCount -LineCount $lineCount `
+        -SizeTriggered $sizeTriggered -ContentHits $contentHits -Forbidden $forbidden -Unmatched $unmatched `
+        -School $school -Base $Base -Head $(if ($Staged) { 'STAGED' } else { $Head })
     $obj | ConvertTo-Json -Depth 6
 }
 else {

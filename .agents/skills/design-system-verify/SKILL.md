@@ -19,7 +19,8 @@ dotnet test ForgeSelf.Api.Tests --filter "FullyQualifiedName~DesignSystem" --log
 #   核对：报告里的"测试总数"必须等于 --list-tests 的发现数（M2 起为 362；数字随用例增长，一律以 --list-tests 为准）；不等就是事故，不算通过
 
 # ② 插件前端（check/test 都借宿主工具链，插件本身不装 vue-tsc/vitest）
-cd Plugins/DesignSystem/web && pnpm run check && pnpm run test && pnpm run build
+pwsh scripts/build-plugin-web.ps1 -Plugin DesignSystem   # 出树构建 → web/dist/index.js + web/dist/style.css
+cd Plugins/DesignSystem/web && pnpm run check && pnpm run test
 
 # ③ 插件层 e2e（真实宿主 + 真实插件库 + 截图读图，零 mock）
 #    目录含五个 spec + 一个 helpers：工作台 / Agent 工具 / M2 展厅（A 向导·展厅、B 场景·对比、C 交付·深链·可达性、D 视觉 QA 矩阵）
@@ -202,9 +203,9 @@ design-system 的失败模式很特殊：**界面有数字、有颜色、有主�
     有断言钉字节数吗？④ 每一条被拒/冲突的条目**有名字和原因吗**（不许"好的进去了、坏的没人知道"）？
     另注意：e2e 里"导入写进哪个主题档"要从**页面自己的下拉 value** 取（可见文本被 `.ds-micro` uppercase 成 `DARK`，
     靠 SQLite 大小写不敏感才碰巧相等——这种巧合不算证据）。
-34. **插件前端 dist 与源码不同步 = 新失败模式**（v2.8.0）：改过插件 `web/src` 后忘了 `pnpm run build`，
+34. **插件前端 dist 与源码不同步 = 新失败模式**（v2.8.0）：改过插件 `web/src` 后忘了 `pwsh scripts/build-plugin-web.ps1 -Plugin DesignSystem`，
     页面会加载**旧产物**——e2e 断言 `.ds-badge` 之类新 UI 时表现为"代码明明改了却找不到"。
-    判据：跑 e2e 前先 `pnpm run build`（或断言产物含新指纹），并在走查页核对版本徽标；
+    判据：跑 e2e 前先出树构建一次（或断言产物含新指纹），并在走查页核对版本徽标；
     dist 重建后体积变化（本批 index.js 297.56kB / style.css 58.38kB）记入证据。
 35. **Agent 通道必须与 REST/导出同源**（v2.8.0，M1）：工具、REST、导出调用同一服务函数；
     判据 = 同一输入下工具返回与 REST 关键字段**逐字段一致**（说明书里的颜色/变量名 == `tokens/effective`；
@@ -378,7 +379,7 @@ for p in ['05-evidence.md', '03-plan.md', '07-final-report.md']:
 - 界面文案不硬编码：主题条显示的是主题名（中文），匹配用 `/深色|dark/i`。
 - 写操作两条路径都要测（归档：取消不改后端状态、确认才改），弹窗用 `page.once('dialog', ...)`。
 - 每次跑用唯一项目码（`e2e-<时间戳>`），数据隔离在 `.temp/e2e/<ts>/publish/Data`，不碰用户宿主。
-- **改了 `Plugins/DesignSystem/web/**/*.vue` 必须先 `pnpm run build` 再跑 e2e**：e2e 走 dev server 读的是 `web/dist`，
+- **改了 `Plugins/DesignSystem/web/**/*.vue` 必须先 `pwsh scripts/build-plugin-web.ps1 -Plugin DesignSystem` 再跑 e2e**：e2e 走 dev server 读的是 `web/dist`，
   `globalSetup` 只建宿主不建插件前端 —— 否则你验的是改之前的产物（M3 踩过：修完 .vue 直接跑 e2e，红还是那条红）。
 - **别硬点「选为工作项目」**：`state.loadProjects()` 会把项目清单第一条自动选为工作项目，此时行内按钮渲染成禁用的「当前」，
   用例判据要写成"这一行成为工作项目"（已是「当前」就直接过），否则隔离库里只有一个项目时永远等不到（M3 G1 实测超时 5 分钟）。

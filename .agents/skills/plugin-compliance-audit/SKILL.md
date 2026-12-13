@@ -79,7 +79,7 @@ git diff --stat                        # 规模
 - **P-01 清单一致**：读 `Plugins/<X>/plugin.json`。
   判据：`Id` 为 kebab-case、与目录 PascalCase 的映射正确、版本号与 `csproj`/发行串一致、`views[0]` 指向产物入口。
   不符 → 改清单，别改加载器。
-- **P-02 真能加载**：构建 `cd Plugins/<X>/web && pnpm run build`，在真实宿主打开该路由。
+- **P-02 真能加载**：构建 `pwsh scripts/build-plugin-web.ps1 -Plugin <X>`（出树构建；上游已删插件本地 build 脚本），在真实宿主打开该路由。
   判据：页面正常渲染，**无** `.plugin-view-state--error`；浏览器控制台无 404（`/plugins/<id>/web/dist/index.js`）。
   404 先查「旧 Vite 复用」与「dist 未构建」，别急着改代码。
 - **P-03 权限正确**：调一个**需鉴权**的只读端点。
@@ -197,7 +197,7 @@ A / B / C / D / E / F / G / H → 命中：B、C、D
 ## 八、收口命令（按改动面挑，全过才算完）
 
 ```bash
-cd Plugins/<X>/web && pnpm run build          # 前端产物
+pwsh scripts/build-plugin-web.ps1 -Plugin <X>     # 前端产物（出树构建）
 cd ForgeSelf.Api.Tests && dotnet test          # 后端（含 filter 定向）
 cd ForgeSelf.Web && pnpm run check             # vue-tsc + eslint + 组件规范守卫
 cd ForgeSelf.Web && pnpm run design:check      # 裸色值 / token 族 / 主题守卫

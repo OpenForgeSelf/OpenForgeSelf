@@ -11,6 +11,11 @@
  *   解析到宿主实例，插件产物不携带副本，从而避免 Vue 双实例（FR-005）。
  * - 缓存键 = 插件 id + 版本：版本提升即键变化，重新加载，刷新即生效（FR-008）。
  * - 加载失败不抛出到全局，而是渲染错误占位界面，隔离在单条路由内（FR-007 / FR-009）。
+ * - **样式顺序契约**：插件样式一律排在宿主样式**之前**。插件产物必然携带
+ *   Element Plus 默认 `:root` token 块（EP 每个组件样式都先 import
+ *   `base/style/css.mjs` → `theme-chalk/base.css`），与宿主主题 `:root` 同为
+ *   (0,1,0) 特异性 —— 追加在 `<head>` 末尾会把宿主浅色主题 token 整体顶回
+ *   EP 默认值。排在宿主样式之前后，宿主主题永远后加载、永远胜出。
  */
 
 import { defineAsyncComponent, defineComponent, h, type Component } from 'vue'
@@ -49,6 +54,85 @@ export function buildPluginStyleUrl(entryUrl: string, version?: string): string 
   return version ? `${styleUrl}?v=${encodeURIComponent(version)}` : styleUrl
 }
 
+/** 插件样式节点的标记属性：去重与卸载移除的唯一依据。 */
+const PLUGIN_STYLE_ATTR = 'data-plugin-style'
+
+/**
+ * 文档顺序位掩码：anchor 位于 link 之后（Node.DOCUMENT_POSITION_FOLLOWING）。
+ * 用常量而非全局 Node，避免非浏览器环境缺全局。
+ */
+const DOCUMENT_POSITION_FOLLOWING = 4
+
+/**
+ * 查找「宿主样式流」的起点节点。
+ *
+ * 宿主自己的样式节点 = `<link rel="stylesheet">` 或 `<style>`；
+ * 插件自己的样式节点（带 `data-plugin-style` 标记）一律跳过。
+ * 取**第一个**宿主样式节点作为锚点 ⇒ 插件样式整体排在宿主样式之前。
+ *
+ * 为什么取「第一个」而不是「主题那个」：生产态宿主样式被打包成**单个** CSS
+ * 文件（主题与 Element Plus 基础样式同处一个文件），运行时不存在独立的
+ * 「主题节点」可锚；dev 态 Vite 把每个 CSS 拆成多个 `<style>`，锚到主题文件
+ * 会导致 dev 与生产两套顺序语义不一致（验证环境与发布产物对不上）。
+ * 「一律排在宿主样式之前」在两种形态下语义相同：宿主样式永远后加载、永远胜出。
+ *
+ * @returns 锚点节点；宿主尚无任何样式节点时返回 null
+ */
+function findHostStyleAnchor(): Element | null {
+  const head = document.head
+  if (!head) return null
+
+  for (const el of Array.from(head.children)) {
+    if (el.hasAttribute(PLUGIN_STYLE_ATTR)) continue
+    if (el.tagName === 'STYLE') return el
+    if (el.tagName === 'LINK') {
+      const rel = (el.getAttribute('rel') || '').toLowerCase()
+      if (rel.includes('stylesheet')) return el
+    }
+  }
+  return null
+}
+
+/**
+ * 把插件样式节点放到宿主样式流之前。
+ *
+ * @param link 待插入的插件样式节点
+ */
+function insertBeforeHostStyles(link: HTMLElement): void {
+  const head = document.head
+  if (!head) return
+
+  const anchor = findHostStyleAnchor()
+  if (anchor) head.insertBefore(link, anchor)
+  else head.prepend(link)
+}
+
+/**
+ * 已有插件样式节点时，确保它仍排在宿主样式流之前。
+ *
+ * 必要场景：同一份插件样式可能被两处加载器插入（整页视图 loader 与
+ * 智能体助手 loader 共用同一 `data-plugin-style` 键），先到者若把节点
+ * 追加在 `<head>` 末尾（污染位），后到者必须把它挪回宿主样式之前，
+ * 否则宿主主题 token 仍会被插件产物里的 Element Plus 默认 `:root` 顶回。
+ *
+ * 位置已正确则**不动**该节点（不触发样式表重新应用）。
+ *
+ * @param link 已存在的插件样式节点
+ */
+function ensureBeforeHostStyles(link: Element): void {
+  const head = document.head
+  if (!head) return
+
+  const anchor = findHostStyleAnchor()
+  if (!anchor) {
+    if (link.parentNode !== head) head.prepend(link)
+    return
+  }
+  // anchor 已在 link 之后 ⇒ link 排在宿主样式流之前，位置正确
+  if (link.compareDocumentPosition(anchor) & DOCUMENT_POSITION_FOLLOWING) return
+  head.insertBefore(link, anchor)
+}
+
 /**
  * 注入插件界面样式（幂等）。
  *
@@ -59,22 +143,33 @@ export function buildPluginStyleUrl(entryUrl: string, version?: string): string 
  * 去重策略：以「插件 id + 版本」为 data 属性标记，重复加载不会重复插入；
  * 插件卸载/版本变化时由调用方按标记移除。
  *
+ * 位置策略（2026-12-13 · S3 加载层修法）：插件样式**排在宿主样式之前**。
+ * 插件产物必然携带 Element Plus 的默认 `:root` token 块（EP 每个组件样式都
+ * 先 import `base/style/css.mjs` → `theme-chalk/base.css`），它与宿主主题的
+ * `:root` 同为 (0,1,0) 特异性 —— 谁后加载谁胜。追加在 `<head>` 末尾时，
+ * 插件产物会把宿主浅色主题 token 整体顶回 EP 默认值（暖白顶栏 + 冷灰蓝插件区）。
+ * 排在宿主样式之前后，宿主主题（含 `html.dark`）永远后加载、永远胜出。
+ *
  * @param entryUrl 界面入口 URL，样式取同目录下的 style.css
  * @param cacheKey 插件缓存键（插件 id + 版本）
  * @param version 插件版本/内容指纹，用于样式 URL 的缓存标识（?v=）
  */
-function injectPluginStyles(entryUrl: string, cacheKey: string, version?: string): void {
+export function injectPluginStyles(entryUrl: string, cacheKey: string, version?: string): void {
   const styleUrl = buildPluginStyleUrl(entryUrl, version)
-  const attr = 'data-plugin-style'
-  const selector = `link[${attr}="${cacheKey}"]`
+  const selector = `link[${PLUGIN_STYLE_ATTR}="${cacheKey}"]`
 
-  if (document.querySelector(selector)) return
+  const existing = document.querySelector(selector)
+  if (existing) {
+    // 去重：已存在则不重复插入；仅在位置不对时把它挪回宿主样式之前。
+    ensureBeforeHostStyles(existing)
+    return
+  }
 
   const link = document.createElement('link')
   link.rel = 'stylesheet'
   link.href = styleUrl
-  link.setAttribute(attr, cacheKey)
-  document.head.appendChild(link)
+  link.setAttribute(PLUGIN_STYLE_ATTR, cacheKey)
+  insertBeforeHostStyles(link)
 }
 
 /**
@@ -195,7 +290,7 @@ export function loadPluginView(options: LoadPluginViewOptions): Component {
 export function clearPluginViewCache(): void {
   componentCache.clear()
   // 同步移除插件样式，避免版本变化后新旧样式叠加
-  document.querySelectorAll('link[data-plugin-style]').forEach((el) => el.remove())
+  document.querySelectorAll(`link[${PLUGIN_STYLE_ATTR}]`).forEach((el) => el.remove())
 }
 
 /** 当前已缓存的插件界面数量（测试与诊断用）。 */

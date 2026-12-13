@@ -133,18 +133,21 @@ public class ProjectsController : ControllerBase
         return BranchResult(_branches.ListBranches(id));
     }
 
-    /// <summary>创建本地分支（可选 checkout=true 创建后立即切换）。成功返回刷新后的分支列表。</summary>
+    /// <summary>
+    /// 创建本地分支（可选 checkout=true 创建后立即切换）。成功返回刷新后的分支列表。
+    /// 写成功但列表回读失败时仍返回 200 + success=true，并带 refreshFailed / refreshMessage（S4 写与读解耦）。
+    /// </summary>
     [HttpPost("{id:int}/git/branches")]
     public ActionResult<object> CreateGitBranch(int id, [FromBody] GitBranchCreateRequest? request)
     {
-        return BranchResult(_branches.CreateBranch(id, request?.Name ?? string.Empty, request?.Checkout ?? false));
+        return BranchResult(_branches.CreateBranch(id, request?.Name ?? string.Empty, request?.Checkout ?? false, Actor()));
     }
 
     /// <summary>切换分支（git switch）。成功返回刷新后的分支列表。</summary>
     [HttpPost("{id:int}/git/branches/switch")]
     public ActionResult<object> SwitchGitBranch(int id, [FromBody] GitBranchSwitchRequest? request)
     {
-        return BranchResult(_branches.SwitchBranch(id, request?.Name ?? string.Empty));
+        return BranchResult(_branches.SwitchBranch(id, request?.Name ?? string.Empty, Actor()));
     }
 
     /// <summary>
@@ -154,7 +157,7 @@ public class ProjectsController : ControllerBase
     [HttpDelete("{id:int}/git/branches")]
     public ActionResult<object> DeleteGitBranch(int id, [FromQuery] string? name)
     {
-        return BranchResult(_branches.DeleteBranch(id, name ?? string.Empty));
+        return BranchResult(_branches.DeleteBranch(id, name ?? string.Empty, Actor()));
     }
 
     /// <summary>
@@ -181,7 +184,7 @@ public class ProjectsController : ControllerBase
     [HttpPost("{id:int}/git/fetch")]
     public ActionResult<object> FetchGit(int id)
     {
-        return GitOpResult(_remote.Fetch(id));
+        return GitOpResult(_remote.Fetch(id, Actor()));
     }
 
     /// <summary>
@@ -191,7 +194,7 @@ public class ProjectsController : ControllerBase
     [HttpPost("{id:int}/git/push")]
     public ActionResult<object> PushGit(int id)
     {
-        return GitOpResult(_remote.Push(id));
+        return GitOpResult(_remote.Push(id, Actor()));
     }
 
     /// <summary>
@@ -201,7 +204,7 @@ public class ProjectsController : ControllerBase
     [HttpPost("{id:int}/git/pull")]
     public ActionResult<object> PullGit(int id)
     {
-        return GitOpResult(_remote.Pull(id));
+        return GitOpResult(_remote.Pull(id, Actor()));
     }
 
     /// <summary>远端操作统一出口：成功返回刷新后的 Git 状态（与 GET status 同契约）。</summary>
@@ -210,15 +213,42 @@ public class ProjectsController : ControllerBase
         if (!result.Success)
             return StatusCode(result.StatusCode, new { success = false, message = result.Error });
 
-        return Ok(new { success = true, data = result.Data });
+        // S4 写与读解耦：写成功但状态回读失败 → 仍 200 + success=true，
+        // 附 refreshFailed / refreshMessage（前端据此单独刷新一次面板；旧字段形状不变，向后兼容）。
+        return Ok(new
+        {
+            success = true,
+            data = result.Data,
+            refreshFailed = result.RefreshFailed,
+            refreshMessage = result.RefreshMessage,
+        });
     }
 
+    /// <summary>分支操作统一出口（形状同 <see cref="GitOpResult"/>）。</summary>
     private ActionResult<object> BranchResult(SemsResult<GitBranchListData> result)
     {
         if (!result.Success)
             return StatusCode(result.StatusCode, new { success = false, message = result.Error });
 
-        return Ok(new { success = true, data = result.Data });
+        // S4 写与读解耦：写成功但列表回读失败 → 仍 200 + success=true，附 refreshFailed / refreshMessage。
+        return Ok(new
+        {
+            success = true,
+            data = result.Data,
+            refreshFailed = result.RefreshFailed,
+            refreshMessage = result.RefreshMessage,
+        });
+    }
+
+    /// <summary>
+    /// 操作人标识（写操作审计留痕用）：宿主当前只有 API 密钥身份体系，
+    /// 取鉴权票据里的密钥名（KeyName）；无票据时返回 null（服务层记「未提供调用方身份」）。
+    /// </summary>
+    private string? Actor()
+    {
+        var principal = HttpContext?.User;
+        if (principal == null) return null;
+        return principal.FindFirst("KeyName")?.Value ?? principal.Identity?.Name;
     }
 }
 

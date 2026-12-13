@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 
 /**
  * 主题 token 明暗语义守卫（PC-025 G2）。
@@ -197,4 +197,222 @@ describe('workshop-forge 主题表面 token 接管（浮层面漏配缺陷类守
       ).not.toBe(defaults.dark)
     })
   }
+})
+
+/* ══════════════════════════════════════════════════════════════════════════════
+ * 运行时级联守卫（S15 · 补「表面 token 接管守卫」的运行时盲区；2026-12-13 加载层修法落地后收口）
+ *
+ * 盲区：上面那个守卫**只静态解析主题文件**，断言 6 个 surface token 在主题文件里
+ * ≠ EP 默认 —— 它证明的是「主题文件写对了」，**没有**证明「这些 token 真的到达了页面」。
+ * 运行时宿主 token 恰被插件产物里的 EP 默认 `:root` 块覆盖回 `#f2f3f5`（浅色），
+ * 于是「表面 token 接管」这条保证**已被架空**（vacuous guard）：静态绿灯 ≠ 运行时生效。
+ *
+ * 本节用 jsdom 的真实层叠把「运行时读数」补上：
+ *   - 污染源 = `element-plus/theme-chalk/base.css` 的**完整** `:root` 块。
+ *     EP 每个组件的 `style/css.mjs` 都先 `import "../../base/style/css.mjs"` ⇒ 该文件
+ *     必然进入产物 ⇒ 任何引入哪怕一个 EP 组件样式的插件产物都带着它。
+ *   - 宿主样式 = `src/styles/themes/workshop-forge.css` 真源（浅色块）。
+ *   - 两条**位置**语义（本节要钉死的因果）：
+ *       ① 修复后（现网）：插件样式排在宿主样式**之前** —— 宿主 `src/utils/pluginViewLoader.ts`
+ *          用 `insertBefore` 锚点插到第一个宿主样式节点之前 ⇒ 同特异性 `:root`(0,1,0)
+ *          下宿主主题永远后加载、永远胜出；
+ *       ② 修复前（旧加载顺序）：插件样式被 `document.head.appendChild(link)` 追加在宿主样式
+ *          **之后** ⇒ 后者胜 ⇒ 宿主 token 被顶回 EP 默认值。
+ *
+ * ⚠️ jsdom 层叠的已知边界（实测）：
+ *   jsdom **不实现特异性**，只按「文档顺序后者胜」处理。因此本守卫只覆盖「文档顺序」这一条
+ *   机制（也正是本次缺陷的机制）；「`html.dark` 特异性更高所以暗色免疫」这条结论
+ *   **不能**用本 harness 断言（jsdom 会给错答案），要验它得上真实浏览器 / e2e。
+ *   另注：jsdom 的 `document.styleSheets` 按样式节点**挂载顺序**排列而非 DOM 位置
+ *   ⇒ 每次注入后调 `normalizeStyleSheetOrder()` 把两者对齐，
+ *   于是「唯一变量 = DOM 位置」在 harness 内成立。
+ *
+ * 守卫形态（2026-12-13 收口）：原第 4 条是 `it.fails`（"已知缺陷 · 已布防"），
+ * 守的是**已经不存在的旧加载顺序** ⇒ 加载层修法落地后它已过时，拆成两条**硬断言**：
+ *   - 「守卫·新契约」：插件样式在前 ⇒ 6 个 surface token 全部 == 宿主主题值（绿）；
+ *   - 「机制对照·旧顺序」：插件样式在后 ⇒ 6 个 surface token 全部 == EP 默认值（绿），
+ *     即「旧顺序会污染」是事实、DOM 位置是唯一变量。
+ * 两条合起来把「顺序 → 谁赢」的因果钉死，且不留 `it.fails` 那种「等哪天有人翻过来」的悬置状态。
+ * ══════════════════════════════════════════════════════════════════════════════ */
+
+// ── 污染源：EP 默认 token 块（取自 node_modules 的真实产物源）────────────────
+const EP_BASE_CSS_PATH = [
+  path.resolve(process.cwd(), 'node_modules/element-plus/theme-chalk/base.css'),
+  path.resolve(process.cwd(), 'ForgeSelf.Web/node_modules/element-plus/theme-chalk/base.css'),
+].find((candidate) => existsSync(candidate))
+if (!EP_BASE_CSS_PATH) {
+  throw new Error('未找到 element-plus/theme-chalk/base.css（cwd 应为 ForgeSelf.Web 或仓库根；先 pnpm -C ForgeSelf.Web install）')
+}
+const epBaseCss = readFileSync(EP_BASE_CSS_PATH, 'utf8')
+
+/**
+ * 切出 CSS 里**第一个完整的** `:root` 块正文（不做任何长度截断）。
+ * EP 那个块实长 4816 字符 —— 任何 `[^}]{0,1200}` 之类的截断匹配都会漏判它。
+ */
+function extractFirstRootBlock(source: string): string {
+  const match = /(?:^|[^a-zA-Z0-9_-]):root\s*\{/.exec(source)
+  if (!match) throw new Error('EP base.css 缺少 :root 块（解析失败即红灯，不允许静默跳过）')
+  const open = match.index + match[0].length - 1
+  let depth = 0
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === '{') depth++
+    else if (source[i] === '}') {
+      depth--
+      if (depth === 0) return source.slice(open + 1, i)
+    }
+  }
+  throw new Error('EP base.css 的 :root 块未闭合')
+}
+
+const epRootBlock = extractFirstRootBlock(epBaseCss)
+const epRootTokens = parseTokens(epRootBlock)
+
+// 防回归：确保我们取到的是「完整块」而不是被截断的片段（截断匹配是本守卫类历史上漏判的根因）
+if (epRootBlock.length < 1200) {
+  throw new Error(`EP :root 块长度异常（${epRootBlock.length} 字符）——提取逻辑疑似被截断，守卫会漏判`)
+}
+
+// ── DOM 注入 / 读数辅助 ──────────────────────────────────────────────────────
+const GUARD_STYLE_ATTR = 'data-workshop-forge-cascade-guard'
+
+function injectStyle(cssText: string): HTMLElement {
+  const style = document.createElement('style')
+  style.setAttribute(GUARD_STYLE_ATTR, '1')
+  style.textContent = cssText
+  document.head.appendChild(style)
+  return style
+}
+
+/**
+ * 把样式节点插到指定节点**之前**（模拟 `pluginViewLoader.insertBeforeHostStyles`
+ * 的「插件样式排在宿主样式之前」锚点语义）。
+ */
+function injectStyleBefore(cssText: string, reference: Element): HTMLElement {
+  const style = document.createElement('style')
+  style.setAttribute(GUARD_STYLE_ATTR, '1')
+  style.textContent = cssText
+  document.head.insertBefore(style, reference)
+  return style
+}
+
+/**
+ * 让 jsdom 的层叠顺序与浏览器一致。
+ *
+ * jsdom 的 `document.styleSheets` 按样式节点的**挂载顺序**排列，而真实浏览器按
+ * **DOM 位置**决定层叠顺序（`getComputedStyle` 的级联取 DOM 顺序后者胜）。
+ * 本守卫把 `<style>` 节点按其当前 DOM 顺序重新插入一次，令两者对齐 ——
+ * 于是「唯一变量 = DOM 位置」这件事在 harness 内成立
+ * （与 `src/utils/__tests__/pluginViewLoader.cascade.test.ts` 同法）。
+ */
+function normalizeStyleSheetOrder(): void {
+  const styles = [...document.head.querySelectorAll('style')]
+  for (const s of styles) s.remove()
+  for (const s of styles) document.head.appendChild(s)
+}
+
+function clearInjectedStyles(): void {
+  document.head.querySelectorAll(`style[${GUARD_STYLE_ATTR}]`).forEach((el) => el.remove())
+}
+
+/** 回读运行时计算值（真实层叠结果），统一小写便于与主题值比对。 */
+function computedToken(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim().toLowerCase()
+}
+
+/**
+ * 归一化颜色字面量：`#rgb` 展开为 `#rrggbb`、统一小写；非 hex 原样返回。
+ *
+ * EP 官方默认里 `--el-bg-color` / `--el-bg-color-overlay` 是 3 位 hex（`#fff`），
+ * 主题侧是 6 位（`#fbf7ee`）—— 不归一化就会把「同一个颜色」判成不相等。
+ */
+function normalizeColor(value: string): string {
+  const v = value.trim().toLowerCase()
+  if (/^#[0-9a-f]{3}$/.test(v)) return `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}`
+  return v
+}
+
+const SURFACE_TOKEN_NAMES = Object.keys(EP_DEFAULT_SURFACES)
+
+describe('宿主主题 token 的运行时级联守卫（插件 :root token 污染类）', () => {
+  beforeEach(() => {
+    clearInjectedStyles()
+    document.documentElement.classList.remove('dark')
+  })
+
+  afterAll(() => {
+    clearInjectedStyles()
+  })
+
+  it('自证①·运行时读数通道有效：只注入宿主主题时，surface token 的计算值 == 主题值', () => {
+    injectStyle(css)
+    for (const name of SURFACE_TOKEN_NAMES) {
+      expect(
+        computedToken(name),
+        `${name} 的运行时计算值应等于主题文件里的值（说明本 harness 读得到真实层叠结果）`,
+      ).toBe(token(lightTokens, name).toLowerCase())
+    }
+  })
+
+  it('自证②·污染可复现：插件 :root（EP 默认块）后加载时，宿主 surface token 被顶回 EP 默认', () => {
+    injectStyle(css)
+    injectStyle(`:root{${epRootBlock}}`) // 模拟 pluginViewLoader：插件 CSS 追加在主题 CSS 之后
+
+    const epDefault = token(epRootTokens, '--el-bg-color-page').toLowerCase()
+    const themeValue = token(lightTokens, '--el-bg-color-page').toLowerCase()
+
+    expect(epDefault, 'EP 默认 --el-bg-color-page 应与主题值不同，否则本用例无意义').not.toBe(themeValue)
+    expect(
+      computedToken('--el-bg-color-page'),
+      '插件 :root 后加载时，宿主 --el-bg-color-page 应被顶回 EP 默认值（这正是缺陷机制）',
+    ).toBe(epDefault)
+  })
+
+  it('自证③·唯一变量是文档顺序：插件 :root 先于宿主主题加载时，宿主值胜出', () => {
+    injectStyle(`:root{${epRootBlock}}`)
+    injectStyle(css)
+
+    expect(
+      computedToken('--el-bg-color-page'),
+      '同特异性下后出现者胜：插件 :root 在前、宿主主题在后时，宿主值必须胜出',
+    ).toBe(token(lightTokens, '--el-bg-color-page').toLowerCase())
+  })
+
+  it('守卫·新契约：插件样式排在宿主样式之前时，6 个 surface token 的运行时计算值全部 == 宿主主题值', () => {
+    // 模拟**修复后**的加载顺序：宿主主题样式先建为锚点，插件样式用 insertBefore 插到它**前面**
+    // （与 `pluginViewLoader.insertBeforeHostStyles` 的锚点语义同构）。
+    const hostStyle = injectStyle(css)
+    injectStyleBefore(`:root{${epRootBlock}}`, hostStyle)
+    normalizeStyleSheetOrder()
+
+    for (const name of SURFACE_TOKEN_NAMES) {
+      expect(
+        normalizeColor(computedToken(name)),
+        `${name} 的运行时计算值应等于宿主主题值 ${normalizeColor(token(lightTokens, name))}（插件样式排在宿主样式之前时，同特异性 :root 下宿主主题永远后加载、永远胜出）`,
+      ).toBe(normalizeColor(token(lightTokens, name)))
+    }
+  })
+
+  it('机制对照·旧顺序：插件样式排在宿主样式之后时，6 个 surface token 全部被顶回 EP 默认值', () => {
+    // 模拟**修复前**的加载顺序：插件样式被 `document.head.appendChild(link)` 追加在宿主样式**之后**。
+    injectStyle(css)
+    injectStyle(`:root{${epRootBlock}}`)
+    normalizeStyleSheetOrder()
+
+    for (const name of SURFACE_TOKEN_NAMES) {
+      const epDefault = normalizeColor(token(epRootTokens, name))
+      const themeValue = normalizeColor(token(lightTokens, name))
+      expect(
+        epDefault,
+        `EP 默认 ${name} 应与主题值不同，否则本用例无意义（EP 默认取自真实 base.css :root 块）`,
+      ).not.toBe(themeValue)
+      expect(
+        normalizeColor(computedToken(name)),
+        `${name} 的运行时计算值应等于 EP 默认值 ${epDefault}（插件样式排在宿主样式之后时，旧加载顺序确实会污染宿主 token）`,
+      ).toBe(epDefault)
+      expect(
+        normalizeColor(computedToken(name)),
+        `${name} 被插件产物顶回 EP 默认值后不得再等于宿主主题值 ${themeValue}（证明旧顺序确有污染）`,
+      ).not.toBe(themeValue)
+    }
+  })
 })

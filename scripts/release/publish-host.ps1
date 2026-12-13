@@ -76,6 +76,34 @@ try {
 $exe = Join-Path $OutputDir 'ForgeSelf.exe'
 if (-not (Test-Path $exe)) { throw "publish output missing: $exe" }
 
+# AgentHub RuntimeWorker 生产依赖随宿主发布包走（2026-12-06 :51888 实测事故：
+# 宿主发布包缺 oar 依赖 → Worker 启动即退出且报 Cannot find package）。
+# 依赖不再经插件 bin 中转（bin 保持干净 → dev shadow 装载不被 9.5 万文件拖慢，
+# 守卫 scripts/check-plugin-bin-size.ps1 绿），改由发布链在出包时刻直接从源码目录取，
+# 与 scripts/package-plugin.ps1 同配方（装 prod 依赖 + hoisted 扁平布局 → robocopy）。
+# 装不上即 fail closed：绝不产出「插件在、Worker 起不来」的半成品发布包。
+$runtimeWorkerDir = Join-Path $RepoRoot 'Plugins\AgentHub\RuntimeWorker'
+if (Test-Path -LiteralPath (Join-Path $runtimeWorkerDir 'package.json')) {
+    Invoke-ReleaseStep 'agenthub: stage RuntimeWorker (dist + prod node_modules) into publish output' {
+        & pnpm --dir $runtimeWorkerDir install --prod --frozen-lockfile --config.node-linker=hoisted --ignore-scripts --config.strict-dep-builds=false
+        if ($LASTEXITCODE -ne 0) { throw "AgentHub RuntimeWorker pnpm install failed (exit=$LASTEXITCODE) - fail closed, no release produced" }
+        $oarEntry = Join-Path $runtimeWorkerDir 'node_modules\@botiverse\oar\package.json'
+        if (-not (Test-Path -LiteralPath $oarEntry)) { throw "AgentHub RuntimeWorker/node_modules missing @botiverse/oar - install incomplete, fail closed" }
+        $distEntry = Join-Path $runtimeWorkerDir 'dist\index.js'
+        if (-not (Test-Path -LiteralPath $distEntry)) { throw "AgentHub RuntimeWorker/dist/index.js missing - Worker entry not built, fail closed" }
+
+        $rwDest = Join-Path $OutputDir 'plugins\AgentHub\RuntimeWorker'
+        New-Item -ItemType Directory -Force -Path $rwDest | Out-Null
+        # node_modules：robocopy（万级小文件递归拷贝，Copy-Item 偶发「Could not find file」中断，2026-12-05 实测）
+        & robocopy (Join-Path $runtimeWorkerDir 'node_modules') (Join-Path $rwDest 'node_modules') '/E' '/NFL' '/NDL' '/NJH' '/NP' '/R:3' '/W:1' | Out-Null
+        if ($LASTEXITCODE -ge 8) { throw "AgentHub RuntimeWorker node_modules robocopy failed (exit=$LASTEXITCODE) - fail closed" }
+        # dist：Worker 入口（宿主按 <base>\Plugins\AgentHub\RuntimeWorker\dist\index.js 解析入口）
+        & robocopy (Join-Path $runtimeWorkerDir 'dist') (Join-Path $rwDest 'dist') '/E' '/NFL' '/NDL' '/NJH' '/NP' '/R:3' '/W:1' | Out-Null
+        if ($LASTEXITCODE -ge 8) { throw "AgentHub RuntimeWorker dist robocopy failed (exit=$LASTEXITCODE) - fail closed" }
+        Write-Host ("publish-host: AgentHub RuntimeWorker staged (dist + prod node_modules) -> {0}" -f $rwDest)
+    }
+}
+
 # 托盘是独立的 Windows 程序，和业务层 exe 放在同一个版本目录。
 $trayProj = Join-Path $RepoRoot 'ForgeSelf.Tray/ForgeSelf.Tray.csproj'
 $trayOut = Join-Path $RepoRoot '.temp/publish-tray'

@@ -140,6 +140,7 @@ public sealed class AgentFacadeRunExecutor : IAgentRunExecutor
             var probe = new AgentRun
             {
                 Id = -Random.Shared.Next(1, int.MaxValue),
+                SessionId = sessionId,
                 AgentId = snap.AgentId ?? string.Empty,
                 TaskInput = snap.Text
             };

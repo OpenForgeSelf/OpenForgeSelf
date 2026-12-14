@@ -407,6 +407,11 @@ public class AIAgentService : IAIAgentService
                 ? effective.ModelId
                 : ResolveModelId(effective.ModelId),
             Pipeline = pipeline,
+            AuditSessionKey = string.IsNullOrWhiteSpace(effective.AuditSessionKey) ? sessionId : effective.AuditSessionKey.Trim(),
+            AuditAuxiliarySessionKey = string.IsNullOrWhiteSpace(effective.AuditAuxiliarySessionKey)
+                ? null
+                : effective.AuditAuxiliarySessionKey.Trim(),
+            AuditRunId = string.IsNullOrWhiteSpace(effective.AuditRunId) ? null : effective.AuditRunId.Trim(),
             ToolExecutor = ToolRegistry,
             SystemPrompt = effective.SystemPrompt,
             ToolDefinitions = unifiedTools,

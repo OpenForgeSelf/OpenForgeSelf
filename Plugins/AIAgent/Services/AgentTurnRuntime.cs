@@ -26,6 +26,12 @@ public sealed class AgentTurnRuntime
     /// <summary>模型往返管道。有值时适配器不再直接调用 <see cref="Provider"/>。</summary>
     public ILlmProxyPipeline? Pipeline { get; init; }
 
+    /// <summary>LLM 旁路录制主会话键（缺省由状态机 SessionId 承担）。</summary>
+    public string? AuditSessionKey { get; init; }
+
+    /// <summary>LLM 旁路录制辅助会话键（规划 scratch 等）。</summary>
+    public string? AuditAuxiliarySessionKey { get; init; }
+
     /// <summary>可选 run 标识，写入 LLM 旁路录制路径。</summary>
     public string? AuditRunId { get; init; }
 

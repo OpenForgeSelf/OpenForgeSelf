@@ -113,6 +113,9 @@ public class PlanGeneratorService : IPlanGeneratorService
             ExtraTools = _tools.Planning(),
             StepTimeout = TimeSpan.FromSeconds(PlanningTimeoutSeconds),
             MaxStepsPerTurn = PlanningMaxSteps,
+            AuditSessionKey = string.IsNullOrWhiteSpace(run.SessionId) ? null : run.SessionId.Trim(),
+            AuditAuxiliarySessionKey = sessionId,
+            AuditRunId = run.Id.ToString(),
         };
 
         try

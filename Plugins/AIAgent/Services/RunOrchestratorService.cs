@@ -1300,7 +1300,10 @@ public class RunOrchestratorService : IRunOrchestratorService
             ToolAllowlist = step.AllowedTools,
             ExitToolNames = new[] { CompleteStepToolName, RequestHelpToolName },
             ExtraTools = _runFlowTools?.Stepping(),
-        StepTimeout = ResolveStepTimeout(),
+            StepTimeout = ResolveStepTimeout(),
+            AuditSessionKey = string.IsNullOrWhiteSpace(run.SessionId) ? $"run:{run.Id}" : run.SessionId.Trim(),
+            AuditAuxiliarySessionKey = $"run:{run.Id}",
+            AuditRunId = run.Id.ToString(),
         };
     }
 

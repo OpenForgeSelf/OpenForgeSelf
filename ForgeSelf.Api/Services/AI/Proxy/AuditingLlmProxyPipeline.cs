@@ -80,6 +80,9 @@ public sealed class AuditingLlmProxyPipeline : ILlmProxyPipeline
                 headers["X-Forge-Llm-Caller"] = auditCtx.Caller!;
             if (!string.IsNullOrWhiteSpace(auditCtx.RunId))
                 headers["X-Forge-Run-Id"] = auditCtx.RunId!;
+            if (!string.IsNullOrWhiteSpace(auditCtx.AuxiliarySessionKey)
+                && !string.Equals(auditCtx.AuxiliarySessionKey, auditCtx.SessionKey, StringComparison.Ordinal))
+                headers["X-Forge-Aux-Session-Id"] = auditCtx.AuxiliarySessionKey!;
 
             var path = auditCtx.RequestPath;
             if (!string.IsNullOrWhiteSpace(auditCtx.RunId))

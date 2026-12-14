@@ -7,6 +7,7 @@
 - `ExtraFileTools` / `PAGE_DEFAULT_TOOLS` 含 `read_file`。
 - `IPluginServiceDirectory.Resolve` + `CreateHostScope`/`ResolveLive` 优先插件子容器。
 - `AuditingLlmProxyPipeline` 包装核心管道；`ChatEnums` 增 `Agent`；录制视图支持筛选项与 query 预填。
+- 计划/规划 LLM：`AgentOptions` 主会话 + 辅助会话（`plan:{id}` / `run:{id}`）→ `X-Forge-Aux-Session-Id`；`ChatRecordDetail` 展示辅助会话键。
 - `AgentPageHead`「LLM 溯源」→ `/chat-records?key=&source=Agent`。
 
 ## 2. 门禁与测试（Verified）
@@ -25,7 +26,12 @@ scripts/build-plugin-web.ps1 -Plugin AIAgent
 → index.js / style.css 构建成功
 ```
 
-另：`PluginContextDiExtensionsTests.CreateHostScope_PrefersLiveDirectory_*`、`SmartTerminalToolResolveAfterReloadTests`、`AuditingLlmProxyPipelineTests` 随提交纳入测试工程（提交前 dotnet test 过滤相关类名应绿）。
+```
+dotnet test ForgeSelf.Api.Tests --filter FullyQualifiedName~AuditingLlmProxyPipeline
+→ 3/3 通过（含主会话 + plan 辅助会话头断言）
+```
+
+另：`PluginContextDiExtensionsTests.CreateHostScope_PrefersLiveDirectory_*`、`SmartTerminalToolResolveAfterReloadTests` 随卡纳入测试工程。
 
 ## 3. AC 对照（Verified）
 

@@ -57,6 +57,22 @@ const requestBody = computed<Record<string, unknown>>(() => {
   return (rb || {}) as Record<string, unknown>
 })
 
+const requestHeaders = computed<Record<string, string>>(() => {
+  const raw = props.record.requestHeaders
+  if (typeof raw === 'string') {
+    try {
+      return JSON.parse(raw) as Record<string, string>
+    } catch {
+      return {}
+    }
+  }
+  return (raw || {}) as Record<string, string>
+})
+
+const auxiliarySessionKey = computed(
+  () => requestHeaders.value['X-Forge-Aux-Session-Id'] ?? requestHeaders.value['x-forge-aux-session-id'] ?? '',
+)
+
 function formatDuration(ms: number): string {
   if (ms < 1000) return `${ms}ms`
   if (ms < 60000) return `${(ms / 1000).toFixed(2)}s`
@@ -442,6 +458,9 @@ function systemContent(msg: MessageBlock): string {
         <summary class="raw-summary">基本信息</summary>
         <div class="info-grid">
           <div class="info-item"><span class="info-label">SessionKey</span><span class="info-value">{{ record.sessionKey }}</span></div>
+          <div v-if="auxiliarySessionKey" class="info-item">
+            <span class="info-label">辅助会话</span><span class="info-value">{{ auxiliarySessionKey }}</span>
+          </div>
           <div class="info-item"><span class="info-label">Style</span><span class="info-value">{{ record.style }}</span></div>
           <div class="info-item"><span class="info-label">Model</span><span class="info-value">{{ record.model }}</span></div>
           <div class="info-item"><span class="info-label">创建时间</span><span class="info-value">{{ record.createdTime }}</span></div>

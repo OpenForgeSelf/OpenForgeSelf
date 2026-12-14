@@ -23,6 +23,31 @@ public class AuditingLlmProxyPipelineTests
     }
 
     [Fact]
+    public async Task WithAuxSessionKey_EnqueuesBothKeys()
+    {
+        LlmTurnAuditWork? work = null;
+        var sut = new AuditingLlmProxyPipeline(new StubPipeline("{}"), new CaptureAudit(w => work = w));
+
+        using (LlmProxyAudit.Push(new LlmProxyAuditContext
+               {
+                   SessionKey = "main-sess",
+                   AuxiliarySessionKey = "plan:42",
+                   Caller = "ai-agent"
+               }))
+        {
+            await using var _ = await sut.ExecuteAsync(new LlmProxyRequest
+            {
+                Protocol = LlmWireProtocol.ChatCompletions,
+                BodyJson = """{"model":"m","messages":[]}"""
+            });
+        }
+
+        Assert.NotNull(work);
+        Assert.Equal("main-sess", work.Headers["X-Session-Id"]);
+        Assert.Equal("plan:42", work.Headers["X-Forge-Aux-Session-Id"]);
+    }
+
+    [Fact]
     public async Task WithSessionKey_EnqueuesOutboundAndResponse()
     {
         LlmTurnAuditWork? work = null;

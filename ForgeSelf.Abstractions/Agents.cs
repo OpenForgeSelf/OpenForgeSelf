@@ -64,6 +64,15 @@ public sealed class AgentOptions
     /// </summary>
     public IReadOnlyList<IToolFunctionExtension>? ExtraTools { get; init; }
 
+    /// <summary>LLM 旁路录制主会话键；缺省与 <c>CreateAgent(sessionId)</c> 相同。</summary>
+    public string? AuditSessionKey { get; init; }
+
+    /// <summary>LLM 旁路录制辅助会话键（如规划 scratch <c>plan:{runId}</c>）。</summary>
+    public string? AuditAuxiliarySessionKey { get; init; }
+
+    /// <summary>LLM 旁路录制 run 标识（门面 runId 或 AgentRun.Id）。</summary>
+    public string? AuditRunId { get; init; }
+
     /// <summary>
     /// 任务循环模式（PILOT-051，行业标准「做完才停」语义）：
     /// B5 收敛：开关已删除——语义由引擎派生（<c>MafTaskLoopAgent</c> 恒任务循环；

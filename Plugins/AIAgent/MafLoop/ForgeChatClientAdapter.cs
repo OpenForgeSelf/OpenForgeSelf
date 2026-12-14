@@ -257,7 +257,8 @@ public sealed class ForgeChatClientAdapter : IChatClient
     private readonly IAIProvider? _provider;
     private readonly ILlmProxyPipeline? _pipeline;
     private readonly string _modelId;
-    private readonly string? _auditSessionKey;
+    private readonly string? _auditMainSessionKey;
+    private readonly string? _auditAuxSessionKey;
     private readonly string? _auditRunId;
 
     public ForgeChatClientAdapter(IAIProvider provider, string modelId)
@@ -267,11 +268,17 @@ public sealed class ForgeChatClientAdapter : IChatClient
     }
 
     /// <summary>生产路径：模型往返交给代理管道。这里只组 Chat JSON，不改别名、不选出站协议。</summary>
-    public ForgeChatClientAdapter(ILlmProxyPipeline pipeline, string modelId, string? auditSessionKey = null, string? auditRunId = null)
+    public ForgeChatClientAdapter(
+        ILlmProxyPipeline pipeline,
+        string modelId,
+        string? auditMainSessionKey = null,
+        string? auditRunId = null,
+        string? auditAuxSessionKey = null)
     {
         _pipeline = pipeline ?? throw new ArgumentNullException(nameof(pipeline));
         _modelId = modelId ?? throw new ArgumentNullException(nameof(modelId));
-        _auditSessionKey = string.IsNullOrWhiteSpace(auditSessionKey) ? null : auditSessionKey.Trim();
+        _auditMainSessionKey = string.IsNullOrWhiteSpace(auditMainSessionKey) ? null : auditMainSessionKey.Trim();
+        _auditAuxSessionKey = string.IsNullOrWhiteSpace(auditAuxSessionKey) ? null : auditAuxSessionKey.Trim();
         _auditRunId = string.IsNullOrWhiteSpace(auditRunId) ? null : auditRunId.Trim();
     }
 
@@ -381,11 +388,12 @@ public sealed class ForgeChatClientAdapter : IChatClient
         UnifiedChatRequest request,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        using var auditScope = string.IsNullOrEmpty(_auditSessionKey)
+        using var auditScope = string.IsNullOrEmpty(_auditMainSessionKey)
             ? null
             : LlmProxyAudit.Push(new LlmProxyAuditContext
             {
-                SessionKey = _auditSessionKey,
+                SessionKey = _auditMainSessionKey,
+                AuxiliarySessionKey = _auditAuxSessionKey,
                 RunId = _auditRunId,
                 Caller = "ai-agent",
                 RequestPath = "/internal/ai-agent/chat/completions"

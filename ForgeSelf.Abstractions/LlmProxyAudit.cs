@@ -6,7 +6,12 @@ namespace ForgeSelf.Abstractions;
 /// </summary>
 public sealed class LlmProxyAuditContext
 {
+    /// <summary>主会话键（聊天记录归并，一般为 /api/agent sessionId）。</summary>
     public string? SessionKey { get; init; }
+
+    /// <summary>辅助会话键（如 plan:runId 规划 scratch）；与主键不同时写入旁路头。</summary>
+    public string? AuxiliarySessionKey { get; init; }
+
     public string? RunId { get; init; }
     public string? Caller { get; init; }
     public string RequestPath { get; init; } = "/internal/chat/completions";

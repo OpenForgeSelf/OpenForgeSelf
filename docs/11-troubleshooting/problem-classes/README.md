@@ -59,6 +59,7 @@
 | 任务结果截断 / 历史事件包装 / 流式分片 / 可读回复丢失 | PC-055 |
 | 会话元数据（模型）显示「未记录」/ 运行时 `session.status` 折叠对象 / 存活期回写 | PC-056 |
 | 智能终端 `st_list_sessions` 为空 / `会话不存在` / PTY id 与命令闸不同步 | PC-057 |
+| `No service for type 'ISmartTerminalV2' has been registered` / `插件服务已卸载: ISmartTerminalV2` / 热重载后工具解析失败、页面仍在 | PC-060 |
 
 ## 台账总表
 
@@ -123,6 +124,7 @@
 | PC-057 | 同一终端会话 id 在列表、执行、读输出三接口间不同步 | guarded | G1 active（PTY 真终端三工具一致性） | 0 | [PC-057](PC-057-terminal-session-registry-split.md) |
 | PC-058 | 计划任务在模型规划完成前把用户原文当成可确认计划 | guarded-partial | G1 active（发送不得发布 plan.proposed）+ S1 签名 | 0 | [PC-058](PC-058-planned-raw-text-before-llm.md) |
 | PC-059 | submit_plan 已调用但参数形状不合 schema 时被当成没收到计划 | guarded | G1 active（扁平 steps 字符串必须收下）+ G3 active（trust.facade-contract）+ S1 签名 | 0 | [PC-059](PC-059-submit-plan-shape-rejected.md) |
+| PC-060 | 热重载后插件服务仍按宿主启动时的类型身份解析 | guarded | G1 active（四个 st_* 工具）+ G2 active（实时目录优先且宿主服务仍可解析） | 0 | [PC-060](PC-060-plugin-service-stale-type-after-reload.md) |
 
 ## 悬空检查（每次新增/更新 PC 后核对；Registry 测试自动兜底）
 

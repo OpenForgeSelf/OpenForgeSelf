@@ -4,6 +4,7 @@
 
 | case id | 日期 | 现象一句话 | PC | 证据 | 档案 |
 |---------|------|------------|----|------|------|
+| 2026-12-14-smart-terminal-v2-unregistered-after-reload | 2026-12-14 | 智能终端热重载后 st_run_command / st_list_sessions 报 ISmartTerminalV2 未注册，页面 PTY 仍在 | [PC-060](../problem-classes/PC-060-plugin-service-stale-type-after-reload.md) | Verified | [case](2026-12-14-smart-terminal-v2-unregistered-after-reload.md) |
 | 2026-12-10-todo-dispatch-elimport-full-scan | 2026-12-10 | 插件 el-* 漏显式 import 复发（ElButton×3，视图渲染成无样式无角色自定义元素）：守卫只锁 el-dialog 留敞口，扩面全量扫描时首版 kebab 转换漏 El 前缀假阴性被反模式单测当场拦下 | [PC-045](../problem-classes/PC-045-plugin-ep-explicit-import.md) | Verified | [case](2026-12-10-todo-dispatch-elimport-full-scan.md) |
 | 2026-12-04-agenthub-session-model-not-recorded | 2026-12-04 | 任务详情长期显示「模型未记录」，运行时实际有模型却从未落库（折叠对象未解析 + 存活期无回写） | [PC-056](../problem-classes/PC-056-runtime-metadata-not-persisted-folded-shape.md) | Verified | [case](2026-12-04-agenthub-session-model-not-recorded.md) |
 | 2026-11-30-agenthub-readable-reply-projection | 2026-11-30 | CodeBuddy 任务成功且事件有完整标记，结果区先误报空回复、恢复后又把纯 text 分片错误换行 | [PC-055](../problem-classes/PC-055-readable-reply-evidence-projection.md) | Verified | [case](2026-11-30-agenthub-readable-reply-projection.md) |

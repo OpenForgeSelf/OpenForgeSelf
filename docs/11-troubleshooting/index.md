@@ -16,6 +16,7 @@
 | 宿主升级后插件数据「全丢」、新版本目录出现小空库 | case [2026-10-09 PluginDbs](cases/2026-10-09-agenthub-db-unregistered-data-loss.md) → [PC-003](problem-classes/PC-003-plugin-db-unregistered-data-loss.md) |
 | 「工作流服务没激活」、兄弟插件 `ctx.Get<T>()` 返回 null | case [2026-10-10 契约共享表](cases/2026-10-10-workflow-engine-contract-not-registered.md) → [PC-001](problem-classes/PC-001-cross-plugin-contract-shared-table.md) |
 | `No service for type 'IServiceScopeFactory' has been registered`、工具恒空 | case [2026-10-17 list_todos](cases/2026-10-17-gateway-list-todos-scope.md) → [PC-005](problem-classes/PC-005-plugin-eager-provider-resolve.md) |
+| `No service for type '…ISmartTerminalV2' has been registered` / `插件服务已卸载: ISmartTerminalV2` | case [2026-12-14 热重载后类型身份](cases/2026-12-14-smart-terminal-v2-unregistered-after-reload.md) → [PC-060](problem-classes/PC-060-plugin-service-stale-type-after-reload.md) |
 | RELEASE-NOTES/日志中文乱码、脚本解析期崩溃、签名必失败 | [PC-006](problem-classes/PC-006-powershell-51-encoding.md)（真源 AGENTS §2.3 + §B6） |
 | 手敲命令起宿主 exit 0 无端口 / vite 崩 | [PC-007](problem-classes/PC-007-manual-dev-launch-silent-trap.md)（用 `scripts/dev-stack.ps1`） |
 | 根 `pnpm dev` 需启动宿主前后端 | case [2026-11-16 根开发入口](cases/2026-11-16-dev-api-multi-instance.md) → [PC-007](problem-classes/PC-007-manual-dev-launch-silent-trap.md) |

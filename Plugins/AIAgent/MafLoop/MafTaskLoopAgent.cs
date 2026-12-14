@@ -685,7 +685,7 @@ public sealed class MafTaskLoopAgent : IAgent, IAsyncDisposable
     private IChatClient BuildPipeline(MafLoopBridge bridge, HashSet<string> exitSet, IReadOnlyList<string> toolRefs)
     {
         IChatClient adapter = _runtime.Pipeline != null
-            ? new ForgeChatClientAdapter(_runtime.Pipeline, _runtime.ModelId)
+            ? new ForgeChatClientAdapter(_runtime.Pipeline, _runtime.ModelId, SessionId, _runtime.AuditRunId)
             : new ForgeChatClientAdapter(_runtime.Provider, _runtime.ModelId);
         var logger = new ForgeModelCallLogger(adapter, _runtime.Store, SessionId, _runtime.ModelId, toolRefs);
 

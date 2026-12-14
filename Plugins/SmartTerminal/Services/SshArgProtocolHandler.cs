@@ -38,7 +38,7 @@ public sealed class SshArgProtocolHandler : IArgProtocolHandler
         XTrace.Log.Info("[arg-protocol] 识别 SSH 连接：kind=ssh;host={0};user={1};port={2};passwordProvided={3}",
             parsed.Host ?? "-", parsed.User ?? "-", parsed.Port, !String.IsNullOrEmpty(parsed.Password));
 
-        var v2 = request.Services?.GetService<ISmartTerminalV2>();
+        var v2 = request.Services.ResolveLive<ISmartTerminalV2>();
         if (v2 is null)
         {
             XTrace.Log.Warn("[arg-protocol] 未解析到 ISmartTerminalV2，SSH 协议处理跳过。");

@@ -1,6 +1,7 @@
 using System;
 using FluentAssertions;
 using ForgeSelf.Abstractions;
+using ForgeSelf.Api.Services;
 using ForgeSelf.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -77,5 +78,29 @@ public class PluginContextDiExtensionsTests
         root.Register(typeof(IServiceProvider), host);
         using var scope = ((IServiceProvider)root).CreateHostScope();
         scope.ServiceProvider.GetService<Marker>().Should().NotBeNull();
+    }
+
+    private sealed record HostOnly(string Value);
+
+    [Fact]
+    public void CreateHostScope_PrefersLiveDirectory_And_StillResolvesHostServices()
+    {
+        var registry = new PluginServiceRegistry();
+        using var ctx = new Context();
+        var pluginServices = new ServiceCollection();
+        pluginServices.AddSingleton<IContext>(ctx);
+        pluginServices.AddSingleton(new Marker("plugin"));
+        registry.Mount("p", pluginServices);
+        registry.BuildAll();
+
+        using var host = new ServiceCollection()
+            .AddSingleton<IPluginServiceDirectory>(registry)
+            .AddSingleton(new HostOnly("host"))
+            .BuildServiceProvider();
+        ctx.Register(typeof(IServiceProvider), host);
+
+        using var scope = ((IServiceProvider)ctx).CreateHostScope();
+        scope.ServiceProvider.GetRequiredService<Marker>().Origin.Should().Be("plugin");
+        scope.ServiceProvider.GetRequiredService<HostOnly>().Value.Should().Be("host");
     }
 }

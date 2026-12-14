@@ -40,6 +40,7 @@ public class AIAgentToolScopeTests
     {
         var names = AgentDefaultToolScope.ResolveNames(null, "ai-agent");
         names.Should().Contain("list_files");
+        names.Should().Contain("read_file");
         names.Should().Contain("write_file");
         foreach (var tool in AgentDefaultToolScope.UniversalTools)
             names.Should().Contain(tool);

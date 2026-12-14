@@ -13,7 +13,7 @@ namespace ForgeSelf.Api.Services;
 /// 插件 Service 构造函数注入 <see cref="IContext"/> 即可经父级链继承宿主 seed 的契约，无需 MS DI 转发。
 /// 因此 <see cref="BuildAll"/> 改为无参，子容器仅承载插件自有服务（含 <see cref="IContext"/>）。
 /// </summary>
-public sealed class PluginServiceRegistry : IPluginServiceRegistry
+public sealed class PluginServiceRegistry : IPluginServiceRegistry, IPluginServiceDirectory
 {
     private readonly ConcurrentDictionary<Type, string> _index = new();
     private readonly ConcurrentDictionary<string, IServiceCollection> _collections = new();

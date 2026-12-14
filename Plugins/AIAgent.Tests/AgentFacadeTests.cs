@@ -372,6 +372,7 @@ public class AgentFacadeTests
         var session = svc.CreateSession(SessionReq("ai-agent"));
         var names = svc.VisibleTools(session.Id, null);
         Assert.Contains("list_files", names);
+        Assert.Contains("read_file", names);
         Assert.Contains("write_file", names);
         Assert.Contains("universal_tool", names);
         Assert.Contains("list_tools", names);
@@ -384,6 +385,7 @@ public class AgentFacadeTests
         var toolsJson = JsonSerializer.SerializeToElement(svc.GetWorkspace(session.Id, "tools"));
         var toolNames = toolsJson.GetProperty("tools").EnumerateArray().Select(t => t.GetProperty("name").GetString()).ToList();
         Assert.Contains("list_files", toolNames);
+        Assert.Contains("read_file", toolNames);
         Assert.Contains("write_file", toolNames);
         Assert.Contains("universal_tool", toolNames);
         Assert.Contains("list_tools", toolNames);

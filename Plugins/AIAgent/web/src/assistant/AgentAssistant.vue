@@ -135,6 +135,7 @@ defineExpose({ insertText: (text: string) => emit('insertText', text) })
         :title="session.title.value"
         :mode="session.mode.value"
         :kind="session.kind.value"
+        :session-id="session.activeId.value"
         @new="session.newSession()"
         @sessions="session.panelLayer.value = 'sessions'"
         @workspace="session.panelLayer.value = 'workspace'"

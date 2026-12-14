@@ -398,10 +398,10 @@ describe('stripContextNote（历史回显摘掉宿主上下文附注）', () => 
 
 
 describe('PAGE_TOOL_SCOPE 默认白名单', () => {
-  it('默认包含文件两件套和万能工具三件，不含 run_terminal_command', () => {
+  it('默认包含文件三件套和万能工具三件，不含 run_terminal_command', () => {
     const allow = PAGE_TOOL_SCOPE.allow ?? []
     const allowTools = PAGE_TOOL_SCOPE.allowTools ?? []
-    for (const name of ['list_files', 'write_file', 'universal_tool', 'list_tools', 'search_tools']) {
+    for (const name of ['list_files', 'read_file', 'write_file', 'universal_tool', 'list_tools', 'search_tools']) {
       expect(allow).toContain(name)
       expect(allowTools).toContain(name)
     }

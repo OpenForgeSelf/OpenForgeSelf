@@ -8,6 +8,7 @@ public enum ClientKind
 {
     Unknown = 0,
     App,
+    Agent,
     Copilot,
     GoHttp,
     Curl,
@@ -19,7 +20,8 @@ public enum ClientKind
 public enum SessionSource
 {
     App = 0,
-    Proxy
+    Proxy,
+    Agent
 }
 
 /// <summary>客户端类型推断辅助。</summary>

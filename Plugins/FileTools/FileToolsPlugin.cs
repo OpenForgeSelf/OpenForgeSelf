@@ -40,7 +40,7 @@ public class FileToolsPlugin : IPlugin
         {
             try
             {
-                ctx.Get<IServiceProvider>()?.GetService<IFolderScanJobStore>()?.CancelAll();
+                ctx.Get<IServiceProvider>().ResolveLive<IFolderScanJobStore>()?.CancelAll();
             }
             catch (Exception ex)
             {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
 import type { ChatSessionSummary, ChatSessionDetail, ChatSessionsResponse, ChatTurn } from '@/types/chatRecords'
 import type { StreamMessageChunk } from '@/types/chat'
 import { chatRecordsApi } from '@/services/chatRecordsApi'
@@ -8,6 +9,7 @@ import ChatRecordsList from '@/components/chatrecords/ChatRecordsList.vue'
 import ChatRecordDetail from '@/components/chatrecords/ChatRecordDetail.vue'
 import PageHead from '@/components/PageHead.vue'
 
+const route = useRoute()
 const source = ref('')
 const clientKind = ref('')
 const key = ref('')
@@ -111,7 +113,8 @@ function handleWsMessage(msg: StreamMessageChunk): void {
 const sourceOptions = [
   { value: '', label: '全部' },
   { value: 'App', label: 'App 自有聊天' },
-  { value: 'Proxy', label: '代理录制' }
+  { value: 'Proxy', label: '代理录制' },
+  { value: 'Agent', label: '智能体 LLM' }
 ]
 
 const styleOptions = [
@@ -183,6 +186,9 @@ function handleReset() {
 }
 
 onMounted(() => {
+  const q = route.query
+  if (typeof q.key === 'string' && q.key.trim()) key.value = q.key.trim()
+  if (typeof q.source === 'string' && q.source.trim()) source.value = q.source.trim()
   // 首次一次性加载历史会话（非轮询）；之后靠 WS 推送增量更新
   fetchSessions()
   // 注册 WS 连接状态回调：实时推送

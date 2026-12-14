@@ -140,8 +140,15 @@ public sealed class LlmTurnAuditStore : ILlmTurnAuditStore
         var model = outbound is JsonObject obj ? LlmJson.Str(obj["model"]) : null;
         var key = ChatSessionResolver.ResolveConversationKey(http.Request, outbound);
         var preview = ChatSessionResolver.ExtractFirstUserMessage(outbound);
+        var sourceHeader = http.Request.Headers["X-Forge-Session-Source"].FirstOrDefault();
+        var sessionSource = string.Equals(sourceHeader, "Agent", StringComparison.OrdinalIgnoreCase)
+            ? SessionSource.Agent
+            : SessionSource.Proxy;
+        var clientKind = sessionSource == SessionSource.Agent
+            ? ClientKind.Agent
+            : ChatSessionResolver.DeriveClientKind(http.Request);
         var session = await _sessions.UpsertSessionAsync(
-            key, SessionSource.Proxy, model, ChatSessionResolver.DeriveClientKind(http.Request),
+            key, sessionSource, model, clientKind,
             work.Style, preview, 0, provider: null);
 
         var headers = JsonSerializer.Serialize(work.Headers, ForgeJson.Default);

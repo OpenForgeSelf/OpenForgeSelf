@@ -357,13 +357,20 @@ public static class AppBuilder
         builder.Services.AddSingleton<IAIProviderRegistry>(sp => sp.GetRequiredService<AIProviderRegistry>());
         builder.Services.AddSingleton<ForgeSelf.Api.Services.AI.Proxy.ILlmUpstreamAffinity, ForgeSelf.Api.Services.AI.Proxy.XaiGrokAffinity>();
         builder.Services.AddSingleton<ILlmProxyPipeline>(sp =>
-            new ForgeSelf.Api.Services.AI.Proxy.LlmProxyPipeline(
+        {
+            var core = new ForgeSelf.Api.Services.AI.Proxy.LlmProxyPipeline(
                 sp.GetRequiredService<AIProviderRegistry>(),
-                sp.GetServices<ForgeSelf.Api.Services.AI.Proxy.ILlmUpstreamAffinity>()));
+                sp.GetServices<ForgeSelf.Api.Services.AI.Proxy.ILlmUpstreamAffinity>());
+            return new ForgeSelf.Api.Services.AI.Proxy.AuditingLlmProxyPipeline(
+                core,
+                sp.GetRequiredService<ForgeSelf.Api.Services.AI.Proxy.ILlmTurnAudit>());
+        });
 
         // 插件可变 MS DI 容器（Option A）：先注册注册表单例，使 PluginManager 可构造注入同一份实例。
         var pluginServiceRegistry = new PluginServiceRegistry();
         builder.Services.AddSingleton<IPluginServiceRegistry>(pluginServiceRegistry);
+        // 与注册表同一实例。工具经 CreateHostScope 先问它，热重载后的新 Type 不再依赖启动时的转发描述符。
+        builder.Services.AddSingleton<IPluginServiceDirectory>(pluginServiceRegistry);
 
         // 启动参数协议注册表：宿主与插件共用同一实例。必须在 RegisterAllServices（触发插件 Apply）
         // 之前创建并 seed，否则插件 ctx.Get<IArgProtocolRegistry>() 取不到，注册静默丢失。

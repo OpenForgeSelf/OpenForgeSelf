@@ -171,9 +171,9 @@ public class SampleToolFunction : IToolFunctionExtension
             name = parameters?.Trim('"') ?? string.Empty;
         }
 
-        // 从插件自己的 Fiber 上下文解析私有服务（而非根 provider），保证作用域正确
-        var greeting = _ctx.Get<IServiceProvider>()?.GetService(typeof(ISampleGreetingService))
-            as ISampleGreetingService ?? new SampleGreetingService();
+        // 热重载后宿主转发对不上新类型身份，先问实时目录，再回落宿主转发，最后才用进程内默认实现。
+        var greeting = _ctx.Get<IServiceProvider>().ResolveLive<ISampleGreetingService>()
+            ?? new SampleGreetingService();
 
         return Task.FromResult(greeting.Greet(name));
     }

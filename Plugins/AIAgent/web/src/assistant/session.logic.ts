@@ -12,8 +12,8 @@ import type {
 } from './types'
 import { DEFAULT_UNIVERSAL_TOOLS } from '../defaultUniversalTools'
 
-/** /ai-agent 整页与面板演示默认挂上的工具白名单。嵌入方传入更窄的 toolScope 时由对方决定（只能收缩）。 */
-const PAGE_DEFAULT_TOOLS = ['list_files', 'write_file', ...DEFAULT_UNIVERSAL_TOOLS]
+/** /ai-agent 默认工具白名单（含 read_file：write 先读后写、读码定位依赖）。嵌入方 toolScope 只能收缩。 */
+const PAGE_DEFAULT_TOOLS = ['list_files', 'read_file', 'write_file', ...DEFAULT_UNIVERSAL_TOOLS]
 
 export const PAGE_TOOL_SCOPE: AgentToolScope = {
   allow: [...PAGE_DEFAULT_TOOLS],

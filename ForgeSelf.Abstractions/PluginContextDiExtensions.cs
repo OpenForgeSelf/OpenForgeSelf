@@ -54,7 +54,58 @@ public static class PluginContextDiExtensions
     /// <summary>
     /// 执行期创建一个宿主容器作用域（= <see cref="RequireHostProvider"/> 后 <c>CreateScope()</c>）。
     /// 每次调用即时解析、不缓存结果——这是对 Apply/seed 时序免疫的根。调用方负责 dispose。
+    /// 宿主作用域里若有 <see cref="IPluginServiceDirectory"/>，插件自有服务先按当前挂载解析，
+    /// 再回落宿主。热重载换了程序集之后，宿主启动时的转发描述符对不上新 Type，这一步仍能解析。
     /// </summary>
     public static IServiceScope CreateHostScope(this IServiceProvider? services)
-        => services.RequireHostProvider().CreateScope();
+    {
+        var scope = services.RequireHostProvider().CreateScope();
+        return scope.ServiceProvider.GetService(typeof(IPluginServiceDirectory)) is IPluginServiceDirectory
+            ? new LivePluginServiceScope(scope)
+            : scope;
+    }
+
+    /// <summary>
+    /// 从宿主容器取插件服务：先问实时目录（热重载后的类型身份），没有再问宿主转发。
+    /// 给不走 <see cref="CreateHostScope"/> 的调用点（请求作用域、ctx.Get&lt;IServiceProvider&gt;()）。
+    /// </summary>
+    public static T? ResolveLive<T>(this IServiceProvider? services) where T : class
+    {
+        if (services == null) return null;
+        if (services.GetService(typeof(IPluginServiceDirectory)) is IPluginServiceDirectory directory
+            && directory.Resolve(typeof(T)) is T live)
+            return live;
+        return services.GetService(typeof(T)) as T;
+    }
+
+    /// <summary>宿主作用域外包一层：插件服务走实时目录，其余仍走宿主作用域。</summary>
+    private sealed class LivePluginServiceScope : IServiceScope
+    {
+        private readonly IServiceScope _inner;
+
+        public LivePluginServiceScope(IServiceScope inner)
+        {
+            _inner = inner;
+            ServiceProvider = new Provider(inner.ServiceProvider);
+        }
+
+        public IServiceProvider ServiceProvider { get; }
+
+        public void Dispose() => _inner.Dispose();
+
+        private sealed class Provider : IServiceProvider
+        {
+            private readonly IServiceProvider _inner;
+
+            public Provider(IServiceProvider inner) => _inner = inner;
+
+            public object? GetService(Type serviceType)
+            {
+                if (_inner.GetService(typeof(IPluginServiceDirectory)) is IPluginServiceDirectory directory
+                    && directory.Resolve(serviceType) is { } live)
+                    return live;
+                return _inner.GetService(serviceType);
+            }
+        }
+    }
 }

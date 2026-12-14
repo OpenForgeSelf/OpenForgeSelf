@@ -26,6 +26,9 @@ public sealed class AgentTurnRuntime
     /// <summary>模型往返管道。有值时适配器不再直接调用 <see cref="Provider"/>。</summary>
     public ILlmProxyPipeline? Pipeline { get; init; }
 
+    /// <summary>可选 run 标识，写入 LLM 旁路录制路径。</summary>
+    public string? AuditRunId { get; init; }
+
     /// <summary>工具执行器（宿主工具注册表，含超时与权限拦截）。</summary>
     public required IToolRegistry ToolExecutor { get; init; }
 

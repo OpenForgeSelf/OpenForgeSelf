@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ElButton, ElInput, ElOption, ElSelect } from 'element-plus'
-import { statusLabel, parseProjectOptions, projectBoundRoot, isProjectBound } from './session.logic'
+import { ElButton, ElInput } from 'element-plus'
+import { statusLabel } from './session.logic'
+import ProjectPickList from './ProjectPickList.vue'
 import type { AgentSessionStatus, AgentWorkspaceItemStatus, AgentWorkspacePanelId } from './types'
 
 const props = defineProps<{
@@ -14,6 +15,8 @@ const props = defineProps<{
     constraints?: string[]
   } | null
   detail: Record<string, unknown> | null
+  /** 目录页上的项目清单（与当前打开的子面板 detail 分开，避免切到计划等面板时清单被清掉）。 */
+  projectDetail?: Record<string, unknown> | null
   kind: 'new' | 'confirm-plan' | 'approve'
   revising: boolean
   status: string
@@ -42,36 +45,6 @@ function asList(key: string): Array<Record<string, unknown>> {
 }
 function text(v: unknown): string {
   return typeof v === 'string' ? v : ''
-}
-
-/* ---- 项目面板（下拉选择项目，已选锁定） ---- */
-
-/** 项目清单（来自后端 project 面板 detail.projects）。 */
-const projectOptions = computed(() => parseProjectOptions(props.detail))
-
-/** 当前已绑定项目的根（来自 detail.context.cwd，未绑定为空）。 */
-const projectBoundRootValue = computed(() => projectBoundRoot(props.detail))
-
-/** 下拉当前值：已绑定时为绑定根，否则为空（可选）。 */
-const projectSelected = ref<string>('')
-
-/** 是否已绑定项目（锁定下拉不可再改）：cwd 必须命中登记清单；终端自动 cwd（如用户主目录）不算绑定。 */
-const projectLocked = computed(() => isProjectBound(props.detail))
-
-// 面板数据变化（重新加载/绑定成功）时同步下拉当前值：仅真绑定（cwd 命中清单）才回填，
-// 终端自动 cwd 不算选中项（否则未锁定的下拉会显示用户主目录）。
-watch(
-  () => [props.panel, projectBoundRootValue.value, projectLocked.value],
-  () => {
-    projectSelected.value = projectLocked.value ? projectBoundRootValue.value : ''
-  },
-  { immediate: true },
-)
-
-/** 用户从下拉选中项目：上抛给父层（写入会话 + 刷新）。 */
-function onSelectProject(root: string) {
-  if (!root || projectLocked.value) return
-  emit('selectProject', root)
 }
 
 async function copySnippet(value: string) {
@@ -219,20 +192,34 @@ function workflowStatusText(): string {
       </div>
       <p class="aa-art-lead">从这里进入计划、记忆、工作流等。对话进行中也可以随时切换。</p>
       <div class="aa-art-body">
-        <button
-          v-for="item in catalog"
-          :key="item.id"
-          type="button"
-          class="aa-panel-item"
-          :class="{ 'is-hot': item.tone === 'hot', 'is-warn': item.tone === 'warn' }"
-          @click="emit('open', item.id)"
-        >
-          <span>
-            <div class="aa-pi-name">{{ item.name }}</div>
-            <div class="aa-pi-desc">{{ item.description }}</div>
-          </span>
-          <span class="aa-pi-st">{{ item.statusText }}</span>
-        </button>
+        <template v-for="item in catalog" :key="item.id">
+          <div v-if="item.id === 'project'" class="aa-panel-project">
+            <div
+              class="aa-panel-item aa-panel-item--static"
+              :class="{ 'is-hot': item.tone === 'hot', 'is-warn': item.tone === 'warn' }"
+            >
+              <span>
+                <div class="aa-pi-name">{{ item.name }}</div>
+                <div class="aa-pi-desc">{{ item.description }}</div>
+              </span>
+              <span class="aa-pi-st">{{ item.statusText }}</span>
+            </div>
+            <ProjectPickList :detail="projectDetail ?? null" @select="emit('selectProject', $event)" />
+          </div>
+          <button
+            v-else
+            type="button"
+            class="aa-panel-item"
+            :class="{ 'is-hot': item.tone === 'hot', 'is-warn': item.tone === 'warn' }"
+            @click="emit('open', item.id)"
+          >
+            <span>
+              <div class="aa-pi-name">{{ item.name }}</div>
+              <div class="aa-pi-desc">{{ item.description }}</div>
+            </span>
+            <span class="aa-pi-st">{{ item.statusText }}</span>
+          </button>
+        </template>
       </div>
     </template>
     <template v-else>
@@ -323,35 +310,9 @@ function workflowStatusText(): string {
           </div>
         </template>
         <template v-else-if="panel === 'project'">
-          <div class="aa-art-sec">
-            <!-- 项目信息：改为下拉，展示项目清单；新会话可选，已选锁定不可再改 -->
-            <p v-if="!projectLocked" class="aa-muted-line">选择一个项目作为本会话的工作目录。</p>
-            <ElSelect
-              v-model="projectSelected"
-              class="aa-project-select"
-              placeholder="选择项目"
-              :disabled="projectLocked"
-              :no-data-text="detail?.projectsLoadFailed ? '项目清单加载失败，请重试' : '暂无项目，请先在项目中登记目录'"
-              filterable
-              size="small"
-              @change="onSelectProject"
-            >
-              <ElOption
-                v-for="p in projectOptions"
-                :key="p.root"
-                :label="p.name || p.root"
-                :value="p.root"
-              >
-                <span class="aa-project-opt-name">{{ p.name || p.root }}</span>
-                <span class="aa-project-opt-root">{{ p.root }}</span>
-              </ElOption>
-            </ElSelect>
-            <p v-if="projectLocked" class="aa-muted-line">已选择项目，本会话不可再改。</p>
-            <template v-if="projectLocked">
-              <p>{{ text(detail?.name) || '已绑定项目' }}</p>
-              <p v-if="text(detail?.cwd)">{{ text(detail?.cwd) }}</p>
-              <p v-if="text(detail?.summary)">{{ text(detail?.summary) }}</p>
-            </template>
+          <div class="aa-art-sec aa-art-sec--project">
+            <ProjectPickList :detail="detail" @select="emit('selectProject', $event)" />
+            <p v-if="text(detail?.summary)">{{ text(detail?.summary) }}</p>
           </div>
         </template>
         <template v-else-if="panel === 'todo'">

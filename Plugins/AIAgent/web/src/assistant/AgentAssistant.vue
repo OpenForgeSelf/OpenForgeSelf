@@ -95,6 +95,7 @@ watch(session.activeId, (id) => emit('sessionChanged', id))
 onMounted(async () => {
   await session.loadCatalogs()
   await session.refreshSessions()
+  if (!props.initialSession) await session.loadProjectPicker()
   if (props.initialSession) {
     // 带运行记录深链（PILOT-079）：走审批恢复；纯会话深链：全量恢复详情（AC5）
     if (planNumber.value > 0) await session.openToolApprovals(props.initialSession)
@@ -178,6 +179,7 @@ defineExpose({ insertText: (text: string) => emit('insertText', text) })
       :catalog="session.thread.catalog"
       :plan="session.thread.plan"
       :detail="session.workspaceDetail.value"
+      :project-detail="session.projectPickerDetail.value"
       :kind="session.kind.value"
       :revising="session.revising.value"
       :status="session.thread.status"

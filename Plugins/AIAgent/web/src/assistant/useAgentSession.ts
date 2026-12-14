@@ -44,6 +44,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const error = ref('')
   const workspacePanel = ref<AgentWorkspacePanelId>('catalog')
   const workspaceDetail = ref<Record<string, unknown> | null>(null)
+  /** 目录页上的项目清单。与 workspaceDetail 分开：打开计划等子面板时不能把项目列表清掉。 */
+  const projectPickerDetail = ref<Record<string, unknown> | null>(null)
   const memoryDraft = ref('')
   const panelLayer = ref<'chat' | 'sessions' | 'workspace'>('chat')
   const loading = ref(false)
@@ -200,6 +202,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           if (!thread.catalog.length) thread.catalog = defaultCatalog()
         }
       }
+      await loadProjectPicker()
       // 审批内联（2026-12-08）：打开会话即拉本会话 pending 工具审批，
       // 卡片直接出现在线程里决定，不再被迫跳运行实况页。
       await pullPendingApprovals(id)
@@ -233,6 +236,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       }
       if (opts.layout() === 'panel') panelLayer.value = 'chat'
       startEvents(created.id, 0)
+      await loadProjectPicker()
     } catch (e) {
       report(e)
     }
@@ -419,21 +423,48 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     return out
   }
 
-  async function loadWorkspace(panel?: Exclude<AgentWorkspacePanelId, 'catalog'>) {
+  /** 项目清单：有会话走 project 面板，无会话走宿主共享清单（GET /api/projects）。 */
+  async function loadProjectPicker() {
     if (!activeId.value) {
-      // 无会话不等于无数据：项目下拉走宿主共享清单（GET /api/projects），与 sems 面板同一真相。
-      // 此前这里直接置空返回，网络面板一个请求都没有、下拉永远空白（2026-12-06 实测）。
-      if (panel === 'project') {
-        try {
-          const raw = await api.listHostProjects()
-          workspaceDetail.value = noSessionProjectDetail(parseHostProjectsResponse(raw), false)
-        } catch (e) {
-          workspaceDetail.value = noSessionProjectDetail([], true)
-          report(e)
-        }
-        return
+      try {
+        const raw = await api.listHostProjects()
+        projectPickerDetail.value = noSessionProjectDetail(parseHostProjectsResponse(raw), false)
+      } catch (e) {
+        projectPickerDetail.value = noSessionProjectDetail([], true)
+        report(e)
       }
-      workspaceDetail.value = null
+      return
+    }
+    try {
+      const data = await api.getWorkspace(activeId.value, 'project')
+      projectPickerDetail.value = normalizePanel('project', (data ?? {}) as Record<string, unknown>)
+    } catch (e) {
+      projectPickerDetail.value = { panel: 'project', projects: [], projectsLoadFailed: true }
+      report(e)
+    }
+  }
+
+  async function refreshCatalog() {
+    if (!activeId.value) return
+    try {
+      const data = await api.getWorkspace(activeId.value)
+      if (Array.isArray((data as { items?: unknown }).items)) {
+        thread.catalog = (data as { items: ThreadState['catalog'] }).items
+      }
+    } catch (e) {
+      report(e)
+    }
+  }
+
+  async function loadWorkspace(panel?: Exclude<AgentWorkspacePanelId, 'catalog'>) {
+    // 目录页和项目页都要有清单。无会话时不能直接返回空，否则面板上没有可点的项目。
+    if (!panel || panel === 'project') await loadProjectPicker()
+    if (!activeId.value) {
+      workspaceDetail.value = panel === 'project' ? projectPickerDetail.value : null
+      return
+    }
+    if (panel === 'project') {
+      workspaceDetail.value = projectPickerDetail.value
       return
     }
     try {
@@ -447,11 +478,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         if (panel === 'memory' && !memoryDraft.value) memoryDraft.value = memoryItemsContent(workspaceDetail.value)
       }
     } catch (e) {
-      if (panel) {
-        // 面板数据加载失败要可见：project 面板空下拉 = 「清单没拿到」而非「确实没有项目」
-        if (panel === 'project') workspaceDetail.value = { panel, projects: [], projectsLoadFailed: true }
-        report(e)
-      }
+      if (panel) report(e)
     }
   }
 
@@ -466,16 +493,22 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     await loadWorkspace(id)
   }
 
-  /** 右侧面板选择项目：写入会话绑定（后端），成功后刷新 project 面板详情。 */
+  /** 在当前面板上选择项目：写入会话绑定，刷新清单与目录状态，不跳进项目子页。 */
   async function selectProject(root: string) {
     if (!root) return
+    const keepProjectPanel = workspacePanel.value === 'project'
+    const keepWorkspaceLayer = panelLayer.value === 'workspace'
     // 新会话未创建时先建会话再绑定（与 send() 先建会话同一先例）；建会话失败则绑定无从写入。
     if (!activeId.value) {
       await newSession({ keepInput: true })
       if (!activeId.value) return
-      // newSession 会把面板切回 catalog；用户是在项目面板里选的项目，恢复回 project 视图。
-      workspacePanel.value = 'project'
-      if (opts.layout() === 'panel') panelLayer.value = 'workspace'
+      // newSession 会把面板切回目录、窄栏切回对话。人是在当前面板上点的项目，留在原地。
+      if (keepProjectPanel) {
+        workspacePanel.value = 'project'
+        if (opts.layout() === 'panel') panelLayer.value = 'workspace'
+      } else if (opts.layout() === 'panel' && keepWorkspaceLayer) {
+        panelLayer.value = 'workspace'
+      }
     }
     try {
       const res = await api.setSessionProject(activeId.value, root)
@@ -483,7 +516,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         report((res as Record<string, unknown>).error)
         return
       }
-      await loadWorkspace('project')
+      await loadProjectPicker()
+      if (workspacePanel.value === 'project') workspaceDetail.value = projectPickerDetail.value
+      await refreshCatalog()
     } catch (e) {
       report(e)
     }
@@ -619,6 +654,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     error,
     workspacePanel,
     workspaceDetail,
+    projectPickerDetail,
     memoryDraft,
     panelLayer,
     loading,
@@ -641,6 +677,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     actStuck,
     openPanel,
     loadWorkspace,
+    loadProjectPicker,
     selectProject,
     writeMemory,
     commitDesign,

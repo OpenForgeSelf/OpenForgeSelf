@@ -240,7 +240,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
 
   async function send() {
     const text = draft.value.trim()
-    if (!text || thread.status === 'running') return
+    if (!text || thread.status === 'running' || thread.status === 'planning') return
     error.value = ''
     const pins = attachments.value.slice()
     if (!activeId.value) await newSession({ keepInput: true })
@@ -264,7 +264,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       thread.runId = res.runId
       // 关键词 mock 可能在 send 返回前就把终态事件推完，不能再把状态改回 running
       if (!isSettledStatus(thread.status)) {
-        thread.status = mode.value === 'planned' ? 'awaiting_plan' : 'running'
+        thread.status = mode.value === 'planned' ? 'planning' : 'running'
       }
     } catch (e) {
       report(e)
@@ -591,7 +591,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     })
   )
 
-  const running = computed(() => thread.status === 'running')
+  const running = computed(() => thread.status === 'running' || thread.status === 'planning')
   const empty = computed(() => thread.items.length === 0)
 
   watch(

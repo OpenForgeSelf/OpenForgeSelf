@@ -141,6 +141,8 @@ export function statusLabel(status: AgentSessionStatus): string {
       return '刚刚'
     case 'running':
       return '进行中'
+    case 'planning':
+      return '正在规划'
     case 'awaiting_plan':
       return '计划待确认'
     case 'awaiting_approval':
@@ -368,6 +370,38 @@ function finishText(items: AgentThreadItem[], text: string, seq: number, message
   return next
 }
 
+/**
+ * plan.proposed 的线上形状：后端 DTO 同时给 name/objective 与 title/detail。
+ * 卡片只读 title/detail，这里把两套名字收成一套，缺一边时用另一边。
+ */
+export function planFromWire(payload: Record<string, unknown>): NonNullable<ThreadState['plan']> {
+  const steps = Array.isArray(payload.steps)
+    ? payload.steps.map((raw) => {
+        const step = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+        const title = str(step.title) || str(step.name)
+        const detail = str(step.detail) || str(step.objective)
+        const id = str(step.id)
+        const status = str(step.status)
+        return {
+          id: id || undefined,
+          title,
+          detail: detail || undefined,
+          status: status || undefined,
+        }
+      })
+    : []
+  const goal = str(payload.goal)
+  const note = str(payload.note)
+  return {
+    goal: goal || undefined,
+    note: note || undefined,
+    steps,
+    constraints: Array.isArray(payload.constraints)
+      ? payload.constraints.filter((item): item is string => typeof item === 'string')
+      : undefined,
+  }
+}
+
 export function applyEvent(state: ThreadState, ev: AgentEventEnvelope): ThreadState {
   const s: ThreadState = {
     ...state,
@@ -383,6 +417,7 @@ export function applyEvent(state: ThreadState, ev: AgentEventEnvelope): ThreadSt
     case 'session.status': {
       const status = str(p.status) as AgentSessionStatus
       if (status) s.status = status
+      if (status === 'planning') s.autoOpenPanel = 'plan'
       break
     }
     case 'message.delta': {
@@ -433,12 +468,7 @@ export function applyEvent(state: ThreadState, ev: AgentEventEnvelope): ThreadSt
     }
     case 'plan.proposed':
     case 'plan.updated': {
-      s.plan = {
-        goal: str(p.goal, undefined as unknown as string) || undefined,
-        note: str(p.note, undefined as unknown as string) || undefined,
-        steps: Array.isArray(p.steps) ? (p.steps as ThreadState['plan'] extends infer X | null ? NonNullable<X>['steps'] : never) : [],
-        constraints: Array.isArray(p.constraints) ? (p.constraints as string[]) : undefined,
-      }
+      s.plan = planFromWire(p)
       if (ev.type === 'plan.proposed') {
         s.status = 'awaiting_plan'
         s.autoOpenPanel = 'plan'

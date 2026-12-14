@@ -101,12 +101,14 @@ public class PlanGeneratorService : IPlanGeneratorService
     {
         var sessionId = $"plan:{run.Id}";
 
-        // 规划只挂 submit_plan（ExtraTools 不随白名单过滤；空白名单屏蔽宿主全部注册工具）。
+        // 规划只挂 submit_plan。CreateAgent 把 null/空名单当成「挂本插件默认工具」，
+        // 空列表挡不住 list_files。白名单写成 submit_plan：宿主注册表里的同名工具已被剔除，
+        // schema 只从 ExtraTools 挂上，模型不能先调别的工具把规划步数用掉。
         var options = new AgentOptions
         {
             ModelId = chatModelId ?? string.Empty,
             SystemPrompt = BuildPlanningSystemPrompt(run, draft),
-            ToolAllowlist = new List<string>(),
+            ToolAllowlist = new List<string> { SubmitPlanToolName },
             ExitToolNames = new[] { SubmitPlanToolName },
             ExtraTools = _tools.Planning(),
             StepTimeout = TimeSpan.FromSeconds(PlanningTimeoutSeconds),
@@ -123,17 +125,23 @@ public class PlanGeneratorService : IPlanGeneratorService
             // 与 turn/end，导致规划 turn 不收束、scratch 会话收件箱输入永不确认。
             // 正确姿势：循环内只记录，继续消费帧至自然结束（状态机收口），循环外统一返回。
             AgentPlan? submitted = null;
+            var sawSubmit = false;
             await foreach (var frame in agent.RunAsync(ct))
             {
                 if (frame is ExitToolInvoked exit
                     && string.Equals(exit.ToolName, SubmitPlanToolName, StringComparison.OrdinalIgnoreCase)
                     && submitted == null)
                 {
+                    sawSubmit = true;
                     submitted = TryParsePlan(exit.ArgsJson);
                     if (submitted != null)
                     {
                         XTrace.Log.Info("[PlanGenerator] LLM 提交 Plan：goal={0}, steps={1}",
                             submitted.Goal, submitted.Steps.Count);
+                    }
+                    else
+                    {
+                        XTrace.Log.Warn("[PlanGenerator] submit_plan 已调用但参数无法解析为计划");
                     }
                 }
             }
@@ -144,7 +152,9 @@ public class PlanGeneratorService : IPlanGeneratorService
             }
 
             // 回合收束未出口（无进展超时挂起 / 未调用 submit_plan）→ 回退。
-            XTrace.Log.Warn("[PlanGenerator] 规划回合未收到 submit_plan，走回退");
+            // 已调用但解析失败的警告在循环内写过，这里不再说成「没收到」。
+            if (!sawSubmit)
+                XTrace.Log.Warn("[PlanGenerator] 规划回合未收到 submit_plan，走回退");
             return null;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -162,23 +172,32 @@ public class PlanGeneratorService : IPlanGeneratorService
         }
     }
 
-    /// <summary>从 submit_plan 工具参数 JSON 解析 Plan DSL（容错 JSON 包裹/转义）。</summary>
+    /// <summary>
+    /// 从 submit_plan 参数解析 Plan。标准形状是 <c>{"plan":{goal, steps:[]}}</c>。
+    /// 小模型常把 goal/steps 摊在根上，或把 steps 编成 JSON 字符串；两种都收，收不下来才回退。
+    /// </summary>
     private static AgentPlan? TryParsePlan(string? arguments)
     {
         if (string.IsNullOrWhiteSpace(arguments)) return null;
         try
         {
             using var doc = JsonDocument.Parse(arguments);
-            if (!doc.RootElement.TryGetProperty("plan", out var plan) || plan.ValueKind != JsonValueKind.Object)
-                return null;
-            var agentPlan = plan.Deserialize<AgentPlan>(new JsonSerializerOptions
+            if (!TryResolvePlanElement(doc.RootElement, out var planElement, out var canonical))
             {
-                PropertyNameCaseInsensitive = true,
-                // PC-027 统一不变量：只读初始化器同样声明 Encoder（反序列化时被忽略，零读侧风险）
-                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-            });
-            if (agentPlan == null || agentPlan.Steps.Count == 0) return null;
-            // 步骤 id 缺失时按序号补齐，保证 StepRun 索引可对。
+                XTrace.Log.Warn("[PlanGenerator] submit_plan 参数没有可解析的 plan 对象");
+                return null;
+            }
+
+            if (!canonical)
+                XTrace.Log.Info("[PlanGenerator] submit_plan 参数不是 plan 包裹，已按 goal/steps 归一");
+
+            var agentPlan = ReadPlan(planElement);
+            if (agentPlan == null)
+            {
+                XTrace.Log.Warn("[PlanGenerator] submit_plan 参数解析后没有步骤");
+                return null;
+            }
+
             for (var i = 0; i < agentPlan.Steps.Count; i++)
             {
                 if (string.IsNullOrWhiteSpace(agentPlan.Steps[i].Id))
@@ -191,6 +210,111 @@ public class PlanGeneratorService : IPlanGeneratorService
             XTrace.Log.Warn("[PlanGenerator] submit_plan 参数解析失败: {0}", ex.Message);
             return null;
         }
+    }
+
+    /// <summary>
+    /// 定位计划对象：优先 <c>plan</c> 对象；<c>plan</c> 若是 JSON 字符串则再解析一次；
+    /// 否则根上带 goal 或 steps 时把根本身当计划。
+    /// </summary>
+    private static bool TryResolvePlanElement(JsonElement root, out JsonElement plan, out bool canonical)
+    {
+        canonical = false;
+        plan = default;
+        if (TryGetProperty(root, "plan", out var wrapped))
+        {
+            if (wrapped.ValueKind == JsonValueKind.Object)
+            {
+                plan = wrapped.Clone();
+                canonical = TryGetProperty(wrapped, "steps", out var steps) && steps.ValueKind == JsonValueKind.Array;
+                return true;
+            }
+
+            if (wrapped.ValueKind == JsonValueKind.String
+                && TryParseJsonElement(wrapped.GetString(), JsonValueKind.Object, out plan))
+                return true;
+        }
+
+        if (root.ValueKind == JsonValueKind.Object
+            && (TryGetProperty(root, "goal", out _) || TryGetProperty(root, "steps", out _)))
+        {
+            plan = root.Clone();
+            return true;
+        }
+
+        return false;
+    }
+
+    private static AgentPlan? ReadPlan(JsonElement plan)
+    {
+        if (plan.ValueKind != JsonValueKind.Object) return null;
+        var agentPlan = new AgentPlan();
+        if (TryGetProperty(plan, "goal", out var goal) && goal.ValueKind == JsonValueKind.String)
+            agentPlan.Goal = goal.GetString() ?? string.Empty;
+
+        if (!TryGetProperty(plan, "steps", out var steps)) return null;
+        if (steps.ValueKind == JsonValueKind.Array)
+            AppendSteps(agentPlan, steps);
+        else if (steps.ValueKind == JsonValueKind.String
+                 && TryParseJsonElement(steps.GetString(), JsonValueKind.Array, out var parsed))
+            AppendSteps(agentPlan, parsed);
+
+        return agentPlan.Steps.Count == 0 ? null : agentPlan;
+    }
+
+    private static void AppendSteps(AgentPlan plan, JsonElement steps)
+    {
+        if (steps.ValueKind != JsonValueKind.Array) return;
+        foreach (var item in steps.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object) continue;
+            var step = new AgentPlanStep();
+            if (TryGetProperty(item, "id", out var id) && id.ValueKind == JsonValueKind.String)
+                step.Id = id.GetString() ?? string.Empty;
+            if (TryGetProperty(item, "name", out var name) && name.ValueKind == JsonValueKind.String)
+                step.Name = name.GetString() ?? string.Empty;
+            if (TryGetProperty(item, "objective", out var objective) && objective.ValueKind == JsonValueKind.String)
+                step.Objective = objective.GetString() ?? string.Empty;
+            if (TryGetProperty(item, "expectedOutput", out var expected) && expected.ValueKind == JsonValueKind.String)
+                step.ExpectedOutput = expected.GetString() ?? string.Empty;
+            if (TryGetProperty(item, "mandatory", out var mandatory)
+                && (mandatory.ValueKind == JsonValueKind.True || mandatory.ValueKind == JsonValueKind.False))
+                step.Mandatory = mandatory.GetBoolean();
+            if (TryGetProperty(item, "allowedTools", out var tools) && tools.ValueKind == JsonValueKind.Array)
+            {
+                var names = new List<string>();
+                foreach (var tool in tools.EnumerateArray())
+                {
+                    if (tool.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(tool.GetString()))
+                        names.Add(tool.GetString()!);
+                }
+                if (names.Count > 0) step.AllowedTools = names;
+            }
+            plan.Steps.Add(step);
+        }
+    }
+
+    private static bool TryParseJsonElement(string? json, JsonValueKind expected, out JsonElement element)
+    {
+        element = default;
+        if (string.IsNullOrWhiteSpace(json)) return false;
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != expected) return false;
+        element = doc.RootElement.Clone();
+        return true;
+    }
+
+    private static bool TryGetProperty(JsonElement element, string name, out JsonElement value)
+    {
+        foreach (var property in element.EnumerateObject())
+        {
+            if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                value = property.Value;
+                return true;
+            }
+        }
+        value = default;
+        return false;
     }
 
     /// <summary>工作流定义 → Plan 草稿（步骤平铺，children 递归展开；allowedTools 按工具名挂）。</summary>

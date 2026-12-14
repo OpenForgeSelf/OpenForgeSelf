@@ -44,6 +44,9 @@
 | 全量偶红偶绿、失败断言路径来自别的测试的临时根（如 `Temp\qa-b9\...`）；单跑恒绿被判 flaky | case [2026-11-28 全局 FileName 泄漏](cases/2026-11-28-forgeconfig-global-filename-leak.md) → [PC-054](problem-classes/PC-054-test-global-singleton-state-leak.md) |
 | Mock 配置 400 无感 / resume 被默认模型接管 | case [2026-11-20](cases/2026-11-20-mock-provider-silent-divert.md) → [PC-039](problem-classes/PC-039-mock-provider-silent-divert.md) |
 | planned 模式恒回退且无解释 | case [2026-11-21](cases/2026-11-21-composition-root-arg-omission.md) → [PC-040](problem-classes/PC-040-composition-root-arg-omission.md) |
+| 计划任务第一次发送看到的计划就是用户原文（准备/执行），没有经过模型规划 | case [2026-12-14](cases/2026-12-14-planned-raw-text-plan.md) → [PC-058](problem-classes/PC-058-planned-raw-text-before-llm.md) |
+| 计划任务显示规划失败回退，但日志里已经有 submit_plan | case [2026-12-14](cases/2026-12-14-submit-plan-string-steps.md) → [PC-059](problem-classes/PC-059-submit-plan-shape-rejected.md) |
+| 计划卡片步骤是空的，或 schema 加了字段解析器没读 | [PC-059](problem-classes/PC-059-submit-plan-shape-rejected.md) 的 `trust.facade-contract` |
 
 | 前端轮询 404 反复重试/错误 toast 反复弹（会话已不存在仍轮询） | case [2026-11-05 死会话轮询](cases/2026-11-05-smart-terminal-dead-session-poll-404.md) → [PC-024](problem-classes/PC-024-frontend-poll-error-handling.md) |
 | 暗色下文字/选中行看不见（亮金底浅字），切浅色正常 | case [2026-11-06 DbAdmin 连接名](cases/2026-11-06-dbadmin-dark-connection-contrast.md) → [PC-025](problem-classes/PC-025-dark-theme-token-contrast.md) |

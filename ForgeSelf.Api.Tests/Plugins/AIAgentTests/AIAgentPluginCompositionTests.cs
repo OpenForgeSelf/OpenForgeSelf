@@ -90,11 +90,20 @@ public class AIAgentPluginCompositionTests
         });
         var post = facade.PostMessage(session.Id, new PostAgentMessageRequest { Text = "确认竞态" });
         var runId = ((AcceptedRunResponse)post.Body).RunId;
+        facade.GetSession(session.Id)!.Session.Status.Should().Be("planning");
+        facade.GetSession(session.Id)!.CurrentRun!.Plan.Should().BeNull("规划完成前不得把用户原文当成计划");
+        facade.ReplayEvents(session.Id, 0).Should().NotContain(e => e.Type == "plan.proposed");
+
+        facade.UpdatePlannedPlan(session.Id, runId, new AgentPlanDto
+        {
+            Goal = "待确认",
+            Steps = { new AgentPlanStepDto { Id = "s1", Name = "一步", Objective = "做" } }
+        }).Should().BeTrue();
         facade.ConfirmPlan(session.Id).Should().NotBeNull();
 
         var late = facade.UpdatePlannedPlan(session.Id, runId, new AgentPlanDto { Goal = "迟到计划" });
         late.Should().BeFalse("用户已确认进入执行，迟到的规划产出不得覆盖进行中轮次");
-        facade.GetSession(session.Id)!.CurrentRun!.Plan!.Goal.Should().NotBe("迟到计划");
+        facade.GetSession(session.Id)!.CurrentRun!.Plan!.Goal.Should().Be("待确认");
     }
 
     private sealed class FakePlanGenerator : IPlanGeneratorService

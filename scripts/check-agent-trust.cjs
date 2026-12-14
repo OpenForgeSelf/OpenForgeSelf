@@ -578,6 +578,162 @@ function checkWiring(repoRoot, violations, product) {
   }
 }
 
+function braceBody(text, start) {
+  const open = text.indexOf('{', start);
+  if (open < 0) return null;
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) return text.slice(open + 1, i);
+    }
+  }
+  return null;
+}
+
+function classBody(text, className) {
+  const marker = `class ${className}`;
+  let from = 0;
+  while (from < text.length) {
+    const at = text.indexOf(marker, from);
+    if (at < 0) return null;
+    const next = text[at + marker.length];
+    if (!next || !/[A-Za-z0-9_]/.test(next)) return braceBody(text, at);
+    from = at + marker.length;
+  }
+  return null;
+}
+
+function publicPropertyNames(body) {
+  const names = [];
+  const re = /^\s*public\s+(?!class\b|sealed\b|interface\b|record\b)(?:[\w.?]+(?:<[^>\n]+>)?\??)\s+(\w+)\b/gm;
+  for (const match of body.matchAll(re)) names.push(match[1]);
+  return names;
+}
+
+function camel(name) {
+  return name.length ? name[0].toLowerCase() + name.slice(1) : name;
+}
+
+function collectSchemaRequired(node, out) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node.required)) {
+    for (const name of node.required) {
+      if (typeof name === 'string') out.push(name);
+    }
+  }
+  if (node.properties && typeof node.properties === 'object') {
+    for (const value of Object.values(node.properties)) collectSchemaRequired(value, out);
+  }
+  if (node.items) collectSchemaRequired(node.items, out);
+}
+
+function checkFacadeContract(repoRoot, violations) {
+  const modelsPath = 'Plugins/AIAgent/Models/AgentFacadeModels.cs';
+  const modelsFile = path.join(repoRoot, modelsPath);
+  if (!exists(modelsFile)) return;
+
+  const push = (file, message) => violations.push({ rule: 'trust.facade-contract', file, message });
+  const models = readText(modelsFile);
+  const planBody = classBody(models, 'AgentPlanDto');
+  const stepBody = classBody(models, 'AgentPlanStepDto');
+  if (!planBody || !stepBody) {
+    push(modelsPath, '缺少 AgentPlanDto 或 AgentPlanStepDto，计划契约无法核对');
+    return;
+  }
+  const planFields = publicPropertyNames(planBody).map(camel);
+  const stepFields = publicPropertyNames(stepBody).map(camel);
+  if (planFields.length === 0 || stepFields.length === 0) {
+    push(modelsPath, '计划 DTO 没有扫到公开属性');
+    return;
+  }
+
+  const logicPath = 'Plugins/AIAgent/web/src/assistant/session.logic.ts';
+  const logicFile = path.join(repoRoot, logicPath);
+  if (!exists(logicFile)) {
+    push(logicPath, '缺少计划事件归一面');
+    return;
+  }
+  const logic = readText(logicFile);
+  const fn = logic.match(/\bfunction\s+planFromWire\b/);
+  const fnBody = fn ? braceBody(logic, fn.index) : null;
+  if (!fnBody) {
+    push(logicPath, 'plan.proposed 必须经 planFromWire 把后端字段收成卡片字段');
+    return;
+  }
+  if (!logic.includes('planFromWire(p)')) {
+    push(logicPath, 'plan.proposed / plan.updated 必须调用 planFromWire(p)');
+  }
+  for (const field of [...planFields, ...stepFields]) {
+    if (!fnBody.includes(field)) {
+      push(logicPath, `planFromWire 没有读取后端计划字段 ${field}`);
+    }
+  }
+
+  const viewPath = 'Plugins/AIAgent/web/src/assistant/AgentWorkspace.vue';
+  const viewFile = path.join(repoRoot, viewPath);
+  if (!exists(viewFile) || !readText(viewFile).includes('st.title')) {
+    push(viewPath, '计划卡片必须显示归一后的 st.title');
+  }
+
+  const typesPath = 'Plugins/AIAgent/web/src/assistant/types.ts';
+  const typesFile = path.join(repoRoot, typesPath);
+  const servicePath = 'Plugins/AIAgent/Services/AgentFacadeService.cs';
+  const serviceFile = path.join(repoRoot, servicePath);
+  if (!exists(typesFile) || !exists(serviceFile)) {
+    push(typesPath, '会话状态的前后端来源不齐');
+  } else {
+    const types = readText(typesFile);
+    const statusStart = types.search(/export\s+type\s+AgentSessionStatus\b/);
+    const afterStatus = statusStart >= 0 ? types.slice(statusStart) : '';
+    const statusEnd = afterStatus.search(/\nexport\s/);
+    const statusBody = statusEnd > 0 ? afterStatus.slice(0, statusEnd) : afterStatus.slice(0, 400);
+    const statuses = [...statusBody.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
+    const service = readText(serviceFile);
+    if (statuses.length === 0) push(typesPath, '没有扫到 AgentSessionStatus');
+    for (const status of statuses) {
+      if (!service.includes(`"${status}"`)) {
+        push(servicePath, `前端会话状态 ${status} 在门面服务里没有对应字面量`);
+      }
+    }
+  }
+
+  const schemaPath = 'Plugins/AIAgent/Services/ToolFunctions/RunFlowToolFunctions.cs';
+  const parserPath = 'Plugins/AIAgent/Services/PlanGeneratorService.cs';
+  const schemaFile = path.join(repoRoot, schemaPath);
+  const parserFile = path.join(repoRoot, parserPath);
+  if (!exists(schemaFile) || !exists(parserFile)) {
+    push(schemaPath, 'submit_plan 的 schema 或解析器缺失');
+    return;
+  }
+  const schemaText = readText(schemaFile);
+  const toolAt = schemaText.search(/\bclass\s+SubmitPlanToolFunction\b/);
+  const schemaSlice = toolAt >= 0 ? schemaText.slice(toolAt) : schemaText;
+  const raw = schemaSlice.match(/ParametersJsonSchema\s*=>\s*"""([\s\S]*?)"""/);
+  if (!raw) {
+    push(schemaPath, 'submit_plan 的 ParametersJsonSchema 不是可扫描的原始字符串');
+    return;
+  }
+  let schema;
+  try {
+    schema = JSON.parse(raw[1]);
+  } catch (err) {
+    push(schemaPath, `submit_plan schema 不是合法 JSON：${err.message}`);
+    return;
+  }
+  const required = [];
+  collectSchemaRequired(schema, required);
+  const parser = readText(parserFile);
+  for (const name of required) {
+    const needle = new RegExp(`TryGetProperty\\([^\\n]*,\\s*"${name}"`);
+    if (!needle.test(parser)) {
+      push(parserPath, `submit_plan schema 要求 ${name}，解析器没有读取`);
+    }
+  }
+}
+
 function run(repoRoot) {
   const violations = [];
   const product = profileOf(repoRoot) === 'product';
@@ -594,6 +750,7 @@ function run(repoRoot) {
   const counts = checkBaseline(repoRoot, violations);
   checkExceptions(repoRoot, violations);
   checkWiring(repoRoot, violations, product);
+  checkFacadeContract(repoRoot, violations);
   return { violations, counts, product };
 }
 

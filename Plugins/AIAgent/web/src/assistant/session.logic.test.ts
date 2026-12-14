@@ -66,6 +66,7 @@ describe('toolApprovalCards', () => {
 
 describe('statusLabel', () => {
   it('uses product wording', () => {
+    expect(statusLabel('planning')).toBe('正在规划')
     expect(statusLabel('awaiting_plan')).toBe('计划待确认')
     expect(statusLabel('stuck')).toBe('已卡住')
   })
@@ -195,6 +196,21 @@ describe('applyEvent', () => {
     expect(s.items.map((it) => (it.kind === 'assistant' ? it.text : it.kind))).toEqual(['整段旧正文', '新的一句'])
   })
 
+  it('opens the plan panel while the model is planning, before any plan exists', () => {
+    let s = emptyThreadState('idle')
+    s = applyEvent(s, {
+      type: 'session.status',
+      sessionId: 's1',
+      seq: 1,
+      ts: '',
+      payload: { status: 'planning' },
+    })
+    expect(s.status).toBe('planning')
+    expect(s.autoOpenPanel).toBe('plan')
+    expect(s.plan).toBeNull()
+    expect(primaryKind({ status: s.status, hasPlan: !!s.plan, approvalPending: false })).toBe('new')
+  })
+
   it('opens the plan panel when a plan is proposed', () => {
     let s = emptyThreadState('running')
     s = applyEvent(s, {
@@ -207,6 +223,26 @@ describe('applyEvent', () => {
     expect(s.status).toBe('awaiting_plan')
     expect(s.autoOpenPanel).toBe('plan')
     expect(s.plan?.goal).toBe('部署')
+  })
+
+  it('maps name and objective onto the card fields title and detail', () => {
+    let s = emptyThreadState('planning')
+    s = applyEvent(s, {
+      type: 'plan.proposed',
+      sessionId: 's1',
+      seq: 2,
+      ts: '',
+      payload: {
+        goal: '修复按钮',
+        steps: [{ id: 's1', name: '侦察定位', objective: '定位按钮', status: 'pending' }],
+      },
+    })
+    expect(s.plan?.steps?.[0]).toEqual({
+      id: 's1',
+      title: '侦察定位',
+      detail: '定位按钮',
+      status: 'pending',
+    })
   })
 
   it('passes through plan note (planning-fallback marker)', () => {

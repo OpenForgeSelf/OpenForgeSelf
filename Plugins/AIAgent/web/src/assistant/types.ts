@@ -5,6 +5,7 @@ export type AgentAssistantLayout = 'page' | 'panel'
 export type AgentSessionStatus =
   | 'idle'
   | 'running'
+  | 'planning'
   | 'awaiting_plan'
   | 'awaiting_approval'
   | 'stuck'

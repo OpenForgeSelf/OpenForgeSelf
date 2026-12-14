@@ -142,4 +142,69 @@ write(expired, 'scripts/agent-trust/exceptions.json', JSON.stringify({
 }));
 assert.ok(rulesOf(expired).has('trust.exception'), 'expired exception must fail');
 
+function writeFacade(root, logicBody) {
+  write(root, 'Plugins/AIAgent/Models/AgentFacadeModels.cs', [
+    'public sealed class AgentPlanDto {',
+    '    public string Goal { get; set; } = string.Empty;',
+    '    public List<string>? Constraints { get; set; }',
+    '    public string? Note { get; set; }',
+    '    public List<AgentPlanStepDto> Steps { get; set; } = new();',
+    '}',
+    'public sealed class AgentPlanStepDto {',
+    '    public string Id { get; set; } = string.Empty;',
+    '    public string Name { get; set; } = string.Empty;',
+    '    public string Objective { get; set; } = string.Empty;',
+    '    public string Status { get; set; } = "pending";',
+    '    public string Title { get; set; } = string.Empty;',
+    '    public string Detail { get; set; } = string.Empty;',
+    '}',
+  ].join('\n'));
+  write(root, 'Plugins/AIAgent/web/src/assistant/session.logic.ts', logicBody);
+  write(root, 'Plugins/AIAgent/web/src/assistant/AgentWorkspace.vue', '<li>{{ st.title }}</li>\n');
+  write(root, 'Plugins/AIAgent/web/src/assistant/types.ts', "export type AgentSessionStatus =\n  | 'idle'\n  | 'planning'\n");
+  write(root, 'Plugins/AIAgent/Services/AgentFacadeService.cs', 'Status = "idle";\ns.Status = "planning";\n');
+  write(root, 'Plugins/AIAgent/Services/ToolFunctions/RunFlowToolFunctions.cs', [
+    'public string ParametersJsonSchema => """',
+    '{"type":"object","required":["plan"],"properties":{"plan":{"type":"object","required":["goal","steps"],"properties":{"goal":{"type":"string"},"steps":{"type":"array","items":{"type":"object","required":["id","name","objective","expectedOutput"]}}}}}}',
+    '""";',
+  ].join('\n'));
+  write(root, 'Plugins/AIAgent/Services/PlanGeneratorService.cs', [
+    'TryGetProperty(root, "plan")',
+    'TryGetProperty(plan, "goal")',
+    'TryGetProperty(plan, "steps")',
+    'TryGetProperty(item, "id")',
+    'TryGetProperty(item, "name")',
+    'TryGetProperty(item, "objective")',
+    'TryGetProperty(item, "expectedOutput")',
+  ].join('\n'));
+}
+
+const facadeOk = scaffold();
+writeFacade(facadeOk, [
+  'function planFromWire(payload) {',
+  '  const goal = payload.goal;',
+  '  const note = payload.note;',
+  '  const steps = payload.steps;',
+  '  const constraints = payload.constraints;',
+  '  const id = step.id; const name = step.name; const objective = step.objective;',
+  '  const status = step.status; const title = step.title || step.name; const detail = step.detail || step.objective;',
+  '}',
+  'planFromWire(p)',
+].join('\n'));
+assert.ok(!rulesOf(facadeOk).has('trust.facade-contract'), 'aligned facade contract must pass');
+
+const facadeDrift = scaffold();
+writeFacade(facadeDrift, [
+  'function planFromWire(payload) {',
+  '  const goal = payload.goal;',
+  '  const note = payload.note;',
+  '  const steps = payload.steps;',
+  '  const constraints = payload.constraints;',
+  '  const id = step.id; const objective = step.objective;',
+  '  const status = step.status; const title = step.title; const detail = step.detail;',
+  '}',
+  'planFromWire(p)',
+].join('\n'));
+assert.ok(rulesOf(facadeDrift).has('trust.facade-contract'), 'dropping the name field must fail');
+
 process.stdout.write('check-agent-trust.test: PASS\n');

@@ -160,14 +160,13 @@ public sealed class AgentFacadeService : IAgentFacadeService
 
         if (s.Mode == "planned")
         {
-            run.Plan = BuildDraftPlan(run.Text);
-            s.Status = "awaiting_plan";
-            run.Status = "awaiting_plan";
+            // 首次请求只进入规划中：不把用户原文包成「准备/执行」立刻当计划。
+            // 计划卡要等 LLM submit_plan 成功后才出现；失败才回退草稿并标注。
+            s.Status = "planning";
+            run.Status = "planning";
             Touch(s);
             Append(s, "session.status", run.Id, new { status = s.Status });
-            Append(s, "plan.proposed", run.Id, run.Plan);
             Append(s, "workspace.updated", run.Id, WorkspacePayload(s));
-            // 规划回合（灾后按意图重实现）：先经 LLM 真规划，成功→plan.proposed 替换草稿；失败→回退草稿+标注。
             _ = SafeStart(() => _executor?.StartPlanningAsync(s.Id, run.Id, CancellationToken.None) ?? Task.CompletedTask);
             return (202, new AcceptedRunResponse { SessionId = s.Id, RunId = run.Id });
         }
@@ -254,7 +253,8 @@ public sealed class AgentFacadeService : IAgentFacadeService
     }
 
     /// <summary>
-    /// 规划回合产出回写待确认计划（真规划或回退草稿+note）。仅 awaiting_plan 且 run 匹配时生效；
+    /// 规划回合产出回写待确认计划（真规划或回退草稿+note）。
+    /// 仅 planning / awaiting_plan 且 run 匹配时生效，并切到 awaiting_plan 供确认。
     /// 用户已确认/取消/停止则静默忽略，避免覆盖已进入执行的轮次。
     /// </summary>
     public bool UpdatePlannedPlan(string sessionId, string runId, AgentPlanDto plan)
@@ -262,10 +262,14 @@ public sealed class AgentFacadeService : IAgentFacadeService
         if (!_sessions.TryGetValue(sessionId, out var s) || s.Deleted) return false;
         var run = s.CurrentRun;
         if (run == null || !string.Equals(run.Id, runId, StringComparison.Ordinal)) return false;
-        if (!string.Equals(s.Status, "awaiting_plan", StringComparison.Ordinal)) return false;
+        if (s.Status is not ("planning" or "awaiting_plan")) return false;
         run.Plan = plan;
+        run.Status = "awaiting_plan";
+        s.Status = "awaiting_plan";
         Touch(s);
+        Append(s, "session.status", run.Id, new { status = s.Status });
         Append(s, "plan.proposed", run.Id, plan);
+        Append(s, "workspace.updated", run.Id, WorkspacePayload(s));
         return true;
     }
 
@@ -877,7 +881,8 @@ public sealed class AgentFacadeService : IAgentFacadeService
         return idx < 0 ? 0 : idx;
     }
 
-    private static AgentPlanDto BuildDraftPlan(string text)
+    /// <summary>规划失败时的回退草稿（准备/执行）。成功路径不得提前发布它。</summary>
+    internal static AgentPlanDto BuildDraftPlan(string text)
     {
         return new AgentPlanDto
         {
@@ -897,6 +902,7 @@ public sealed class AgentFacadeService : IAgentFacadeService
         var records = s.Status switch
         {
             "idle" when run == null => "暂无",
+            "planning" => "规划中",
             "awaiting_plan" => "待确认",
             "awaiting_approval" => "待审批",
             "stuck" => "卡住",
@@ -906,7 +912,9 @@ public sealed class AgentFacadeService : IAgentFacadeService
             "cancelled" => "已取消",
             _ => "暂无"
         };
-        var plan = run?.Plan == null ? "无计划" : (s.Status == "awaiting_plan" ? "待确认" : "有计划");
+        var plan = s.Status == "planning"
+            ? "规划中"
+            : run?.Plan == null ? "无计划" : (s.Status == "awaiting_plan" ? "待确认" : "有计划");
         var project = ProjectLabel(s);
         return new List<AgentWorkspaceStatusDto>
         {

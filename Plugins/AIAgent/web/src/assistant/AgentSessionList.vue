@@ -16,7 +16,7 @@ const emit = defineEmits<{
 }>()
 
 function dotClass(status: AgentSessionStatus): string {
-  if (status === 'running') return 'run'
+  if (status === 'running' || status === 'planning') return 'run'
   if (status === 'awaiting_plan' || status === 'awaiting_approval') return 'wait'
   if (status === 'stuck' || status === 'failed') return status === 'failed' ? 'fail' : 'stuck'
   if (status === 'completed') return 'done'

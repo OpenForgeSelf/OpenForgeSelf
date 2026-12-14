@@ -48,6 +48,8 @@
 | OAR prompt 结算 / installation 诚实 / 假 bundled / 短 sleep Exit | PC-037 |
 | Mock 配置 400 无感 / resume 被默认模型接管 | PC-039 |
 | planned 模式恒回退且无解释（组合根可选参静默漏装配） | PC-040 |
+| 计划任务第一次发送就把用户原文当成可确认计划 | PC-058 |
+| submit_plan 已调用仍回退 / steps 是 JSON 字符串 / 规划回合先调了别的工具 | PC-059 |
 | 主题浮层面/弹窗底与页面底不同族 / 亮暗两态表面 token 供给 | PC-044 |
 | 插件前端 SFC 用 EP 组件 / el-* 未显式 import / 预编译产物缺件 | PC-045 |
 | EP 组件自定义 class 覆盖样式 / `.x-dialog .el-dialog` 后代死规则 | PC-046 |
@@ -119,6 +121,8 @@
 | PC-055 | 任务结果投影丢弃可恢复的真实回复 | guarded | G1 active（真实旧事件形状回归） | 0 | [PC-055](PC-055-readable-reply-evidence-projection.md) |
 | PC-056 | 运行时报告的会话元数据未落库（折叠对象未解析） | guarded | G1×2 active（真实 Worker 回归 + 写库语义守卫） | 0 | [PC-056](PC-056-runtime-metadata-not-persisted-folded-shape.md) |
 | PC-057 | 同一终端会话 id 在列表、执行、读输出三接口间不同步 | guarded | G1 active（PTY 真终端三工具一致性） | 0 | [PC-057](PC-057-terminal-session-registry-split.md) |
+| PC-058 | 计划任务在模型规划完成前把用户原文当成可确认计划 | guarded-partial | G1 active（发送不得发布 plan.proposed）+ S1 签名 | 0 | [PC-058](PC-058-planned-raw-text-before-llm.md) |
+| PC-059 | submit_plan 已调用但参数形状不合 schema 时被当成没收到计划 | guarded | G1 active（扁平 steps 字符串必须收下）+ G3 active（trust.facade-contract）+ S1 签名 | 0 | [PC-059](PC-059-submit-plan-shape-rejected.md) |
 
 ## 悬空检查（每次新增/更新 PC 后核对；Registry 测试自动兜底）
 

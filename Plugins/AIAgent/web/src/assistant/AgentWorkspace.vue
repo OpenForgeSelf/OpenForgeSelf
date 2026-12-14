@@ -9,6 +9,7 @@ const props = defineProps<{
   catalog: AgentWorkspaceItemStatus[]
   plan: {
     goal?: string
+    note?: string
     steps?: Array<{ id?: string; title: string; detail?: string; status?: string }>
     constraints?: string[]
   } | null
@@ -244,7 +245,8 @@ function workflowStatusText(): string {
       </div>
       <div class="aa-art-body">
         <template v-if="panel === 'plan'">
-          <div v-if="!plan" class="aa-art-sec"><p>还没有计划。选择计划任务并发送后，会在这里先确认再执行。</p></div>
+          <div v-if="!plan && status === 'planning'" class="aa-art-sec"><p>正在调用模型拆解任务，生成计划。</p></div>
+          <div v-else-if="!plan" class="aa-art-sec"><p>还没有计划。选择计划任务并发送后，会在这里先确认再执行。</p></div>
           <template v-else>
             <div v-if="plan.goal" class="aa-art-sec"><h3>目标</h3><p>{{ plan.goal }}</p></div>
             <div v-if="plan.note" class="aa-art-sec"><p class="aa-muted-line">{{ plan.note }}</p></div>

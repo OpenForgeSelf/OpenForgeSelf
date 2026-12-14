@@ -31,6 +31,7 @@ description: 让智能体的产出值得信任。纠正一次行为时，按代�
 - 带界面的插件必须有 `docs/feature-map/<插件 Id>.md`，选择器必须能在出处文件里找到。
 - `CreateTodoAsync` 与待办执行记录的 `AppendAsync` 只能各有一处实现。含 `.Save(` 或 `.InsertAsync(` 的源文件数量不能超过 `scripts/agent-trust/baseline.json`。新的持久化写入先登记到 `scripts/agent-trust/persistence-writers.json`，再更新基线。
 - 不要在 `Plugins/` 根目录丢散落的 `.cs`。
+- AIAgent 计划契约（DTO 字段、`planFromWire`、`submit_plan` 的 required、会话状态字面量）由 `node scripts/check-agent-trust.cjs` 的 `trust.facade-contract` 对齐，缺一边即失败。
 - 不要新增对话复述型注释，也不要新增 e2e 类选择器。基线在 `scripts/agent-trust/baseline.json`。
 
 ## 不要做的捷径

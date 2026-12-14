@@ -116,10 +116,9 @@ public sealed class AgentFacadeRunExecutor : IAgentRunExecutor
     }
 
     /// <summary>
-    /// planned 模式规划回合（灾后按意图重实现 · PC-040 批语义恢复）：
-    /// 先经 LLM 真规划（PlanGeneratorService，submit_plan 闭环），成功 → plan.proposed 替换草稿卡；
-    /// 规划器不可用 / 失败 / 超时 → 保留草稿计划并标注「规划失败，已用回退计划」。
-    /// 静默降级禁令：任一回退路径必带 Warn 日志。
+    /// planned 模式规划回合：先经 LLM 真规划（PlanGeneratorService，submit_plan 闭环），
+    /// 成功 → plan.proposed 列出模型拆出的步骤；规划器不可用 / 失败 / 超时 → 回退草稿并标注。
+    /// 静默降级禁令：任一回退路径必带 Warn 日志。用户停止不写回退。
     /// </summary>
     public async Task StartPlanningAsync(string sessionId, string runId, CancellationToken cancellationToken)
     {
@@ -133,9 +132,10 @@ public sealed class AgentFacadeRunExecutor : IAgentRunExecutor
             return;
         }
 
+        var cts = AttachCancel(sessionId, runId, cancellationToken);
         try
         {
-            var modelId = await ResolveModelAsync(snap.ModelId, cancellationToken).ConfigureAwait(false);
+            var modelId = await ResolveModelAsync(snap.ModelId, cts.Token).ConfigureAwait(false);
             // 规划用临时 Run：不落库；Id 取负随机，避免与编排器 scratch 会话（plan:{runId}）互撞。
             var probe = new AgentRun
             {
@@ -143,7 +143,7 @@ public sealed class AgentFacadeRunExecutor : IAgentRunExecutor
                 AgentId = snap.AgentId ?? string.Empty,
                 TaskInput = snap.Text
             };
-            var plan = await generator.GeneratePlanAsync(probe, 0, modelId, cancellationToken).ConfigureAwait(false);
+            var plan = await generator.GeneratePlanAsync(probe, 0, modelId, cts.Token).ConfigureAwait(false);
             if (plan == null || plan.Steps.Count == 0 || LooksLikeGeneratorFallback(plan))
             {
                 XTrace.Log.Warn("[AgentFacade] 规划失败 session={0} run={1}: {2}", sessionId, runId, "规划器未返回有效计划");
@@ -152,9 +152,9 @@ public sealed class AgentFacadeRunExecutor : IAgentRunExecutor
             }
             _facade.UpdatePlannedPlan(sessionId, runId, ToPlanDto(plan));
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (!cts.IsCancellationRequested)
         {
-            // 规划超时（非用户取消）：回退草稿 + note，不中断确认流程。
+            // 规划超时（非用户取消）：回退草稿 + note。
             XTrace.Log.Warn("[AgentFacade] 规划失败 session={0} run={1}: {2}", sessionId, runId, "规划回合超时");
             FallbackToDraft(sessionId, runId, snap);
         }
@@ -167,16 +167,16 @@ public sealed class AgentFacadeRunExecutor : IAgentRunExecutor
             XTrace.Log.Warn("[AgentFacade] 规划失败 session={0} run={1}: {2}", sessionId, runId, ex.Message);
             FallbackToDraft(sessionId, runId, snap);
         }
+        finally
+        {
+            DetachCancel(sessionId, runId, cts);
+        }
     }
 
-    /// <summary>规划失败回退：保留既有草稿计划（无则单步）并标注，重新走 plan.proposed 供确认。</summary>
+    /// <summary>规划失败回退：用准备/执行草稿并标注，走 plan.proposed 供确认。成功路径不会提前发布这份草稿。</summary>
     private void FallbackToDraft(string sessionId, string runId, AgentRunExecutionSnapshot snap)
     {
-        var dto = snap.Plan ?? new AgentPlanDto
-        {
-            Goal = snap.Text,
-            Steps = { new AgentPlanStepDto { Id = "s1", Name = "完成整体任务", Objective = snap.Text } }
-        };
+        var dto = snap.Plan ?? AgentFacadeService.BuildDraftPlan(snap.Text);
         dto.Note = "规划失败，已用回退计划";
         _facade.UpdatePlannedPlan(sessionId, runId, dto);
     }

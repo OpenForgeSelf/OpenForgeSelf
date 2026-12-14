@@ -31,6 +31,7 @@ node scripts/check-agent-trust.cjs
 3. 持久化数据有明确的唯一写入方。待办创建和执行记录追加已经按方法名登记，第二处实现会失败。另外，含 `.Save(` 或 `.InsertAsync(` 的源文件现有数量记在基线里，再增加就会失败。
 4. 新的用户可见功能加独立文件：一个带界面的插件一份功能地图，源码放在该插件目录里，不在 `Plugins/` 根上加散落源文件。
 5. 例外又小又显式。`scripts/agent-trust/exceptions.json` 写明规则、原因和复审日，过期检查会失败。插件库连接名仍只在 `XCodeConfig.PluginDbs` 登记一处，这是被点名的例外，因为未登记的库会在升级时丢失。
+6. 计划任务的前后端契约由同一条检查对齐。`AgentPlanDto` / `AgentPlanStepDto` 的每个公开字段，前端 `planFromWire` 必须读取；`submit_plan` schema 里每个 `required` 字段，规划解析器必须用 `TryGetProperty` 读取；`AgentSessionStatus` 的每个状态，门面服务里必须有同名字面量。对不齐则 `trust.facade-contract` 失败。
 
 ## 功能地图
 

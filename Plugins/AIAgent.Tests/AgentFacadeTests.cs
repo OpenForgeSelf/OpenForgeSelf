@@ -76,11 +76,17 @@ public class AgentFacadeTests
         Assert.False(string.IsNullOrWhiteSpace(accepted.RunId));
 
         var detail = svc.GetSession(session.Id)!;
-        Assert.Equal("awaiting_plan", detail.Session.Status);
-        Assert.Equal("awaiting_plan", detail.CurrentRun!.Status);
-        Assert.NotNull(detail.CurrentRun.Plan);
+        Assert.Equal("planning", detail.Session.Status);
+        Assert.Equal("planning", detail.CurrentRun!.Status);
+        Assert.Null(detail.CurrentRun.Plan);
+        Assert.DoesNotContain(svc.ReplayEvents(session.Id, 0), e => e.Type == "plan.proposed");
         Assert.DoesNotContain(svc.ReplayEvents(session.Id, 0), e => e.Type == "step.started");
 
+        var blocked = svc.ConfirmPlan(session.Id);
+        Assert.Contains("没有待确认", blocked!.ToString(), StringComparison.Ordinal);
+        Assert.Equal("planning", svc.GetSession(session.Id)!.Session.Status);
+
+        InstallAwaitingPlan(svc, session.Id, accepted.RunId, "整理目录");
         var confirm = svc.ConfirmPlan(session.Id);
         Assert.IsType<AcceptedRunResponse>(confirm);
         detail = svc.GetSession(session.Id)!;
@@ -200,6 +206,7 @@ public class AgentFacadeTests
         var session = svc.CreateSession(SessionReq("ai-agent", mode: "planned"));
         var (_, body) = svc.PostMessage(session.Id, new PostAgentMessageRequest { Text = "分步做" });
         var runId = ((AcceptedRunResponse)body).RunId;
+        InstallAwaitingPlan(svc, session.Id, runId, "分步做");
         svc.ConfirmPlan(session.Id);
         svc.Publish(session.Id, "run.stuck", new { reason = "缺少路径" }, runId);
         Assert.Equal("stuck", svc.GetSession(session.Id)!.Session.Status);
@@ -258,7 +265,8 @@ public class AgentFacadeTests
     {
         var svc = NewFacade();
         var session = svc.CreateSession(SessionReq("ai-agent", mode: "planned"));
-        svc.PostMessage(session.Id, new PostAgentMessageRequest { Text = "整理目录" });
+        var (_, body) = svc.PostMessage(session.Id, new PostAgentMessageRequest { Text = "整理目录" });
+        InstallAwaitingPlan(svc, session.Id, ((AcceptedRunResponse)body).RunId, "整理目录");
         var plan = Assert.IsType<AgentPlanDto>(svc.RevisePlan(session.Id, new RevisePlanRequest { Note = "改成先备份" }));
         Assert.Equal("改成先备份", plan.Goal);
     }
@@ -268,7 +276,9 @@ public class AgentFacadeTests
     {
         var svc = NewFacade();
         var session = svc.CreateSession(SessionReq("ai-agent", mode: "planned"));
-        svc.PostMessage(session.Id, new PostAgentMessageRequest { Text = "整理目录" });
+        var (_, body) = svc.PostMessage(session.Id, new PostAgentMessageRequest { Text = "整理目录" });
+        Assert.DoesNotContain(svc.ReplayEvents(session.Id, 0), e => e.Type == "plan.proposed");
+        InstallAwaitingPlan(svc, session.Id, ((AcceptedRunResponse)body).RunId, "整理目录");
         var ev = svc.ReplayEvents(session.Id, 0).Single(e => e.Type == "plan.proposed");
         var plan = Assert.IsType<AgentPlanDto>(ev.Payload);
         Assert.Equal(plan.Steps[0].Name, plan.Steps[0].Title);
@@ -389,6 +399,7 @@ public class AgentFacadeTests
         var session = svc.CreateSession(SessionReq("ai-agent", mode: "planned"));
         var (_, body) = svc.PostMessage(session.Id, new PostAgentMessageRequest { Text = "分步做" });
         var runId = ((AcceptedRunResponse)body).RunId;
+        InstallAwaitingPlan(svc, session.Id, runId, "分步做");
         svc.ConfirmPlan(session.Id);
         svc.Publish(session.Id, "run.stuck", new { reason = "缺少路径" }, runId);
         svc.Intervene(session.Id, runId, new InterveneRunRequest { Action = "cancel" });
@@ -634,7 +645,8 @@ public class AgentFacadeTests
         Assert.True(rec.GetProperty("round").GetInt32() >= 1);
 
         var planned = svc.CreateSession(SessionReq("ai-agent", mode: "planned"));
-        svc.PostMessage(planned.Id, new PostAgentMessageRequest { Text = "做一个两步计划" });
+        var (_, plannedBody) = svc.PostMessage(planned.Id, new PostAgentMessageRequest { Text = "做一个两步计划" });
+        InstallAwaitingPlan(svc, planned.Id, ((AcceptedRunResponse)plannedBody).RunId, "做一个两步计划");
         var planRun = svc.GetSession(planned.Id)!.CurrentRun!.Id;
         svc.Publish(planned.Id, "step.started", new { stepId = "s1", stepIndex = 0 }, planRun);
         svc.Publish(planned.Id, "step.completed", new { stepId = "s1", stepIndex = 0, status = "completed" }, planRun);
@@ -649,7 +661,8 @@ public class AgentFacadeTests
     {
         var svc = NewFacade();
         var session = svc.CreateSession(SessionReq("ai-agent", mode: "planned"));
-        svc.PostMessage(session.Id, new PostAgentMessageRequest { Text = "做一个两步计划" });
+        var (_, plannedBody) = svc.PostMessage(session.Id, new PostAgentMessageRequest { Text = "做一个两步计划" });
+        InstallAwaitingPlan(svc, session.Id, ((AcceptedRunResponse)plannedBody).RunId, "做一个两步计划");
         svc.ConfirmPlan(session.Id);
         var runId = svc.GetSession(session.Id)!.CurrentRun!.Id;
         svc.Publish(session.Id, "run.completed", new { text = "做完了" }, runId);
@@ -692,6 +705,22 @@ public class AgentFacadeTests
             Text = "你好\n\n[宿主上下文] 终端标签页里的对象说明"
         }).Status);
         Assert.Equal("你好", svc.GetSession(embedded.Id)!.Session.Title);
+    }
+
+    /// <summary>测试夹具：模拟规划回合已交出计划，使后续确认/改计划/步骤事件有计划可依。</summary>
+    private static void InstallAwaitingPlan(AgentFacadeService svc, string sessionId, string runId, string text)
+    {
+        var ok = svc.UpdatePlannedPlan(sessionId, runId, new AgentPlanDto
+        {
+            Goal = text,
+            Constraints = new List<string> { "确认前不执行" },
+            Steps =
+            {
+                new AgentPlanStepDto { Id = "s1", Name = "准备", Objective = "确认目标与约束", Status = "pending" },
+                new AgentPlanStepDto { Id = "s2", Name = "执行", Objective = text, Status = "pending" }
+            }
+        });
+        Assert.True(ok);
     }
 
 

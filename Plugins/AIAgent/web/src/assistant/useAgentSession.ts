@@ -1,6 +1,7 @@
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import * as api from './api'
 import { agentAuthHeaders } from './http'
+import { resolveSessionTitleFallback } from '../sessionTitle'
 import { applyEvent, applyPendingApprovalCards, defaultCatalog, emptyThreadState, extractCodeFences, isSettledStatus, noSessionProjectDetail, parseHostProjectsResponse, pickDefaultAgentId, primaryKind, stripContextNote, toolApprovalCards, withContextNote, type ThreadState } from './session.logic'
 import { subscribeSessionEvents } from './sse'
 import type {
@@ -245,6 +246,12 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     if (!activeId.value) await newSession({ keepInput: true })
     const id = activeId.value
     if (!id) return
+    const previousTitle = title.value
+    const derivedTitle = resolveSessionTitleFallback(title.value, text)
+    if (derivedTitle) {
+      title.value = derivedTitle
+      sessions.value = sessions.value.map((s) => (s.id === id ? { ...s, title: derivedTitle } : s))
+    }
     const userId = `user-${Date.now()}`
     thread.items.push({ kind: 'user', id: userId, text })
     draft.value = ''
@@ -262,6 +269,10 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     } catch (e) {
       report(e)
       draft.value = text
+      if (derivedTitle) {
+        title.value = previousTitle
+        sessions.value = sessions.value.map((s) => (s.id === id ? { ...s, title: previousTitle } : s))
+      }
     }
   }
 

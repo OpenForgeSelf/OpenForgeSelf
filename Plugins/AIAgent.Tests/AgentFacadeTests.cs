@@ -663,6 +663,37 @@ public class AgentFacadeTests
         Assert.StartsWith("plan-", wf.GetProperty("workflowId").GetString());
     }
 
+    [Fact]
+    public void PostMessage_首条输入写成标题_自定义与后续不覆盖_附注不进标题且跨实例可读()
+    {
+        var store = new AgentFacadePersistenceTests.MemoryStore();
+        var svc = new AgentFacadeService(store: store);
+
+        var fresh = svc.CreateSession(SessionReq("ai-agent"));
+        Assert.Equal(SessionTitleHelper.DefaultTitle, fresh.Title);
+        var longText = new string('测', 25);
+        Assert.Equal(202, svc.PostMessage(fresh.Id, new PostAgentMessageRequest { Text = longText }).Status);
+        Assert.Equal(new string('测', 20), svc.GetSession(fresh.Id)!.Session.Title);
+
+        var again = new AgentFacadeService(store: store);
+        Assert.Equal(new string('测', 20), again.GetSession(fresh.Id)!.Session.Title);
+
+        svc.Publish(fresh.Id, "run.completed", new { text = "好" });
+        Assert.Equal(202, svc.PostMessage(fresh.Id, new PostAgentMessageRequest { Text = "第二条完全不同的内容" }).Status);
+        Assert.Equal(new string('测', 20), svc.GetSession(fresh.Id)!.Session.Title);
+
+        var named = svc.CreateSession(SessionReq("ai-agent", title: "我的重构讨论"));
+        Assert.Equal(202, svc.PostMessage(named.Id, new PostAgentMessageRequest { Text = "帮我看一下部署日志" }).Status);
+        Assert.Equal("我的重构讨论", svc.GetSession(named.Id)!.Session.Title);
+
+        var embedded = svc.CreateSession(SessionReq("smart-terminal", "tab-a"));
+        Assert.Equal(202, svc.PostMessage(embedded.Id, new PostAgentMessageRequest
+        {
+            Text = "你好\n\n[宿主上下文] 终端标签页里的对象说明"
+        }).Status);
+        Assert.Equal("你好", svc.GetSession(embedded.Id)!.Session.Title);
+    }
+
 
 }
 

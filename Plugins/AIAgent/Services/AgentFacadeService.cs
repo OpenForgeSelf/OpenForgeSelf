@@ -154,6 +154,7 @@ public sealed class AgentFacadeService : IAgentFacadeService
             CreatedAt = DateTimeOffset.Now
         });
 
+        ApplyFirstInputTitle(s);
         ApplyWorkspaceSeeds(s, run);
         PullRelevantMemories(s, run.Text);
 
@@ -1561,6 +1562,28 @@ public sealed class AgentFacadeService : IAgentFacadeService
 
     private static bool IsBusy(string status) =>
         status is "running" or "planning" or "awaiting_plan" or "awaiting_approval" or "stuck";
+
+    /// <summary>嵌入消息尾部的宿主上下文标记，与前端 withContextNote / stripContextNote 同一字面量。</summary>
+    private const string HostContextNoteMark = "\n\n[宿主上下文] ";
+
+    /// <summary>
+    /// 标题仍是「新会话」或空白时，用首条用户可见正文写成标题并随会话快照落盘。
+    /// 自定义标题不改；附注摘掉后再截，避免短句被「宿主上下文」撑进标题。
+    /// </summary>
+    private static void ApplyFirstInputTitle(SessionState s)
+    {
+        var first = s.Messages.FirstOrDefault(m => string.Equals(m.Role, "user", StringComparison.Ordinal))?.Content;
+        var derived = SessionTitleHelper.Resolve(s.Title, StripHostContextNote(first));
+        if (derived != null)
+            s.Title = derived;
+    }
+
+    private static string? StripHostContextNote(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return text;
+        var at = text.IndexOf(HostContextNoteMark, StringComparison.Ordinal);
+        return at < 0 ? text : text[..at];
+    }
 
     private static void Touch(SessionState s) => s.UpdatedAt = DateTimeOffset.Now;
 

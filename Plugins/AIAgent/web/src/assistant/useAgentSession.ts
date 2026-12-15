@@ -14,7 +14,7 @@ import {
   askItemsFromThreadItems,
   mergeAskItems,
 } from './composerAsk'
-import { applyEvent, applyPendingApprovalCards, defaultCatalog, emptyThreadState, extractCodeFences, isSettledStatus, noSessionProjectDetail, parseHostProjectsResponse, pickDefaultAgentId, primaryKind, stripContextNote, toolApprovalCards, withContextNote, type ThreadState } from './session.logic'
+import { applyEvent, applyPendingApprovalCards, defaultCatalog, emptyThreadState, extractCodeFences, isSettledStatus, noSessionProjectDetail, parseHostProjectsResponse, pickDefaultAgentId, primaryKind, resolveActiveStuckState, stripContextNote, toolApprovalCards, withContextNote, type ThreadState } from './session.logic'
 import { subscribeSessionEvents } from './sse'
 import type {
   AgentAssistantLayout,
@@ -390,20 +390,30 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         polledApprovals.value = polledApprovals.value.filter((i) => i.id !== approvalId)
         const item = thread.items.find((it) => it.kind === 'approval' && it.id === approvalId)
         if (item && item.kind === 'approval') item.approval = { ...item.approval, resolved: true, approved }
+        if (approved && (thread.status === 'awaiting_approval' || thread.stuck)) {
+          Object.assign(thread, resolveActiveStuckState(thread, 'continued'))
+          if (thread.status === 'awaiting_approval' || thread.status === 'stuck') thread.status = 'running'
+        }
       } catch (e) {
         report(e)
       }
       void refreshPolledApprovals()
+      void loadWorkspace('records')
       return
     }
     if (!activeId.value) return
     try {
       await api.decideApproval(activeId.value, approvalId, approved)
       polledApprovals.value = polledApprovals.value.filter((i) => i.id !== approvalId)
+      if (approved && (thread.status === 'awaiting_approval' || thread.stuck)) {
+        Object.assign(thread, resolveActiveStuckState(thread, 'continued'))
+        if (thread.status === 'awaiting_approval' || thread.status === 'stuck') thread.status = 'running'
+      }
     } catch (e) {
       report(e)
     }
     void refreshPolledApprovals()
+    void loadWorkspace('records')
   }
 
   async function onComposerAskResolve(e: { id: string; decision: string }) {
@@ -420,6 +430,24 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         stepId: thread.stuck?.stepId,
       })
       stuckInput.value = ''
+      const outcome =
+        action === 'cancel'
+          ? 'cancelled'
+          : action === 'skip'
+            ? 'skipped'
+            : action === 'continue' || action === 'override' || action === 'retry'
+              ? 'continued'
+              : null
+      if (outcome) {
+        Object.assign(thread, resolveActiveStuckState(thread, outcome))
+        if (action === 'cancel') thread.status = 'cancelled'
+        else if (thread.status === 'stuck' || thread.status === 'awaiting_approval') {
+          thread.status = 'running'
+        }
+        void refreshSessions()
+        void refreshPolledApprovals()
+        void loadWorkspace('records')
+      }
     } catch (e) {
       report(e)
     }

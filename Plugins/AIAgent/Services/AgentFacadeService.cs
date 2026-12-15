@@ -380,6 +380,8 @@ public sealed class AgentFacadeService : IAgentFacadeService
                     return new { error = "当前状态不可继续" };
                 run.ContinueInput = request.Input;
                 run.Status = "running";
+                run.StuckReason = null;
+                run.AllowedActions = null;
                 s.Status = "running";
                 Touch(s);
                 Append(s, "session.status", run.Id, new { status = s.Status, action, input = request.Input });
@@ -391,6 +393,8 @@ public sealed class AgentFacadeService : IAgentFacadeService
                 run.InterveneStepIndex = ResolveInterveneIndex(run);
                 SkipCurrentStep(run);
                 run.Status = "running";
+                run.StuckReason = null;
+                run.AllowedActions = null;
                 s.Status = "running";
                 Touch(s);
                 Append(s, "step.completed", run.Id, new { stepId = request.StepId, status = "skipped" });

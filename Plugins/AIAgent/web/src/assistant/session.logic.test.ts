@@ -273,6 +273,34 @@ describe('splitProse', () => {
   })
 })
 
+describe('resolveActiveStuckState', () => {
+  it('clears stuck head and marks open stuck cards on session.status running', () => {
+    let s = emptyThreadState('stuck')
+    s = applyEvent(s, {
+      type: 'run.stuck',
+      sessionId: 's1',
+      runId: 'r1',
+      seq: 1,
+      ts: '',
+      payload: { reason: '等待审批', allowedActions: ['continue', 'skip'] },
+    })
+    expect(s.stuck?.reason).toBe('等待审批')
+    s = applyEvent(s, {
+      type: 'session.status',
+      sessionId: 's1',
+      runId: 'r1',
+      seq: 2,
+      ts: '',
+      payload: { status: 'running', action: 'continue' },
+    })
+    expect(s.status).toBe('running')
+    expect(s.stuck).toBeNull()
+    const card = s.items.find((it) => it.kind === 'stuck')
+    expect(card?.kind === 'stuck' && card.stuck.resolved).toBe(true)
+    expect(card?.kind === 'stuck' && card.stuck.outcome).toBe('continued')
+  })
+})
+
 describe('applyEvent cancel', () => {
   it('marks stuck cards cancelled and clears stuck state', () => {
     let s = emptyThreadState('stuck')

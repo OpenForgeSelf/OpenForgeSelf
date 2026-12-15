@@ -402,6 +402,25 @@ export function planFromWire(payload: Record<string, unknown>): NonNullable<Thre
   }
 }
 
+/** 收起输入框上方卡住卡：介入成功 / 会话恢复运行后调用。 */
+export function resolveActiveStuckState(
+  state: ThreadState,
+  outcome: NonNullable<AgentStuck['outcome']>,
+): ThreadState {
+  const hasOpen =
+    !!state.stuck || state.items.some((it) => it.kind === 'stuck' && !it.stuck.resolved)
+  if (!hasOpen) return state
+  return {
+    ...state,
+    stuck: null,
+    items: state.items.map((it) =>
+      it.kind === 'stuck' && !it.stuck.resolved
+        ? { ...it, stuck: { ...it.stuck, resolved: true, outcome } }
+        : it
+    ),
+  }
+}
+
 export function applyEvent(state: ThreadState, ev: AgentEventEnvelope): ThreadState {
   const s: ThreadState = {
     ...state,
@@ -416,8 +435,18 @@ export function applyEvent(state: ThreadState, ev: AgentEventEnvelope): ThreadSt
   switch (ev.type) {
     case 'session.status': {
       const status = str(p.status) as AgentSessionStatus
+      const prev = state.status
       if (status) s.status = status
       if (status === 'planning') s.autoOpenPanel = 'plan'
+      const action = str(p.action)
+      if (
+        status === 'running' &&
+        (prev === 'stuck' || prev === 'awaiting_approval' || s.stuck)
+      ) {
+        const outcome =
+          action === 'skip' ? 'skipped' : action === 'continue' ? 'continued' : 'continued'
+        return { ...resolveActiveStuckState(s, outcome), autoOpenPanel: s.autoOpenPanel }
+      }
       break
     }
     case 'message.delta': {
@@ -489,6 +518,9 @@ export function applyEvent(state: ThreadState, ev: AgentEventEnvelope): ThreadSt
           ),
         }
       }
+      if (ev.type === 'step.started' && (s.stuck || s.status === 'stuck')) {
+        return { ...resolveActiveStuckState(s, 'continued'), autoOpenPanel: s.autoOpenPanel }
+      }
       if (ev.type !== 'step.failed' && s.status !== 'awaiting_approval' && s.status !== 'stuck') {
         s.status = 'running'
       }
@@ -520,6 +552,9 @@ export function applyEvent(state: ThreadState, ev: AgentEventEnvelope): ThreadSt
           : it
       )
       if (s.status === 'awaiting_approval') s.status = approved ? 'running' : s.status
+      if (approved && (s.stuck || s.status === 'stuck')) {
+        return { ...resolveActiveStuckState(s, 'continued'), autoOpenPanel: s.autoOpenPanel }
+      }
       break
     }
     case 'run.stuck': {

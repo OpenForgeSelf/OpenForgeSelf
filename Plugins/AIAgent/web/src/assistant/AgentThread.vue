@@ -2,15 +2,11 @@
 import { nextTick, onMounted, ref, watch } from 'vue'
 import { isLongReply, replyPreview, splitProse, toolExpandText } from './session.logic'
 import { createStickController, type ScrollMetrics } from './stickToBottom'
-import type { AgentStuck, AgentThreadItem } from './types'
+import type { AgentThreadItem } from './types'
 import { ElButton } from 'element-plus'
 
 const props = defineProps<{
   items: AgentThreadItem[]
-}>()
-const emit = defineEmits<{
-  decide: [id: string, approved: boolean]
-  intervene: [action: 'continue' | 'skip' | 'override' | 'retry' | 'cancel']
 }>()
 
 const openTools = ref<Record<string, boolean>>({})
@@ -19,14 +15,8 @@ const openTools = ref<Record<string, boolean>>({})
 const expandedReplies = ref<Record<string, boolean>>({})
 // 思考条目：默认折叠（对齐旧版 BlockRenderer thinking 块），展开看全文
 const openThinking = ref<Record<string, boolean>>({})
-const stuckInput = defineModel<string>('stuckInput', { default: '' })
-
 function toggle(id: string) {
   openTools.value = { ...openTools.value, [id]: !openTools.value[id] }
-}
-
-function can(stuck: AgentStuck, action: AgentStuck['allowedActions'][number]) {
-  return stuck.allowedActions.includes(action)
 }
 
 /** 长回复是否处于折叠态：非长文/流式中永不折叠。 */
@@ -144,36 +134,16 @@ onMounted(() => {
           </el-button>
           <pre v-if="openTools[item.id] && toolExpandText(item.tool)" class="aa-tool-detail">{{ toolExpandText(item.tool) }}</pre>
         </div>
-        <div v-else-if="item.kind === 'approval'" class="aa-msg assistant">
-          <div class="aa-card">
-            <h3>需要确认后再执行</h3>
-            <p v-if="item.approval.risk">{{ item.approval.risk }}</p>
-            <p>{{ item.approval.summary }}</p>
-            <div v-if="!item.approval.resolved" class="aa-actions">
-              <el-button type="primary" class="aa-btn pri" @click="emit('decide', item.id, true)">批准后执行</el-button>
-              <el-button text class="aa-btn ghost" @click="emit('decide', item.id, false)">取消</el-button>
-            </div>
-            <p v-else>{{ item.approval.approved ? '已批准' : '已取消' }}</p>
+        <div v-else-if="item.kind === 'approval' && item.approval.resolved" class="aa-msg assistant">
+          <div class="aa-card aa-card--muted">
+            <p>{{ item.approval.approved ? '已批准' : '已拒绝' }}：{{ item.approval.summary }}</p>
           </div>
         </div>
-        <div v-else-if="item.kind === 'stuck'" class="aa-msg assistant">
-          <div class="aa-card">
-            <h3>{{ item.stuck.outcome === 'cancelled' ? '已取消' : '已卡住' }}</h3>
-            <p>{{ item.stuck.reason }}</p>
-            <template v-if="!item.stuck.resolved">
-              <textarea
-                v-if="can(item.stuck, 'continue')"
-                v-model="stuckInput"
-                class="aa-prose"
-                style="width:100%;min-height:64px;background:transparent;border:1px solid var(--border-subtle);border-radius:var(--el-border-radius-base);color:inherit;padding:8px;margin-bottom:8px"
-                placeholder="补充信息后继续"
-              />
-              <div class="aa-actions">
-                <el-button type="primary" v-if="can(item.stuck, 'continue')"  class="aa-btn pri" @click="emit('intervene', 'continue')">补充后继续</el-button>
-                <el-button v-if="can(item.stuck, 'skip')"  class="aa-btn" @click="emit('intervene', 'skip')">跳过</el-button>
-                <el-button text v-if="can(item.stuck, 'cancel')"  class="aa-btn ghost" @click="emit('intervene', 'cancel')">取消</el-button>
-              </div>
-            </template>
+        <div v-else-if="item.kind === 'stuck' && item.stuck.resolved" class="aa-msg assistant">
+          <div class="aa-card aa-card--muted">
+            <p>
+              {{ item.stuck.outcome === 'cancelled' ? '已取消' : item.stuck.outcome === 'skipped' ? '已跳过' : '已继续' }}：{{ item.stuck.reason }}
+            </p>
           </div>
         </div>
       </template>

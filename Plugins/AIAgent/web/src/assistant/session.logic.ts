@@ -196,7 +196,7 @@ export function toolApprovalCards(rows: unknown, sessionId: string): AgentApprov
 /**
  * 把本会话的 pending 工具审批卡并入线程（纯函数，可单测）。
  * 2026-12-08 审批内联：openSession / openToolApprovals 共用——
- * 打开会话就能在助手页线程里直接看到待审批卡并决定，不再被迫去运行实况页。
+ * pending 卡并进线程状态；未解决项在输入框上方 ComposerAskStack 处理，线程只留已解决摘要。
  * 有任一 pending 卡时会话状态翻 awaiting_approval（运行回合确实被 Suspended 挂着）。
  */
 export function applyPendingApprovalCards(state: ThreadState, cards: AgentApproval[]): ThreadState {

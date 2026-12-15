@@ -273,12 +273,39 @@
   max-width: 100%;
   overflow-x: hidden;
 }
+.aa-composer-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.aa-composer-ask .aiw-ask {
+  position: static;
+  max-height: min(40vh, 280px);
+  overflow-y: auto;
+}
+.aa-composer-stuck-input {
+  width: 100%;
+  min-height: 56px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  color: inherit;
+  background: color-mix(in srgb, var(--el-bg-color) 72%, transparent);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--el-border-radius-base);
+  resize: vertical;
+}
 .aa-card {
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
   padding: 14px 16px;
   background: color-mix(in srgb, var(--el-bg-color) 80%, transparent);
 }
+.aa-card--muted { opacity: 0.85; }
+.aa-card--muted p { margin: 0; font-size: 12px; color: var(--el-text-color-secondary); }
 .aa-card h3 { margin: 0 0 6px; font-size: 14px; }
 .aa-card p { margin: 0 0 10px; font-size: 13px; color: var(--el-text-color-regular); line-height: 1.6; }
 .aa-card .aa-actions { display: flex; gap: 8px; flex-wrap: wrap; }

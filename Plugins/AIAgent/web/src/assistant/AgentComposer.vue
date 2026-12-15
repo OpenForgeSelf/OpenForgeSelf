@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ATTACH_KINDS } from './session.logic'
-import type { AgentAttachment, AgentCatalogAgent, AgentCatalogModel, AgentMode } from './types'
+import type { AgentAttachment, AgentCatalogAgent, AgentCatalogModel, AgentMode, AgentStuck } from './types'
+import type { AskItem } from '../composerContext'
+import ComposerAskStack from './ComposerAskStack.vue'
 import { ElButton, ElOption, ElSelect } from 'element-plus'
 
 const props = defineProps<{
@@ -15,7 +17,10 @@ const props = defineProps<{
   disabled?: boolean
   /** 嵌入方（如智能终端侧栏）可藏掉智能体下拉，固定用默认角色。 */
   showAgent?: boolean
+  askItems?: AskItem[]
+  stuck?: AgentStuck | null
 }>()
+const stuckInput = defineModel<string>('stuckInput', { default: '' })
 const emit = defineEmits<{
   'update:mode': [AgentMode]
   'update:agentId': [string]
@@ -25,6 +30,8 @@ const emit = defineEmits<{
   stop: []
   attach: [kind: AgentAttachment['kind'], name: string]
   removePin: [id: string]
+  askResolve: [payload: { id: string; decision: string }]
+  intervene: [action: 'continue' | 'skip' | 'override' | 'retry' | 'cancel']
 }>()
 const draft = defineModel<string>('draft', { default: '' })
 
@@ -41,6 +48,13 @@ function onKey(e: KeyboardEvent) {
 <template>
   <div class="aa-dock">
     <div class="aa-dock-inner">
+      <ComposerAskStack
+        :ask-items="askItems ?? []"
+        :stuck="stuck ?? null"
+        v-model:stuck-input="stuckInput"
+        @resolve="(e) => emit('askResolve', e)"
+        @intervene="(a) => emit('intervene', a)"
+      />
       <div class="aa-composer">
         <div v-if="attachments.length" class="aa-pins">
           <span v-for="pin in attachments" :key="pin.id" class="aa-pin">

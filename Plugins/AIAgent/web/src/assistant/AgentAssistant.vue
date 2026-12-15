@@ -143,13 +143,7 @@ defineExpose({ insertText: (text: string) => emit('insertText', text) })
       <p v-if="session.error.value" class="aa-error">{{ session.error.value }}</p>
       <div class="aa-stage" :class="{ 'is-empty': session.empty.value }">
         <AgentEmptyState />
-        <AgentThread
-          :items="session.thread.items"
-          :stuck-input="session.stuckInput.value"
-          @update:stuck-input="session.stuckInput.value = $event"
-          @decide="(id, approved) => session.decide(id, approved)"
-          @intervene="session.actStuck($event)"
-        />
+        <AgentThread :items="session.thread.items" />
         <AgentComposer
           :draft="session.draft.value"
           :show-agent="!props.hideAgentPicker"
@@ -162,6 +156,11 @@ defineExpose({ insertText: (text: string) => emit('insertText', text) })
           :attachments="session.attachments.value"
           :attach-open="session.attachOpen.value"
           :running="session.running.value"
+          :ask-items="session.composerAskItems.value"
+          :stuck="session.composerStuck.value"
+          v-model:stuck-input="session.stuckInput.value"
+          @ask-resolve="(e) => session.onComposerAskResolve(e)"
+          @intervene="session.actStuck($event)"
           @update:mode="session.changeMode($event)"
           @update:agent-id="session.agentId.value = $event"
           @update:model-id="session.modelId.value = $event"

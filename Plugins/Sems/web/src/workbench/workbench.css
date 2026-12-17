@@ -27,8 +27,11 @@
   transition:background var(--dur-fast),transform var(--dur-fast),box-shadow var(--dur-fast)}
 .wb .btn:active{transform:translateY(1px)}
 .wb .btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
-/* 强调/CTA 统一 --el-color-primary（NFR-9）；文字取 --el-bg-color，浅色白字 / 暗色深字自动跟随宿主。 */
-.wb .btn-primary{background:var(--el-color-primary);color:var(--el-bg-color);box-shadow:var(--el-box-shadow-lighter)}
+/* 强调/CTA 统一 --el-color-primary（NFR-9）；文字取 --primary-contrast（宿主声明的「主色上文字」令牌，
+   浅色 #F4EEDF / 暗色 #0B0908），fallback --el-bg-color 保持旧值兜底。
+   不能用 --el-bg-color：背景图片模式（.has-bg-image）会把它重定义为 transparent，
+   按钮底仍是金色主色，文字即整体透明（2026-12-14 运行页「启动」按钮实证修复）。 */
+.wb .btn-primary{background:var(--el-color-primary);color:var(--primary-contrast, var(--el-bg-color));box-shadow:var(--el-box-shadow-lighter)}
 .wb .btn-primary:hover:not(:disabled){filter:brightness(1.08)}
 .wb .btn-secondary{background:var(--el-bg-color);color:var(--el-text-color-primary);border:1px solid var(--el-border-color)}
 .wb .btn-secondary:hover{background:var(--gold-tint)}

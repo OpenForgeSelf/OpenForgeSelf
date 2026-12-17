@@ -5,8 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * 智能体助手页对话列布局契约。
- * 锁两件事：有消息时从顶部往下排；对话列铺满中间栏，输入框单独限宽并居中。
- * 扫的是去掉块注释后的样式表，说明文字里提到旧写法不会误伤。
+ * 消息列与底部输入框同宽（--aa-content-width），宽屏居中不超过 720px；page / panel 共用 token。
  */
 const cssPath = join(dirname(fileURLToPath(import.meta.url)), 'assistant.css')
 const plain = readFileSync(cssPath, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -28,18 +27,19 @@ describe('assistant transcript column', () => {
     expect(plain).not.toMatch(/\.aa-stage\.has-rail/)
   })
 
-  it('fills the middle column while the composer stays narrower and centered', () => {
+  it('shares 720px capped width between transcript and composer', () => {
     const col = bodies('.aa-col')
     expect(col).toHaveLength(1)
-    expect(decl(col[0], 'width')).toBe('100%')
+    expect(decl(col[0], 'width')).toBe('min(720px, 100%)')
     expect(decl(col[0], 'margin-inline')).toBe('auto')
-    expect(decl(col[0], 'flex-shrink')).toBe('0')
-    expect(decl(col[0], 'margin-top')).toBeUndefined()
 
     const dock = bodies('.aa-dock-inner')
     expect(dock).toHaveLength(1)
     expect(decl(dock[0], 'width')).toBe('min(720px, 100%)')
     expect(decl(dock[0], 'margin')).toBe('0 auto')
+
+    const thread = bodies('.aa-thread')
+    expect(thread.join('\n')).toMatch(/align-items:\s*center/)
   })
 
   it('keeps the empty stage vertically centered', () => {

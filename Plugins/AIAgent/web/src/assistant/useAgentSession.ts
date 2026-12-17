@@ -1,8 +1,37 @@
-import { computed, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import * as api from './api'
 import { agentAuthHeaders } from './http'
 import { resolveSessionTitleFallback } from '../sessionTitle'
-import { applyEvent, applyPendingApprovalCards, defaultCatalog, emptyThreadState, extractCodeFences, isSettledStatus, noSessionProjectDetail, parseHostProjectsResponse, pickDefaultAgentId, pickSurfaceSessionId, primaryKind, stripContextNote, toolApprovalCards, withContextNote, type ThreadState } from './session.logic'
+import {
+  APPROVAL_POLL_MS,
+  fetchSessionApprovals,
+  shouldPollApprovals,
+  submitApprovalDecision,
+} from '../approvalAsk'
+import type { AskItem } from '../composerContext'
+import {
+  activeStuckFromThread,
+  askItemsFromThreadItems,
+  mergeAskItems,
+} from './composerAsk'
+import {
+  applyEvent,
+  applyPendingApprovalCards,
+  defaultCatalog,
+  emptyThreadState,
+  extractCodeFences,
+  isSettledStatus,
+  noSessionProjectDetail,
+  parseHostProjectsResponse,
+  pickDefaultAgentId,
+  pickSurfaceSessionId,
+  primaryKind,
+  resolveActiveStuckState,
+  stripContextNote,
+  toolApprovalCards,
+  withContextNote,
+  type ThreadState,
+} from './session.logic'
 import { subscribeSessionEvents } from './sse'
 import type {
   AgentAssistantLayout,
@@ -151,6 +180,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         if (ev.type === 'session.status' || ev.type.startsWith('run.') || ev.type === 'plan.proposed' || ev.type === 'approval.required') {
           void refreshSessions()
         }
+        if (ev.type === 'approval.required' || ev.type === 'approval.resolved') {
+          void refreshPolledApprovals()
+        }
         if (
           ev.type === 'run.cancelled' ||
           ev.type === 'run.completed' ||
@@ -178,6 +210,55 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   }
 
   const toolApprovalIds = new Set<string>()
+  const polledApprovals = ref<AskItem[]>([])
+  let approvalTimer: ReturnType<typeof setInterval> | undefined
+
+  async function refreshPolledApprovals() {
+    const id = activeId.value
+    if (!id) {
+      polledApprovals.value = []
+      return
+    }
+    try {
+      polledApprovals.value = await fetchSessionApprovals(id, async (path) => {
+        const res = await fetch(path, { headers: agentAuthHeaders() })
+        if (!res.ok) throw new Error(`审批列表拉取失败（${res.status}）`)
+        return res.json() as Promise<unknown>
+      })
+      for (const item of polledApprovals.value) toolApprovalIds.add(item.id)
+    } catch {
+      /* 轮询失败保留已显示的卡 */
+    }
+  }
+
+  function tickApprovals() {
+    const pending = polledApprovals.value.length +
+      thread.items.filter((it) => it.kind === 'approval' && !it.approval.resolved).length
+    const busy =
+      thread.status === 'running' ||
+      thread.status === 'planning' ||
+      thread.status === 'awaiting_approval' ||
+      thread.status === 'stuck'
+    if (!shouldPollApprovals(busy, pending)) return
+    void refreshPolledApprovals()
+  }
+
+  function startApprovalPoll() {
+    if (approvalTimer) return
+    approvalTimer = setInterval(tickApprovals, APPROVAL_POLL_MS)
+  }
+
+  function stopApprovalPoll() {
+    if (!approvalTimer) return
+    clearInterval(approvalTimer)
+    approvalTimer = undefined
+  }
+
+  const composerAskItems = computed(() =>
+    mergeAskItems(polledApprovals.value, askItemsFromThreadItems(thread.items)),
+  )
+
+  const composerStuck = computed(() => activeStuckFromThread(thread.stuck, thread.items))
 
   /** 拉本会话 pending 工具审批并直接并进线程（审批内联：打开会话即可批，不必去运行实况页）。 */
   async function pullPendingApprovals(id: string) {
@@ -201,6 +282,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     Object.assign(thread, emptyThreadState())
     panelLayer.value = 'chat'
     await pullPendingApprovals(id)
+    await refreshPolledApprovals()
   }
 
   async function openSession(id: string) {
@@ -247,6 +329,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       // 审批内联（2026-12-08）：打开会话即拉本会话 pending 工具审批，
       // 卡片直接出现在线程里决定，不再被迫跳运行实况页。
       await pullPendingApprovals(id)
+      await refreshPolledApprovals()
       startEvents(id, thread.lastSeq)
     } catch (e) {
       report(e)
@@ -353,28 +436,50 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     }
   }
 
-  async function decide(approvalId: string, approved: boolean) {
+  async function decideApproval(approvalId: string, approved: boolean) {
+    const decision = approved ? 'approve' : 'reject'
     if (toolApprovalIds.has(approvalId)) {
       try {
-        const res = await fetch(`/api/ai-agent/approvals/${encodeURIComponent(approvalId)}/decide`, {
-          method: 'POST',
-          headers: { ...agentAuthHeaders(), 'Content-Type': 'application/json' },
-          body: JSON.stringify({ approved }),
+        await submitApprovalDecision(approvalId, decision, async (path, body) => {
+          const res = await fetch(path, {
+            method: 'POST',
+            headers: { ...agentAuthHeaders(), 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          })
+          if (!res.ok) throw new Error(`决定没有写成（${res.status}）`)
         })
-        if (!res.ok) throw new Error(`决定没有写成（${res.status}）`)
+        polledApprovals.value = polledApprovals.value.filter((i) => i.id !== approvalId)
         const item = thread.items.find((it) => it.kind === 'approval' && it.id === approvalId)
         if (item && item.kind === 'approval') item.approval = { ...item.approval, resolved: true, approved }
+        if (approved && (thread.status === 'awaiting_approval' || thread.stuck)) {
+          Object.assign(thread, resolveActiveStuckState(thread, 'continued'))
+          if (thread.status === 'awaiting_approval' || thread.status === 'stuck') thread.status = 'running'
+        }
       } catch (e) {
         report(e)
       }
+      void refreshPolledApprovals()
+      void loadWorkspace('records')
       return
     }
     if (!activeId.value) return
     try {
       await api.decideApproval(activeId.value, approvalId, approved)
+      polledApprovals.value = polledApprovals.value.filter((i) => i.id !== approvalId)
+      if (approved && (thread.status === 'awaiting_approval' || thread.stuck)) {
+        Object.assign(thread, resolveActiveStuckState(thread, 'continued'))
+        if (thread.status === 'awaiting_approval' || thread.status === 'stuck') thread.status = 'running'
+      }
     } catch (e) {
       report(e)
     }
+    void refreshPolledApprovals()
+    void loadWorkspace('records')
+  }
+
+  async function onComposerAskResolve(e: { id: string; decision: string }) {
+    if (!e?.id) return
+    await decideApproval(e.id, e.decision === 'approve')
   }
 
   async function actStuck(action: 'continue' | 'skip' | 'override' | 'retry' | 'cancel') {
@@ -386,6 +491,24 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         stepId: thread.stuck?.stepId,
       })
       stuckInput.value = ''
+      const outcome =
+        action === 'cancel'
+          ? 'cancelled'
+          : action === 'skip'
+            ? 'skipped'
+            : action === 'continue' || action === 'override' || action === 'retry'
+              ? 'continued'
+              : null
+      if (outcome) {
+        Object.assign(thread, resolveActiveStuckState(thread, outcome))
+        if (action === 'cancel') thread.status = 'cancelled'
+        else if (thread.status === 'stuck' || thread.status === 'awaiting_approval') {
+          thread.status = 'running'
+        }
+        void refreshSessions()
+        void refreshPolledApprovals()
+        void loadWorkspace('records')
+      }
     } catch (e) {
       report(e)
     }
@@ -706,7 +829,11 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     }
   )
 
-  onUnmounted(() => stopEvents?.())
+  onMounted(() => startApprovalPoll())
+  onUnmounted(() => {
+    stopEvents?.()
+    stopApprovalPoll()
+  })
 
   return {
     sessions,
@@ -731,6 +858,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     revising,
     reviseNote,
     stuckInput,
+    composerAskItems,
+    composerStuck,
     kind,
     running,
     empty,
@@ -744,7 +873,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     stop,
     confirm,
     revise,
-    decide,
+    decide: decideApproval,
+    onComposerAskResolve,
     actStuck,
     openPanel,
     loadWorkspace,

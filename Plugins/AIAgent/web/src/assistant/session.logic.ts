@@ -207,7 +207,7 @@ export function toolApprovalCards(rows: unknown, sessionId: string): AgentApprov
 /**
  * 把本会话的 pending 工具审批卡并入线程（纯函数，可单测）。
  * 2026-12-08 审批内联：openSession / openToolApprovals 共用——
- * 打开会话就能在助手页线程里直接看到待审批卡并决定，不再被迫去运行实况页。
+ * pending 卡并进线程状态；未解决项在输入框上方 ComposerAskStack 处理，线程只留已解决摘要。
  * 有任一 pending 卡时会话状态翻 awaiting_approval（运行回合确实被 Suspended 挂着）。
  */
 export function applyPendingApprovalCards(state: ThreadState, cards: AgentApproval[]): ThreadState {
@@ -413,6 +413,25 @@ export function planFromWire(payload: Record<string, unknown>): NonNullable<Thre
   }
 }
 
+/** 收起输入框上方卡住卡：介入成功 / 会话恢复运行后调用。 */
+export function resolveActiveStuckState(
+  state: ThreadState,
+  outcome: NonNullable<AgentStuck['outcome']>,
+): ThreadState {
+  const hasOpen =
+    !!state.stuck || state.items.some((it) => it.kind === 'stuck' && !it.stuck.resolved)
+  if (!hasOpen) return state
+  return {
+    ...state,
+    stuck: null,
+    items: state.items.map((it) =>
+      it.kind === 'stuck' && !it.stuck.resolved
+        ? { ...it, stuck: { ...it.stuck, resolved: true, outcome } }
+        : it
+    ),
+  }
+}
+
 export function applyEvent(state: ThreadState, ev: AgentEventEnvelope): ThreadState {
   const s: ThreadState = {
     ...state,
@@ -427,8 +446,18 @@ export function applyEvent(state: ThreadState, ev: AgentEventEnvelope): ThreadSt
   switch (ev.type) {
     case 'session.status': {
       const status = str(p.status) as AgentSessionStatus
+      const prev = state.status
       if (status) s.status = status
       if (status === 'planning') s.autoOpenPanel = 'plan'
+      const action = str(p.action)
+      if (
+        status === 'running' &&
+        (prev === 'stuck' || prev === 'awaiting_approval' || s.stuck)
+      ) {
+        const outcome =
+          action === 'skip' ? 'skipped' : action === 'continue' ? 'continued' : 'continued'
+        return { ...resolveActiveStuckState(s, outcome), autoOpenPanel: s.autoOpenPanel }
+      }
       break
     }
     case 'message.delta': {
@@ -500,6 +529,9 @@ export function applyEvent(state: ThreadState, ev: AgentEventEnvelope): ThreadSt
           ),
         }
       }
+      if (ev.type === 'step.started' && (s.stuck || s.status === 'stuck')) {
+        return { ...resolveActiveStuckState(s, 'continued'), autoOpenPanel: s.autoOpenPanel }
+      }
       if (ev.type !== 'step.failed' && s.status !== 'awaiting_approval' && s.status !== 'stuck') {
         s.status = 'running'
       }
@@ -531,6 +563,9 @@ export function applyEvent(state: ThreadState, ev: AgentEventEnvelope): ThreadSt
           : it
       )
       if (s.status === 'awaiting_approval') s.status = approved ? 'running' : s.status
+      if (approved && (s.stuck || s.status === 'stuck')) {
+        return { ...resolveActiveStuckState(s, 'continued'), autoOpenPanel: s.autoOpenPanel }
+      }
       break
     }
     case 'run.stuck': {

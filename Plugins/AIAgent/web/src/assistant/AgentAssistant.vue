@@ -24,6 +24,8 @@ const props = withDefaults(
     hideAgentPicker?: boolean
     /** 默认智能体名称，如「通用助手」；名单缺失时退回首项。 */
     defaultAgentName?: string
+    /** 嵌入侧栏：隐藏角色下拉时一并锁定为该默认智能体。 */
+    lockDefaultAgent?: boolean
     /** 宿主上下文说明：随每条消息发给模型，让助手知道自己在驱动宿主的哪个对象。 */
     contextNote?: string
   }>(),
@@ -42,6 +44,7 @@ const session = useAgentSession({
   toolScope: () => props.toolScope,
   surfaceKey: () => props.surfaceKey ?? props.context?.surfaceKey,
   defaultAgentName: () => props.defaultAgentName,
+  lockDefaultAgent: () => !!props.lockDefaultAgent,
   contextNote: () => props.contextNote,
 })
 
@@ -94,7 +97,8 @@ watch(session.activeId, (id) => emit('sessionChanged', id))
 
 onMounted(async () => {
   await session.loadCatalogs()
-  await session.refreshSessions()
+  if (props.initialSession) await session.refreshSessions()
+  else await session.adoptSurface()
   if (!props.initialSession) await session.loadProjectPicker()
   if (props.initialSession) {
     // 带运行记录深链（PILOT-079）：走审批恢复；纯会话深链：全量恢复详情（AC5）

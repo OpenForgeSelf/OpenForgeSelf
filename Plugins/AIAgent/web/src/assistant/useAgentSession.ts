@@ -2,7 +2,7 @@ import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import * as api from './api'
 import { agentAuthHeaders } from './http'
 import { resolveSessionTitleFallback } from '../sessionTitle'
-import { applyEvent, applyPendingApprovalCards, defaultCatalog, emptyThreadState, extractCodeFences, isSettledStatus, noSessionProjectDetail, parseHostProjectsResponse, pickDefaultAgentId, primaryKind, stripContextNote, toolApprovalCards, withContextNote, type ThreadState } from './session.logic'
+import { applyEvent, applyPendingApprovalCards, defaultCatalog, emptyThreadState, extractCodeFences, isSettledStatus, noSessionProjectDetail, parseHostProjectsResponse, pickDefaultAgentId, pickSurfaceSessionId, primaryKind, stripContextNote, toolApprovalCards, withContextNote, type ThreadState } from './session.logic'
 import { subscribeSessionEvents } from './sse'
 import type {
   AgentAssistantLayout,
@@ -24,6 +24,8 @@ export interface UseAgentSessionOptions {
   surfaceKey?: () => string | undefined
   /** 嵌入方指定的默认智能体名称（如「通用助手」）；名单缺失时退回首项。 */
   defaultAgentName?: () => string | undefined
+  /** 为 true 时新建/打开会话都会把 agentId 锁定为 defaultAgentName 对应角色（嵌入侧栏用）。 */
+  lockDefaultAgent?: () => boolean
   /** 嵌入方给的宿主上下文说明，随每条消息发给模型（界面不展示这段）。 */
   contextNote?: () => string | undefined
 }
@@ -54,6 +56,41 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const stuckInput = ref('')
 
   let stopEvents: (() => void) | null = null
+  let adoptSeq = 0
+  const surfaceSessionMemory = new Map<string, string>()
+
+  function resolvedSurfaceKey(): string {
+    return (opts.surfaceKey?.() ?? opts.context()?.surfaceKey ?? '').trim()
+  }
+
+  function applyLockedDefaultAgent() {
+    if (!opts.lockDefaultAgent?.()) return
+    const wanted = pickDefaultAgentId(agents.value, opts.defaultAgentName?.())
+    if (wanted) agentId.value = wanted
+  }
+
+  async function ensureLockedAgentOnSession(sessionId: string, currentAgentId?: string) {
+    if (!opts.lockDefaultAgent?.()) return
+    const wanted = pickDefaultAgentId(agents.value, opts.defaultAgentName?.())
+    if (!wanted || wanted === (currentAgentId ?? '')) return
+    agentId.value = wanted
+    try {
+      await api.patchSession(sessionId, { agentId: wanted })
+    } catch (e) {
+      report(e)
+    }
+  }
+
+  function clearSurfaceView() {
+    stopEvents?.()
+    stopEvents = null
+    activeId.value = null
+    Object.assign(thread, emptyThreadState())
+    title.value = '新会话'
+    workspacePanel.value = 'catalog'
+    workspaceDetail.value = null
+    if (opts.layout() === 'panel') panelLayer.value = 'chat'
+  }
 
   const embed = (): AgentEmbed => {
     const ctx = opts.context()
@@ -167,6 +204,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   }
 
   async function openSession(id: string) {
+    const sk = resolvedSurfaceKey()
+    if (sk) surfaceSessionMemory.set(sk, id)
     loading.value = true
     error.value = ''
     activeId.value = id
@@ -177,8 +216,10 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       const detail = await api.getSession(id)
       title.value = String(detail.title ?? '会话')
       if (detail.mode === 'open' || detail.mode === 'planned') mode.value = detail.mode
-      if (typeof detail.agentId === 'string') agentId.value = detail.agentId
+      const loadedAgentId = typeof detail.agentId === 'string' ? detail.agentId : ''
+      if (loadedAgentId) agentId.value = loadedAgentId
       if (typeof detail.modelId === 'string') modelId.value = detail.modelId
+      await ensureLockedAgentOnSession(id, loadedAgentId)
       if (typeof detail.status === 'string') thread.status = detail.status as ThreadState['status']
       if (Array.isArray(detail.messages)) {
         for (const msg of detail.messages as Array<Record<string, unknown>>) {
@@ -216,6 +257,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
 
   async function newSession(options?: { keepInput?: boolean }) {
     error.value = ''
+    applyLockedDefaultAgent()
     try {
       const created = await api.createSession({
         mode: mode.value,
@@ -227,6 +269,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       title.value = created.title || '新会话'
       mode.value = created.mode
       activeId.value = created.id
+      const sk = resolvedSurfaceKey()
+      if (sk) surfaceSessionMemory.set(sk, created.id)
       Object.assign(thread, emptyThreadState(created.status))
       workspacePanel.value = 'catalog'
       workspaceDetail.value = null
@@ -629,10 +673,36 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const running = computed(() => thread.status === 'running' || thread.status === 'planning')
   const empty = computed(() => thread.items.length === 0)
 
+  async function adoptSurface() {
+    const seq = ++adoptSeq
+    const sk = resolvedSurfaceKey()
+    if (!sk) {
+      clearSurfaceView()
+      sessions.value = []
+      return
+    }
+    await refreshSessions()
+    if (seq !== adoptSeq) return
+    const remembered = surfaceSessionMemory.get(sk)
+    const nextId = pickSurfaceSessionId(sessions.value, remembered)
+    stopEvents?.()
+    stopEvents = null
+    if (!nextId) {
+      clearSurfaceView()
+      return
+    }
+    if (nextId === activeId.value && thread.items.length > 0) {
+      startEvents(nextId, thread.lastSeq)
+      return
+    }
+    await openSession(nextId)
+    if (seq !== adoptSeq) return
+  }
+
   watch(
     () => [opts.context()?.pluginId, opts.surfaceKey?.(), opts.context()?.surfaceKey],
     () => {
-      void refreshSessions()
+      void adoptSurface()
     }
   )
 
@@ -665,6 +735,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     running,
     empty,
     refreshSessions,
+    adoptSurface,
     loadCatalogs,
     openSession,
     openToolApprovals,

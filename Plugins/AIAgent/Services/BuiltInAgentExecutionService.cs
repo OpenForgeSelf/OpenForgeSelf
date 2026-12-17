@@ -16,7 +16,7 @@ namespace ForgeSelf.Api.Plugins.AIAgent.Services;
 /// 用 <see cref="TaskCompletionSource{Int64}"/> 在首个 <c>step_started</c> 事件捕获 runId，立即返回；</item>
 /// <item><b>FindAsync</b>：<c>GetRunDetailAsync</c> → 快照映射（状态词表直转；结果摘要取末步骤
 /// complete_step 声明产出；文件变更从步骤工具轨迹尽力提取路径）；</item>
-/// <item><b>ListAgents</b>：七角色（协调者/分析师/评论家/通用助手/写作者/研究员/程序员）。</item>
+/// <item><b>ListAgents</b>：内置角色（含协调者/分析师/评论家/通用助手/终端助手/写作者/研究员/程序员）。</item>
 /// </list>
 /// 消费方（todo-tracker）经 <c>ctx.Get&lt;IBuiltInAgentExecution&gt;()</c> 每次用每次取。
 /// </summary>

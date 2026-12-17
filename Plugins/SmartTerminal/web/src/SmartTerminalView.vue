@@ -34,6 +34,7 @@ import {
   terminalFocusFromSearch,
   toCreateBody,
 } from './launchFromQuery'
+import { buildTerminalAssistantContextNote } from './terminalAssistantContextNote'
 import type {
   Approval,
   AuthMethod,
@@ -202,11 +203,7 @@ const assistantToolScope = computed(() => ({ allow: AGENT_ST_TOOLS, allowTools: 
 const assistantNote = computed(() => {
   const s = active.value
   if (!s) return ''
-  return (
-    `本对话挂在智能终端插件，当前终端会话 id=${s.id}（标题「${s.title}」，` +
-    `cwd=${s.cwd || '未知'}，权限模式 ${s.permissionMode}）。需要执行命令时调用 st_run_command 并带 ` +
-    `sessionId=${s.id}，随后用 st_get_output 读取回显；写命令与高风险命令仍由人在界面审批，不得自行批准。`
-  )
+  return buildTerminalAssistantContextNote(s)
 })
 
 const promptBusy = computed(() => {
@@ -1774,7 +1771,8 @@ function approvalTitle(ap: Approval) {
                 :is="AgentAssistantPanel"
                 layout="panel"
                 hide-agent-picker
-                default-agent-name="通用助手"
+                default-agent-name="终端助手"
+                lock-default-agent
                 :surface-key="active?.id"
                 :context="assistantContext"
                 :tool-scope="assistantToolScope"

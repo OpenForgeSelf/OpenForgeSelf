@@ -301,13 +301,24 @@ public class AgentRegistryServiceTests
     #region 默认万能工具
 
     [Fact]
+    public void BuiltInAgents_ShouldHaveTerminalAssistant()
+    {
+        var terminal = _registry.GetAgent("agent.terminal");
+
+        terminal.Should().NotBeNull();
+        terminal!.Name.Should().Be("终端助手");
+        terminal.SystemPrompt.Should().Contain("st_list_sessions");
+        terminal.SystemPrompt.Should().Contain("sessionId");
+    }
+
+    [Fact]
     public void BuiltInAgents_AllHaveUniversalToolPack()
     {
         var pack = AgentDefaultToolScope.UniversalTools;
         foreach (var id in new[]
                  {
                      "agent.coordinator", "agent.researcher", "agent.writer",
-                     "agent.programmer", "agent.analyst", "agent.critic", "agent.generalist"
+                     "agent.programmer", "agent.analyst", "agent.critic", "agent.generalist", "agent.terminal"
                  })
         {
             var agent = _registry.GetAgent(id);

@@ -36,10 +36,21 @@ public class AgentRegistryService : IAgentRegistryService
         try
         {
             // 触发一次查询，确保表已建 + InitData seed 执行（仅当表为空时）
-            var entities = AgentDefinitionEntity.FindAll();
+            var entities = AgentDefinitionEntity.FindAll().ToList();
+            var existingIds = new HashSet<string>(entities.Select(e => e.Id ?? string.Empty), StringComparer.OrdinalIgnoreCase);
+            foreach (var model in Entities.BuiltInAgentDefinitions.GetAll())
+            {
+                if (existingIds.Contains(model.Id)) continue;
+                var inserted = new AgentDefinitionEntity();
+                inserted.FromModel(model);
+                inserted.Insert();
+                entities.Add(inserted);
+                existingIds.Add(model.Id);
+            }
+
             foreach (var entity in entities)
             {
-                // F06：已有库只给七个内置 Id 追加缺失的万能工具三件，不改写自定义 Agent。
+                // F06：已有库只给内置 Id 追加缺失的万能工具三件，不改写自定义 Agent。
                 if (Entities.BuiltInAgentDefinitions.TryAppendUniversalTools(entity))
                     entity.Update();
                 var model = entity.ToModel();

@@ -29,6 +29,17 @@ export function pickDefaultAgentId(agents: AgentCatalogAgent[], name?: string): 
   return (wanted ?? agents[0])?.id ?? ''
 }
 
+/** 嵌入面（如终端页签）恢复助手对话：记住的 id 仍有效则用，否则取列表首条（已按 updatedAt 降序）。 */
+export function pickSurfaceSessionId(
+  sessions: Array<{ id: string }>,
+  rememberedId?: string | null
+): string | null {
+  if (!sessions.length) return null
+  const remembered = (rememberedId ?? '').trim()
+  if (remembered && sessions.some((s) => s.id === remembered)) return remembered
+  return sessions[0]?.id ?? null
+}
+
 /** 宿主上下文附注的分隔标记（withContextNote 写入、stripContextNote 读回，两处共用同一字面量）。 */
 const CONTEXT_NOTE_MARK = '\n\n[宿主上下文] '
 

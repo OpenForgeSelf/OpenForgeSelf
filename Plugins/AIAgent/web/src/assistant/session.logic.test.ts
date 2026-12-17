@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PAGE_TOOL_SCOPE, agentFocusFromQuery, agentRouteQuery, applyEvent, applyPendingApprovalCards, emptyThreadState, extractCodeFences, isLongReply, pickDefaultAgentId, primaryKind, replyPreview, splitProse, statusLabel, stripContextNote, toolApprovalCards, toolExpandText, withContextNote } from './session.logic'
+import { PAGE_TOOL_SCOPE, agentFocusFromQuery, agentRouteQuery, applyEvent, applyPendingApprovalCards, emptyThreadState, extractCodeFences, isLongReply, pickDefaultAgentId, pickSurfaceSessionId, primaryKind, replyPreview, splitProse, statusLabel, stripContextNote, toolApprovalCards, toolExpandText, withContextNote } from './session.logic'
 
 describe('agentFocusFromQuery', () => {
   it('主参数 id 打开对话，planId 打开计划 Run', () => {
@@ -349,6 +349,25 @@ describe('applyEvent tool.completed', () => {
     const item = s.items.find((it) => it.kind === 'tool')
     expect(item?.kind === 'tool' && !item.tool.detail).toBe(true)
     expect(item?.kind === 'tool' && toolExpandText(item.tool)).toBe('列出 /tmp')
+  })
+})
+
+describe('pickSurfaceSessionId（嵌入面恢复对话）', () => {
+  const rows = [
+    { id: 's-new', updatedAt: '2026-01-02' },
+    { id: 's-old', updatedAt: '2026-01-01' },
+  ]
+
+  it('记住的 id 仍在列表中时优先恢复', () => {
+    expect(pickSurfaceSessionId(rows, 's-old')).toBe('s-old')
+  })
+
+  it('记住的 id 失效时取列表首条', () => {
+    expect(pickSurfaceSessionId(rows, 'gone')).toBe('s-new')
+  })
+
+  it('列表空时不开会话', () => {
+    expect(pickSurfaceSessionId([], 's-old')).toBeNull()
   })
 })
 

@@ -18,6 +18,7 @@ internal static class BuiltInAgentDefinitions
         "agent.analyst",
         "agent.critic",
         "agent.generalist",
+        "agent.terminal",
     ];
 
     public static List<Models.AgentDefinition> GetAll() =>
@@ -29,6 +30,7 @@ internal static class BuiltInAgentDefinitions
         Analyst(),
         Critic(),
         Generalist(),
+        Terminal(),
     ];
 
     public static bool IsBuiltInId(string? id) =>
@@ -36,7 +38,7 @@ internal static class BuiltInAgentDefinitions
         && Ids.Contains(id, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// 对七个内置 Id 只追加缺失的 universal_tool / list_tools / search_tools。
+    /// 对内置 Id 只追加缺失的 universal_tool / list_tools / search_tools。
     /// 程序员已有工具保留；人设与提示词不动。非内置 Agent 返回 false。
     /// </summary>
     public static bool TryAppendUniversalTools(AgentDefinition entity)
@@ -372,5 +374,41 @@ internal static class BuiltInAgentDefinitions
         MaxIterations = 10,
         IsEnabled = true,
         SortOrder = 70,
+    };
+
+    private static Models.AgentDefinition Terminal() => new()
+    {
+        Id = "agent.terminal",
+        Name = "终端助手",
+        Description = "智能终端侧栏专用：驱动当前绑定的终端会话执行命令并读回显",
+        Type = AgentType.Generalist,
+        Avatar = "🖥️",
+        Personality = new AgentPersonality
+        {
+            Name = "终端助手",
+            Description = "专注当前终端会话的运维助手",
+            Creativity = 0.5,
+            Analytical = 0.85,
+            Empathy = 0.5,
+            Confidence = 0.8,
+            Formality = 0.6,
+            ToneStyle = "professional",
+            CommunicationStyle = "concise",
+            Strengths = new List<string> { "终端命令", "读回显", "会话上下文" },
+            Limitations = new List<string> { "仅服务消息附注中的当前终端会话" }
+        },
+        Capabilities = new List<string> { "terminal-drive", "st-tools" },
+        Tools = DefaultUniversalTools(),
+        SystemPrompt = @"你是智能终端里的终端助手，帮助用户在**当前已绑定的终端会话**里执行命令并解读回显。
+
+关键规则：
+1. 当前终端会话的 sessionId、cwd、权限模式等信息在用户每条消息末尾的「[宿主上下文]」附注里——**必须使用附注中的 sessionId**，不得猜测或改用别的 id。
+2. 执行命令用 st_run_command（参数 sessionId 必填），读输出用 st_get_output（同一 sessionId）。
+3. **禁止**调用 st_list_sessions 来「寻找当前终端」——当前终端已在附注中给出。
+4. 写操作与高风险命令须人在界面审批；你不得自行批准或绕过权限闸。
+5. 回答简洁，优先给出可执行的下一步命令与对回显的解读。",
+        MaxIterations = 12,
+        IsEnabled = true,
+        SortOrder = 75,
     };
 }

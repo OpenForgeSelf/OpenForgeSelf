@@ -253,10 +253,10 @@ function onSubmit() {
     </div>
 
     <div class="ok-formbox__actions">
-      <el-button type="primary" :disabled="!form.name.trim() || !form.vendor.trim()" @click="onSubmit">
+      <ElButton type="primary" :disabled="!form.name.trim() || !form.vendor.trim()" @click="onSubmit">
         {{ isEdit ? '保存' : '登记' }}
-      </el-button>
-      <el-button @click="emit('cancel')">取消</el-button>
+      </ElButton>
+      <ElButton @click="emit('cancel')">取消</ElButton>
     </div>
   </div>
 </template>

@@ -1213,23 +1213,23 @@ onBeforeUnmount(() => {
     </div>
 
     <nav class="ok-tabs">
-      <el-button text
+      <ElButton text
         class="ok-tab"
         :class="{ 'ok-tab--on': tab === 'runtimes' }"
         @click="tab = 'runtimes'; loadRuntimeSurface()"
       >
         本机 Agent
-      </el-button>
-      <el-button text class="ok-tab" :class="{ 'ok-tab--on': tab === 'delegate' }" @click="tab = 'delegate'">
+      </ElButton>
+      <ElButton text class="ok-tab" :class="{ 'ok-tab--on': tab === 'delegate' }" @click="tab = 'delegate'">
         发起委派
-      </el-button>
-      <el-button text
+      </ElButton>
+      <ElButton text
         class="ok-tab"
         :class="{ 'ok-tab--on': tab === 'tasks' }"
         @click="tab = 'tasks'; loadSessions()"
       >
         任务台
-      </el-button>
+      </ElButton>
     </nav>
 
     <!-- ─────────── 发起委派 ─────────── -->
@@ -1335,9 +1335,9 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="ok-form__actions">
-          <el-button type="primary" :disabled="submitting" @click="submitDelegate">
+          <ElButton type="primary" :disabled="submitting" @click="submitDelegate">
             {{ submitting ? '提交中…' : '发起委派' }}
-          </el-button>
+          </ElButton>
           <span class="ok-hint">任务在后台执行，界面会自动切到任务台跟随事件流。</span>
         </div>
       </div>
@@ -1355,7 +1355,7 @@ onBeforeUnmount(() => {
         >
           <ElOption v-for="f in STATUS_FILTERS" :key="f.value" :label="f.label" :value="f.value" />
         </ElSelect>
-        <el-button @click="loadTasks">刷新</el-button>
+        <ElButton @click="loadTasks">刷新</ElButton>
         <span class="ok-hint">
           共 {{ tasks.length }} 条任务<template v-if="orphanSessions.length"> · {{ orphanSessions.length }} 个未关联会话</template>
         </span>
@@ -1425,12 +1425,12 @@ onBeforeUnmount(() => {
                   title="SessionKey"
                 >{{ activeTask.sessionKey || activeTask.sessionRef }}</code>
               </details>
-              <el-button type="danger" size="small"
+              <ElButton type="danger" size="small"
                 v-if="['Queued', 'Running', 'AwaitingPermission'].includes(activeTask.status ?? '')"
                 @click="doCancel(activeTask)"
               >
                 取消任务
-              </el-button>
+              </ElButton>
             </div>
 
             <div v-else-if="activeSession" class="ok-detail__head">
@@ -1459,13 +1459,13 @@ onBeforeUnmount(() => {
               <span class="ok-hint">
                 {{ runtimeName(activeSession.runtimeId) }} · {{ activeSession.model || '模型未记录' }} · {{ sessionStatusLabel(activeSession.status) }}
               </span>
-              <el-button size="small"
+              <ElButton size="small"
                 :disabled="sessionClosed(activeSession)"
                 :title="sessionClosed(activeSession) ? '会话已关闭，不能续接' : '用这条会话继续委派'"
                 @click="delegate.sessionKey = (activeSession?.sessionKey || ''); tab = 'delegate'"
               >
                 用此会话继续委派
-              </el-button>
+              </ElButton>
             </div>
 
             <!-- 审批台：人在回路 -->
@@ -1477,10 +1477,10 @@ onBeforeUnmount(() => {
                   <span class="ok-approval__detail">{{ p.detail || '（无详情）' }}</span>
                 </div>
                 <div class="ok-approval__actions">
-                  <el-button type="primary" size="small" @click="decidePermission(p, true)">
+                  <ElButton type="primary" size="small" @click="decidePermission(p, true)">
                     允许本次
-                  </el-button>
-                  <el-button size="small" @click="decidePermission(p, false)">拒绝</el-button>
+                  </ElButton>
+                  <ElButton size="small" @click="decidePermission(p, false)">拒绝</ElButton>
                 </div>
               </div>
             </div>
@@ -1507,13 +1507,13 @@ onBeforeUnmount(() => {
                 />
               </div>
               <div class="ok-form__actions">
-                <el-button size="small"
+                <ElButton size="small"
                   :type="taskSteer.ok ? 'primary' : 'default'"
                   :disabled="!taskSteer.ok || taskInputBusy"
                   :title="taskSteer.reason || '发送'"
                   data-test="task-input-send"
                   @click="runTaskInput"
-                >发送</el-button>
+                >发送</ElButton>
               </div>
             </template>
 
@@ -1555,22 +1555,22 @@ onBeforeUnmount(() => {
                 />
               </div>
               <div class="ok-form__actions">
-                <el-button size="small"
+                <ElButton size="small"
                   :type="activeSteer.ok ? 'primary' : 'default'"
                   :disabled="!activeSteer.ok || sessionBusy"
                   :title="activeSteer.reason || '发送'"
                   @click="runSessionInput"
-                >发送</el-button>
-                <el-button size="small"
+                >发送</ElButton>
+                <ElButton size="small"
                   :disabled="!activeAbort.ok || sessionBusy"
                   :title="activeAbort.reason || 'Abort'"
                   @click="runSessionAbort"
-                >Abort</el-button>
-                <el-button type="danger" size="small"
+                >Abort</ElButton>
+                <ElButton type="danger" size="small"
                   :disabled="sessionBusy || sessionClosed(activeSession)"
                   :title="sessionClosed(activeSession) ? '会话已经关闭，无需重复关闭' : '关闭会话'"
                   @click="runSessionClose"
-                >关闭会话</el-button>
+                >关闭会话</ElButton>
               </div>
             </template>
           </template>
@@ -1597,7 +1597,7 @@ onBeforeUnmount(() => {
             </p>
           </div>
           <div class="ok-section__head-actions">
-            <el-button type="primary"
+            <ElButton type="primary"
               :disabled="probingAll || loadingRuntimes"
               :title="productRuntimes.length ? '复查当前列表的安装状态（同时最多 3 个）' : '再读一次本机 Agent'"
               @click="runProbeAllRuntimes"
@@ -1605,7 +1605,7 @@ onBeforeUnmount(() => {
               {{ probingAll
                 ? `探测中… ${probeAllProgress.done}/${probeAllProgress.total}`
                 : '一键探测' }}
-            </el-button>
+            </ElButton>
             <span
               v-if="probeAllProgress.total > 0 && !probingAll"
               class="ok-hint"
@@ -1672,26 +1672,26 @@ onBeforeUnmount(() => {
             <p v-if="authHint(r.runtimeId)" class="ok-hint">{{ authHint(r.runtimeId) }}</p>
             <p v-if="chosenModelLabel(r.runtimeId)" class="ok-hint">已选 {{ chosenModelLabel(r.runtimeId) }}</p>
             <div class="ok-runtime-card__actions">
-              <el-button size="small"
+              <ElButton size="small"
                 v-if="isInstalledRuntime(r) && r.runtimeId"
                 :disabled="probingAll || modelLoadingId === r.runtimeId"
                 @click="openModelDialog(r)"
-              >{{ modelLoadingId === r.runtimeId ? '读取中…' : '模型' }}</el-button>
-              <el-button size="small"
+              >{{ modelLoadingId === r.runtimeId ? '读取中…' : '模型' }}</ElButton>
+              <ElButton size="small"
                 v-else-if="showInstall(r)"
                 :disabled="!r.runtimeId || probingAll || runtimeBusyId === r.runtimeId"
                 @click="openInstallConfirm(r.runtimeId)"
-              >{{ runtimeBusyId === r.runtimeId ? '准备中…' : '安装' }}</el-button>
+              >{{ runtimeBusyId === r.runtimeId ? '准备中…' : '安装' }}</ElButton>
               <template v-if="agentOf(r)">
                 <span class="ok-badge" :class="agentOf(r)?.trusted ? 'ok-badge--wait' : 'ok-badge--idle'">
                   {{ agentOf(r)?.trusted ? '已授信' : '已登记' }}
                 </span>
-                <el-button size="small" v-if="!agentOf(r)?.trusted" @click="openTrust(agentOf(r)!)">授信</el-button>
-                <el-button size="small" v-else @click="revokeTrust(agentOf(r)!)">取消授信</el-button>
-                <el-button size="small" @click="openEdit(agentOf(r)!)">编辑</el-button>
-                <el-button type="danger" size="small" @click="removeAgent(agentOf(r)!)">删除</el-button>
+                <ElButton size="small" v-if="!agentOf(r)?.trusted" @click="openTrust(agentOf(r)!)">授信</ElButton>
+                <ElButton size="small" v-else @click="revokeTrust(agentOf(r)!)">取消授信</ElButton>
+                <ElButton size="small" @click="openEdit(agentOf(r)!)">编辑</ElButton>
+                <ElButton type="danger" size="small" @click="removeAgent(agentOf(r)!)">删除</ElButton>
               </template>
-              <el-button size="small" v-else @click="openCreateFrom(r)">登记</el-button>
+              <ElButton size="small" v-else @click="openCreateFrom(r)">登记</ElButton>
             </div>
           </li>
         </ul>
@@ -1749,7 +1749,7 @@ onBeforeUnmount(() => {
           placeholder="自定义范围（如 read_dir）"
           @keyup.enter="addCustomScope"
         />
-        <el-button size="small" @click="addCustomScope">加入</el-button>
+        <ElButton size="small" @click="addCustomScope">加入</ElButton>
       </div>
 
       <div class="ok-scope-current">
@@ -1757,8 +1757,8 @@ onBeforeUnmount(() => {
       </div>
 
       <template #footer>
-        <el-button type="primary" @click="submitTrust">确认授信</el-button>
-        <el-button @click="trustTarget = null">取消</el-button>
+        <ElButton type="primary" @click="submitTrust">确认授信</ElButton>
+        <ElButton @click="trustTarget = null">取消</ElButton>
       </template>
     </ElDialog>
 
@@ -1798,7 +1798,7 @@ onBeforeUnmount(() => {
         <div v-if="menuOf(modelDialog.runtimeId).loading" class="ok-empty" role="status">正在读取模型，请稍候…</div>
         <ul v-else-if="menuOf(modelDialog.runtimeId).models.length" class="ok-model-list">
           <li v-for="m in menuOf(modelDialog.runtimeId).models" :key="m.id">
-            <el-button
+            <ElButton
               text
               class="ok-model-row"
               :data-model-id="m.id"
@@ -1808,7 +1808,7 @@ onBeforeUnmount(() => {
             >
               <span class="ok-model-row__label">{{ m.label }}</span>
               <code class="ok-code">{{ m.id }}</code>
-            </el-button>
+            </ElButton>
           </li>
         </ul>
         <details v-if="menuOf(modelDialog.runtimeId).detail" class="ok-raw">
@@ -1817,12 +1817,12 @@ onBeforeUnmount(() => {
         </details>
       </template>
       <template #footer>
-        <el-button
+        <ElButton
           v-if="modelDialog"
           :disabled="!!menuOf(modelDialog.runtimeId).loading"
           @click="ensureModels(modelDialog.runtimeId, true)"
-        >重新读取</el-button>
-        <el-button type="primary" @click="modelDialog = null">完成</el-button>
+        >重新读取</ElButton>
+        <ElButton type="primary" @click="modelDialog = null">完成</ElButton>
       </template>
     </ElDialog>
 
@@ -1857,16 +1857,16 @@ onBeforeUnmount(() => {
       </template>
       <template #footer>
         <template v-if="installDialog">
-          <el-button
+          <ElButton
             v-if="installDialog.phase === 'preview' && installDialog.preview.canRun"
             type="primary"
             @click="confirmInstall"
-          >开始安装</el-button>
-          <el-button v-if="installDialog.phase === 'running'" type="primary" disabled>正在安装…</el-button>
-          <el-button v-if="installDialog.phase === 'done'" type="primary" @click="closeInstall">完成</el-button>
-          <el-button v-if="installDialog.phase === 'preview'" @click="closeInstall">
+          >开始安装</ElButton>
+          <ElButton v-if="installDialog.phase === 'running'" type="primary" disabled>正在安装…</ElButton>
+          <ElButton v-if="installDialog.phase === 'done'" type="primary" @click="closeInstall">完成</ElButton>
+          <ElButton v-if="installDialog.phase === 'preview'" @click="closeInstall">
             {{ installDialog.preview.canRun ? '取消' : '知道了' }}
-          </el-button>
+          </ElButton>
         </template>
       </template>
     </ElDialog>

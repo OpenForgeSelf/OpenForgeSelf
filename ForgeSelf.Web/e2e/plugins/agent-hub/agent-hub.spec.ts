@@ -134,6 +134,7 @@ test.describe('AgentHub 主链路冒烟', () => {
     await page.goto(MANIFEST.frontend.route)
     await expect(page.getByText('正在读取本机 Agent…')).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole('heading', { name: '本机 Agent', exact: true })).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('el-button'), 'Element Plus 按钮不得降级为未知自定义元素').toHaveCount(0)
     try {
       await expect(page.locator('[data-runtime-id]').first()).toBeVisible({ timeout: 90_000 })
     } catch (error) {
@@ -175,7 +176,7 @@ test.describe('AgentHub 主链路冒烟', () => {
     const runtimeCard = page.locator(`[data-runtime-id="${runtimeId}"]`)
 
     await runtimeCard.getByRole('button', { name: '模型', exact: true }).click()
-    const modelDialog = page.getByRole('dialog', { name: '选择模型' })
+    const modelDialog = page.getByRole('dialog', { name: /模型「.+」/ })
     await expect(modelDialog.getByText('正在读取模型，请稍候…')).toBeVisible()
     const modelButton = modelDialog.locator(`[data-model-id="${model}"]`)
     await expect(modelButton).toBeVisible({ timeout: 60_000 })

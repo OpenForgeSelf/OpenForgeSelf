@@ -213,9 +213,9 @@ onMounted(async () => {
       </div>
     </div>
 
-    <el-button v-if="unseen > 0" size="small" type="primary" class="ok-conv__jump" @click="jumpToBottom">
+    <ElButton v-if="unseen > 0" size="small" type="primary" class="ok-conv__jump" @click="jumpToBottom">
       有 {{ unseen }} 条新输出 · 回到底部
-    </el-button>
+    </ElButton>
   </div>
 </template>
 

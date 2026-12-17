@@ -110,13 +110,13 @@ function apHealthLabel(h?: string): string {
       </div>
 
       <div class="ok-card__actions">
-        <el-button size="small" :disabled="probing" @click="emit('probe')">
+        <ElButton size="small" :disabled="probing" @click="emit('probe')">
           {{ probing ? '探测中…' : '探测' }}
-        </el-button>
-        <el-button size="small" v-if="!agent.trusted" @click="emit('trust')">授信</el-button>
-        <el-button size="small" v-else @click="emit('revoke')">取消授信</el-button>
-        <el-button size="small" @click="emit('edit')">编辑</el-button>
-        <el-button type="danger" size="small" @click="emit('remove')">删除</el-button>
+        </ElButton>
+        <ElButton size="small" v-if="!agent.trusted" @click="emit('trust')">授信</ElButton>
+        <ElButton size="small" v-else @click="emit('revoke')">取消授信</ElButton>
+        <ElButton size="small" @click="emit('edit')">编辑</ElButton>
+        <ElButton type="danger" size="small" @click="emit('remove')">删除</ElButton>
       </div>
     </div>
 
